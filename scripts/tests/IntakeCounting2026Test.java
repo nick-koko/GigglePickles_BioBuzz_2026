@@ -9,21 +9,21 @@ import org.firstinspires.ftc.teamcode.subsystems.IntakeWithSensorsSubsystem2026;
 /** Production counting, capacity and teleop input checks with timed beam samples. */
 public final class IntakeCounting2026Test {
     private static final IntakeWithSensorsSubsystem2026 intake=IntakeWithSensorsSubsystem2026.INSTANCE;
-    private static final double[] commands=new double[2];
+    private static final double[] commands=new double[3];
     private static int mask, reads, checks;
     private static double gate;
     private static Method apply;
 
     public static void main(String[] args) throws Exception {
         apply=intake.getClass().getDeclaredMethod("applyOutputs",long.class);apply.setAccessible(true);
-        for (int port=0;port<2;port++) {
+        for (int port=0;port<3;port++) {
             final int index=port;
             DcMotorEx motor=fake(DcMotorEx.class,(name,values)->{
                 if (name.equals("setPower") || name.equals("setVelocity")) { commands[index]=(double)values[0];return null; }
                 if (name.equals("getPower")) return commands[index];
                 throw new AssertionError("Unexpected motor call "+name);
             });
-            put(port==0?"intakeMotor":"transferMotor",motor);
+            put(new String[]{"intakeMotor","transferMotor","feederMotor"}[port],motor);
         }
         String[] names={"ballAtShooterBeam","ballInMiddleHighBeam","ballInMiddleLowBeam","ballAtIntakeEntryBeam"};
         for (int bit=0;bit<4;bit++) {
@@ -53,6 +53,7 @@ public final class IntakeCounting2026Test {
         feedReverseAndDiagnostics();
         recoveryCanBeDisabled();
         longerConfirmationIsRespected();
+        independentFeederControl();
         invalidConfiguration();
         System.out.println("Passed "+checks+" beam counting/controller-2 intake checks, including the Match 4 transition replay.");
     }
@@ -245,6 +246,85 @@ public final class IntakeCounting2026Test {
         try { IntakeWithSensorsSubsystem2026.validateConfiguration(); } catch (IllegalArgumentException e) { failed=true; }
         check("invalid middle-high rearm fails at Init validation",failed);
         IntakeWithSensorsSubsystem2026.MIDDLE_HIGH_CLEAR_CONFIRM_SECONDS=.05;
+        IntakeWithSensorsSubsystem2026.FEEDER_STOP_DELAY_MS=-1;
+        failed=false;
+        try { IntakeWithSensorsSubsystem2026.validateConfiguration(); } catch (IllegalArgumentException e) { failed=true; }
+        check("negative feeder delay rejected at Init",failed);
+        IntakeWithSensorsSubsystem2026.FEEDER_STOP_DELAY_MS=0;
+        IntakeWithSensorsSubsystem2026.FEEDER_DIRECTION=null;
+        failed=false;
+        try { IntakeWithSensorsSubsystem2026.validateConfiguration(); } catch (IllegalArgumentException e) { failed=true; }
+        check("missing feeder direction rejected at Init",failed);
+        IntakeWithSensorsSubsystem2026.FEEDER_DIRECTION=com.qualcomm.robotcore.hardware.DcMotorSimple.Direction.FORWARD;
+    }
+
+    private static void independentFeederControl() throws Exception {
+        check("feeder default direction matches transfer",IntakeWithSensorsSubsystem2026.FEEDER_DIRECTION
+                ==com.qualcomm.robotcore.hardware.DcMotorSimple.Direction.FORWARD);
+        check("feeder initial parameters match transfer",IntakeWithSensorsSubsystem2026.FEEDER_FORWARD_RPM==1500
+                && IntakeWithSensorsSubsystem2026.FEEDER_REVERSE_RPM==700
+                && IntakeWithSensorsSubsystem2026.SHOOT_FEEDER_POWER==.5
+                && IntakeWithSensorsSubsystem2026.FEEDER_STOP_DELAY_MS==0);
+        reset(0,0);intake.intakeForward();sample(0,0);
+        check("empty collection runs all three stages",commands[0]>0 && commands[1]>0 && commands[2]==1500*28.0/60);
+        sample(.01,1);
+        check("top detection stops only feeder immediately by default",commands[2]==0 && commands[1]>0 && commands[0]>0);
+        sample(.03,0);sample(.12,0);
+        check("top beam holes do not restart feeder",commands[2]==0 && intake.isFeederStoppedForBeam());
+        sample(.20,3);
+        check("middle-high position still independently stops transfer",commands[1]==0 && commands[2]==0 && commands[0]>0);
+        intake.setFeedingToShooter(true);sample(.21,3);
+        check("shooting bypasses both beam stops",commands[0]==.5 && commands[1]==.5 && commands[2]==.5);
+        check("shooting opens gate and resets seating latch",gate==IntakeWithSensorsSubsystem2026.GATE_OPEN_POSITION
+                && !intake.isFeederBeamLatched());
+        intake.setFeedingToShooter(false);sample(.3,0);
+        check("new empty collection restarts feeder",commands[2]>0 && !intake.isFeederStoppedForBeam());
+
+        IntakeWithSensorsSubsystem2026.FEEDER_STOP_DELAY_MS=100;
+        reset(0,0);intake.intakeForward();sample(0,0);sample(.01,1);
+        check("configured delay allows seating after first top detection",commands[2]>0 && !intake.isFeederStoppedForBeam());
+        sample(.04,0);sample(.109,0);
+        check("hole does not reset or prematurely finish delay",commands[2]>0);
+        sample(.11,0);
+        check("feeder stops at configured elapsed delay through beam holes",commands[2]==0 && intake.isFeederStoppedForBeam());
+        check("active delay and elapsed time exposed",intake.getActiveFeederStopDelayMs()==100 && intake.getFeederSeatElapsedMs()==100);
+        IntakeWithSensorsSubsystem2026.FEEDER_STOP_DELAY_MS=500;
+        sample(.12,0);
+        check("live delay edit cannot restart an already seated ball",commands[2]==0 && intake.getActiveFeederStopDelayMs()==100);
+        intake.stopIntake();sample(.13,0);
+        check("stop halts all three stages",commands[0]==0 && commands[1]==0 && commands[2]==0);
+        intake.intakeForward();sample(.14,0);
+        check("resuming collection retains seated-ball latch",commands[2]==0);
+
+        IntakeWithSensorsSubsystem2026.FEEDER_STOP_DELAY_MS=0;
+        intake.setJamReversing(true);sample(.15,1);
+        check("normal jam reverse reverses all three",commands[0]<0 && commands[1]<0 && commands[2]==-700*28.0/60);
+        check("reverse clears seating latch and closes gate",!intake.isFeederBeamLatched()
+                && gate==IntakeWithSensorsSubsystem2026.GATE_CLOSED_POSITION);
+        intake.setJamReversing(false);sample(.16,1);
+        check("blocked top stops feeder again after reverse release",commands[2]==0);
+        reset(15,4);intake.updateTeleopCollectionInputs(true,true,false,false,false);sample(0,15);
+        check("controller-2 A override remains intake only",commands[0]>0 && commands[1]==0 && commands[2]==0);
+        intake.updateTeleopCollectionInputs(false,true,true,true,false);sample(.01,15);
+        check("X wins over override and reverse for all three stages",commands[0]==0 && commands[1]==0 && commands[2]==0);
+
+        reset(0,0);intake.intakeForward();
+        IntakeWithSensorsSubsystem2026.FEEDER_FORWARD_RPM=2000;
+        sample(0,0);
+        check("feeder collection speed is independently tunable",commands[2]==2000*28.0/60 && commands[1]==1500*28.0/60);
+        IntakeWithSensorsSubsystem2026.SHOOT_FEEDER_POWER=.65;
+        intake.setFeedingToShooter(true);sample(.01,15);
+        check("feeder shooting power is independently tunable",commands[2]==.65 && commands[1]==.5);
+        IntakeWithSensorsSubsystem2026.FEEDER_FORWARD_RPM=1500;
+        IntakeWithSensorsSubsystem2026.SHOOT_FEEDER_POWER=.5;
+        intake.runOnlyFeederForward();sample(.02,15);
+        check("feeder-only diagnostic bypasses beam stop",commands[2]>0 && commands[0]==0 && commands[1]==0);
+        intake.runOnlyTransferForward();sample(.03,15);
+        check("transfer-only diagnostic stops feeder",commands[1]>0 && commands[2]==0 && commands[0]==0);
+        intake.runOnlyIntakeReverse();sample(.04,15);
+        check("intake-only nectar reverse leaves other stages stopped",commands[0]<0 && commands[1]==0 && commands[2]==0);
+        intake.stopAll();
+        check("opmode Stop directly zeros all three motor commands",commands[0]==0 && commands[1]==0 && commands[2]==0);
     }
 
     private static void longerConfirmationIsRespected() throws Exception {

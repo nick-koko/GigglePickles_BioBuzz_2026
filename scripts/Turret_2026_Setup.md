@@ -7,23 +7,65 @@ chassis P/D/Pedro settings are retained.
 ## Choose a mode
 
 For the standalone fixture, activate `pickles_biobuzz_turrettest.xml` and select
-**TeleOp → Test → Turret Bench 2026**. The bench selects tracking internally.
-It uses `Lurret`, `Rurret`, the `shooter_motor2` encoder port, `analog_turret_encoder`
+**TeleOp → Test → Turret Bench 2026**.
+It uses `Lurret`, `Rurret`, the `back_left` encoder port, `analog_turret_encoder`
 and the `pinpoint` on the Control Hub. Mount the Pinpoint on the part representing
 the chassis so it turns with the base. Keep it still during Init for IMU calibration.
 
-Play centers and calibrates the turret. Tracking then uses the normal Minimal TeleOp
-start X/Y, starting heading plus Pinpoint yaw, and the normal hive aim point.
-With the current defaults (54.16, 8.5, 90°), rear-facing turret zero and ±130° travel,
-the hive initially lies outside turret travel. Turn the base about 90° counterclockwise
-from above. The heading should approach ±180° and the turret target should move
-inside travel, to about +84°. Telemetry shows heading, reachability, target,
-encoder readings and servo commands. A missing-pods status is expected on this fixture.
+The bench starts in **MANUAL / SERVO ONLY** at Play, using the configured servo
+center. Old encoder offsets cannot block a sweep. Init sends no servo commands.
+A missing-pods Pinpoint status is expected on this fixture.
 
-Use **GP1 A** to toggle between tracking and manual. Hold the right stick
-left/right to sweep continuously. Stick deflection scales the speed; releasing
-holds the target. D-pad up/down selects 15, 30, 60 (initial), 90, 120, 180, 270
-or 360 degrees per second. A returns to tracking using the current base heading.
+### Rebuilt turret calibration
+
+1. During Init, center the turret by hand at its physical zero mark and press **B**.
+   This captures analog phase and the current quadrature count without moving or
+   resetting anything. Repeat B if the physical alignment needs correction.
+2. Press Play. If the old servo mapping moves it off center, let it settle and press
+   **Start** to learn servo zero from the captured analog reference and return to zero.
+   D-pad left/right also adjusts servo zero in 0.5° increments.
+3. Sweep and compare the displayed quadrature and analog angles. Both should increase
+   with positive physical turret angle. An opposite sign identifies the corresponding
+   direction setting to change before re-Init. Their magnitudes check the configured
+   encoder ratio. The analog diagnostic unwraps successive readings independently
+   of quadrature; an invalid sample requires a fresh B capture.
+4. Compare preload with LB/RB, and encoder correction with X. Copy the displayed
+   `SERVO_ZERO_OFFSET_DEGREES`, `ABSOLUTE_TURRET_OFFSET_DEGREES`, and applied
+   `SERVO_DIFFERENTIAL_DEGREES` into `TurretSubsystem2026` when verified.
+
+If the encoder direction has not been verified, use the stick and D-pad servo-zero
+adjustment to establish servo center before using Start's analog-based correction.
+The encoder ratio remains `81.0 / 45.0` if those gears are unchanged.
+
+| GP1 control | Bench action |
+| --- | --- |
+| Right stick left/right | Continuous manual sweep; release holds target |
+| D-pad up/down | Sweep speed: 15, 30, 60 (initial), 90, 120, 180, 270, 360°/s |
+| A | Toggle manual / goal tracking; independent of encoder trim |
+| Y | Return to target zero and select manual |
+| B during Init | Capture hand-aligned physical zero, without servo commands |
+| B after Play | Declare the held physical position zero, in manual with trim off; preserve servo outputs |
+| X | Toggle encoder trim; enabling requires captured zero |
+| Start after Play | Learn servo zero from settled analog angle and return to zero, in manual with trim off |
+| D-pad left/right | Decrease/increase servo zero by 0.5° live |
+| LB/RB | Decrease/increase total differential by 0.5° live; negative values reverse preload |
+
+Bench adjustments are session-only and do not change the normal opmode settings
+or export an autonomous handoff. Changing the normal subsystem's Panels preload
+while the bench is running does not overwrite the bench's local adjustment.
+Telemetry shows the applied differential, servo commands, commanded angle, both
+encoder angles after capture, and the values to copy. It displays the servo zero
+estimate from analog while trim is off; use it only with the turret settled.
+
+Goal tracking uses the normal Minimal TeleOp start X/Y, starting heading plus
+Pinpoint yaw, and the normal hive aim point. With the current defaults
+(54.16, 8.5, 90°), rear-facing turret zero and ±130° travel, the hive initially
+lies outside turret travel. Turn the base about 90° counterclockwise from above
+to move the target inside travel, to about +84°.
+
+When encoder trim is enabled, disagreement switches back to servo-only operation
+without stopping sweeps or goal tracking. B can establish a fresh physical zero
+and permit another trim test. Travel limits, rate limiting and preload always apply.
 
 ### Competition modes
 

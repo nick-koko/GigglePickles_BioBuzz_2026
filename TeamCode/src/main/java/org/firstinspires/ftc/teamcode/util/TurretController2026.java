@@ -44,6 +44,10 @@ public final class TurretController2026 {
         public double fixedAngle = 0.0;
         public double autonomousAngle = 0.0;
         public boolean encoderFallbackEnabled = true;
+        // Bench fixture only: permit sweeping when startup cannot establish an encoder zero.
+        public boolean allowStartupServoFallback = false;
+        // Explicitly enabled only by the standalone fixture. Never export its references.
+        public boolean benchControlsEnabled = false;
         public double encoderDisagreementDegrees = 8.0;
         public double encoderDisagreementSeconds = 0.25;
 
@@ -113,6 +117,8 @@ public final class TurretController2026 {
     // Latched until a fresh Init: never resume trusting a drifting encoder mid-match.
     private boolean servoOnlyFallback;
     private double disagreementStarted = Double.NaN;
+    private boolean benchServoOnly, benchZeroCaptured;
+    private double benchAnalogAngle = Double.NaN, benchPreviousRaw = Double.NaN;
 
     public TurretController2026(Mode mode, Config config, Hardware hardware, double now) {
         this.mode = mode;
@@ -183,6 +189,99 @@ public final class TurretController2026 {
         }
     }
 
+    /** Bench Play bypasses centering against an old absolute calibration. Init remains passive. */
+    public void startBench(double now) {
+        requireBench();
+        if (state != State.WAITING_FOR_PLAY || outputsAllowed) return;
+        update(now);
+        if (state == State.FAULT) return;
+        outputsAllowed = true;
+        benchServoOnly = true;
+        state = State.READY;
+        status = benchZeroCaptured ? "BENCH servo only; hand-aligned encoder zero retained"
+                : "BENCH servo only; align physical zero and capture with B";
+        target = commanded = config.centerAngle;
+        apply(commanded);
+    }
+
+    public void setBenchTuning(double differential, double zeroOffset) {
+        requireBench();
+        if (!Double.isFinite(differential) || !Double.isFinite(zeroOffset)) {
+            throw new IllegalArgumentException("Bench differential and servo zero must be finite");
+        }
+        config.differential = differential;
+        config.servoZeroOffset = servoOffset = zeroOffset;
+    }
+
+    /** Declare the current physical position zero. Init only reads; Play preserves held outputs. */
+    public boolean captureBenchZero() {
+        requireBench();
+        boolean passive = state == State.WAITING_FOR_PLAY && !outputsAllowed;
+        if (!passive && (!outputsAllowed || state != State.READY || !benchServoOnly
+                || Math.abs(target - commanded) > 0.1)) return false;
+        int current = hardware.encoderTicks();
+        double phase = readRaw();
+        if (!Double.isFinite(phase)) return false;
+        // With trim off, command - offset is the actual servo mapping being held.
+        double nextOffset = passive ? servoOffset : servoOffset - commanded;
+        if (!passive) {
+            double half = config.differential / 2;
+            double nextLeft = clip(config.servoCenter - (clip(half, config.minAngle, config.maxAngle)
+                    - nextOffset) / config.servoTravel, config.minServo, config.maxServo);
+            double nextRight = clip(config.servoCenter - (clip(-half, config.minAngle, config.maxAngle)
+                    - nextOffset) / config.servoTravel, config.minServo, config.maxServo);
+            // An endpoint may have clipped one side of the preload. Relabeling it could move it.
+            if (Math.abs(nextLeft - leftPosition) > 1e-8 || Math.abs(nextRight - rightPosition) > 1e-8) return false;
+        }
+        servoOffset = nextOffset;
+        config.servoZeroOffset = servoOffset;
+        config.absoluteOffset = -config.absoluteSign * phase / config.encoderRatio;
+        ticks = previousTicks = current;
+        raw = benchPreviousRaw = phase;
+        quadratureOffset = quadAngle(current);
+        measured = velocity = target = commanded = benchAnalogAngle = 0;
+        calibrated = benchZeroCaptured = true;
+        servoOnlyFallback = restoredFromAutonomous = false;
+        handoff = null;
+        disagreementStarted = Double.NaN;
+        readyLoops = 0;
+        status = passive ? "BENCH encoder zero captured; outputs blocked until Play"
+                : "BENCH zero captured; servo only, encoder readings available";
+        return true;
+    }
+
+    public boolean setBenchEncoderTrim(boolean enabled) {
+        requireBench();
+        if (enabled && (!benchZeroCaptured || servoOnlyFallback || !Double.isFinite(benchAnalogAngle))) return false;
+        benchServoOnly = !enabled;
+        readyLoops = 0;
+        status = enabled ? "BENCH encoder trim enabled" : "BENCH servo only; encoder trim disabled";
+        return true;
+    }
+
+    /** After a hand-zero capture, use the independently unwrapped analog angle to correct servo mapping. */
+    public boolean learnBenchServoZero() {
+        requireBench();
+        if (!outputsAllowed || state != State.READY || !benchServoOnly || !benchZeroCaptured
+                || !Double.isFinite(benchAnalogAngle) || Math.abs(target - commanded) > 0.1) return false;
+        config.servoZeroOffset = servoOffset = servoOffset + benchAnalogAngle - commanded;
+        setTarget(0);
+        return true;
+    }
+
+    private void requireBench() {
+        if (!config.benchControlsEnabled || mode != Mode.TRACKING) {
+            throw new IllegalStateException("Calibration controls require the standalone turret bench");
+        }
+    }
+
+    public boolean isBenchEncoderTrimEnabled() { return !benchServoOnly && !servoOnlyFallback && benchZeroCaptured; }
+    public boolean isBenchZeroCaptured() { return benchZeroCaptured; }
+    public double getBenchAbsoluteOffset() { return config.absoluteOffset; }
+    public double getAppliedDifferential() { return config.differential; }
+    public double getBenchQuadratureAngle() { return benchZeroCaptured ? quadAngle(ticks) - quadratureOffset : Double.NaN; }
+    public double getBenchAnalogAngle() { return benchAnalogAngle; }
+
     public void update(double now) {
         double dt = Math.max(0.0, now - previousTime);
         previousTime = now;
@@ -205,6 +304,12 @@ public final class TurretController2026 {
             previousTicks = ticks;
             velocity = dt > 1e-6 ? deltaTicks * config.quadSign / config.countsPerDegree() / dt : 0;
             raw = readRaw();
+            if (config.benchControlsEnabled && benchZeroCaptured) {
+                // Unwrap consecutive phases, independently of quadrature and the command.
+                // A bad sample invalidates this diagnostic until another zero capture.
+                benchAnalogAngle += config.absoluteSign * wrap180(raw - benchPreviousRaw) / config.encoderRatio;
+                benchPreviousRaw = raw;
+            }
             if (calibrated) measured = quadAngle(ticks) - quadratureOffset;
             if (!outputsAllowed && handoff != null && !matches(handoff)) {
                 calibrated = restoredFromAutonomous = false;
@@ -231,7 +336,7 @@ public final class TurretController2026 {
                         config.minAngle, config.maxAngle);
                 if (!Double.isFinite(resolved)
                         || Math.abs(resolved - config.centerAngle) > config.maxCenterError) {
-                    fail("Center angle disagrees with analog encoder; check phase/zero offset");
+                    calibrationFailed("Center angle disagrees with analog encoder; check phase/zero offset");
                     return;
                 }
                 quadratureOffset = quadAngle(ticks) - resolved;
@@ -244,7 +349,7 @@ public final class TurretController2026 {
                 readyLoops = 0;
                 if (autonomous) setTarget(config.autonomousAngle);
             } else if (now - centerStarted >= config.timeoutSeconds) {
-                fail("Calibration timed out; check encoder and turret motion");
+                calibrationFailed("Calibration timed out; check encoder and turret motion");
             }
             return;
         }
@@ -254,7 +359,7 @@ public final class TurretController2026 {
             if (target != fixed) fixedStarted = now;
             setTarget(config.fixedAngle);
         }
-        if (mode == Mode.TRACKING && (!Double.isFinite(measured)
+        if (mode == Mode.TRACKING && !benchServoOnly && (!Double.isFinite(measured)
                 || measured < config.minAngle - config.maxCenterError
                 || measured > config.maxAngle + config.maxCenterError)) {
             if (config.encoderFallbackEnabled) {
@@ -264,7 +369,7 @@ public final class TurretController2026 {
                 return;
             }
         }
-        if (mode == Mode.TRACKING && config.encoderFallbackEnabled && !servoOnlyFallback) {
+        if (mode == Mode.TRACKING && !benchServoOnly && config.encoderFallbackEnabled && !servoOnlyFallback) {
             // Compare phases modulo one encoder revolution. This does not choose a
             // potentially ambiguous analog branch (phase repeats every 200 turret degrees).
             double expectedPhase = expectedRawPhase(measured);
@@ -287,7 +392,7 @@ public final class TurretController2026 {
         double previousCommand = commanded;
         commanded += clip(target - commanded, -step, step);
         if (mode == Mode.FIXED && previousCommand != commanded) fixedStarted = now;
-        double trim = mode == Mode.TRACKING && !servoOnlyFallback
+        double trim = mode == Mode.TRACKING && !benchServoOnly && !servoOnlyFallback
                 ? clip(config.outerKp * (target - measured), -config.maxTrim, config.maxTrim) : 0;
         apply(clip(commanded + trim, config.minAngle, config.maxAngle));
         readyLoops = mode == Mode.TRACKING && targetReachable
@@ -298,8 +403,20 @@ public final class TurretController2026 {
     private void useServoOnly(String reason) {
         if (servoOnlyFallback) return;
         servoOnlyFallback = true;
+        if (config.benchControlsEnabled) benchServoOnly = true;
         readyLoops = 0;
         status = "SERVO_ONLY fallback: " + reason + "; encoder trim disabled until re-Init";
+    }
+
+    private void calibrationFailed(String reason) {
+        if (config.allowStartupServoFallback) {
+            state = State.READY;
+            servoOffset = config.servoZeroOffset;
+            measured = velocity = Double.NaN;
+            useServoOnly(reason);
+        } else {
+            fail(reason);
+        }
     }
 
     public boolean isServoOnlyFallback() { return servoOnlyFallback; }
@@ -312,7 +429,8 @@ public final class TurretController2026 {
 
     /** Aim using the chassis pose, while leaving all chassis stick inputs untouched. */
     public void aim(double fieldBearingDegrees, double robotHeadingDegrees) {
-        if (mode != Mode.TRACKING || !calibrated || !outputsAllowed || state != State.READY) return;
+        if (mode != Mode.TRACKING || (!calibrated && !servoOnlyFallback && !benchServoOnly)
+                || !outputsAllowed || state != State.READY) return;
         double base = config.robotRelativeSign * wrap180(fieldBearingDegrees - robotHeadingDegrees)
                 + config.frontOffset;
         double candidate = nearestEquivalent(base, target, config.minAngle, config.maxAngle, 360);
@@ -327,7 +445,8 @@ public final class TurretController2026 {
 
     /** Reads a fresh counter/phase pair; does not move the mechanism. */
     public Snapshot snapshot() {
-        if (mode != Mode.TRACKING || !calibrated || state != State.READY || servoOnlyFallback) return null;
+        if (config.benchControlsEnabled || mode != Mode.TRACKING || !calibrated
+                || state != State.READY || servoOnlyFallback) return null;
         int current = hardware.encoderTicks();
         double angle = quadAngle(current) - quadratureOffset;
         double phase = readRaw();

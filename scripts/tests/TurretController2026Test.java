@@ -16,6 +16,8 @@ public final class TurretController2026Test {
         aimingAndLimits();
         calibrationFailures();
         encoderFallback();
+        benchCalibrationFallback();
+        benchRebuildCalibration();
         System.out.println("Passed " + checks + " turret controller checks.");
     }
 
@@ -308,6 +310,147 @@ public final class TurretController2026Test {
         h.origin = 100000;
         t.update(2.12);
         check("disabled fallback preserves old fault behavior", t.getState() == State.FAULT);
+    }
+
+    private static void benchCalibrationFallback() {
+        Config c = new Config();
+        c.allowStartupServoFallback = true;
+        c.servoZeroOffset = -3;
+        FakeHardware h = new FakeHardware(c);
+        h.angle = 70;
+        TurretController2026 t = new TurretController2026(Mode.TRACKING, c, h, 0);
+        t.update(.5);
+        check("bench Init stays passive despite wrong phase", h.writes == 0);
+        t.start(1, false);
+        t.update(1.1); t.update(1.2); t.update(3.1);
+        check("bench wrong phase permits servo-only sweeping", t.getState() == State.READY
+                && t.isServoOnlyFallback() && t.canShoot(3.1));
+        check("bench fallback does not claim encoder calibration", !t.isCalibrated()
+                && Double.isNaN(t.getMeasuredAngle()) && t.snapshot() == null);
+        close("bench fallback uses configured servo zero", -3, t.getServoOffset());
+        t.setTarget(120);
+        for (int i=1; i<=10; i++) t.update(3.1+i*.05);
+        close("positive bench sweep continues with bad encoders", 120, t.getCommandedAngle());
+        close("positive bench servo command", .5-(120-(-3)+1)/355.0, h.left);
+        t.setTarget(-120);
+        for (int i=1; i<=12; i++) t.update(3.6+i*.05);
+        close("negative bench sweep continues with bad encoders", -120, t.getCommandedAngle());
+        t.aim(30, 0);
+        close("tracking also works without startup calibration", 30, t.getTarget());
+        int writes = h.writes;
+        t.stop(); t.update(4.5);
+        check("Stop blocks bench fallback output", h.writes == writes);
+
+        h = new FakeHardware(c);
+        h.badVoltage = true;
+        t = new TurretController2026(Mode.TRACKING, c, h, 0);
+        t.start(0, false); t.update(7);
+        check("bench startup timeout permits servo-only sweep", t.getState() == State.READY
+                && t.isServoOnlyFallback() && t.canShoot(7));
+        t.setTarget(60); t.update(7.1);
+        check("invalid analog cannot latch bench fault after fallback", t.getState() == State.READY
+                && t.getCommandedAngle() > 0);
+    }
+
+    private static void benchRebuildCalibration() {
+        Config physical = new Config();
+        physical.absoluteOffset = -72;
+        Config c = new Config();
+        c.absoluteOffset = 55; // Previous assembly's calibration is deliberately wrong.
+        c.servoZeroOffset = -3;
+        c.benchControlsEnabled = true;
+        FakeHardware h = new FakeHardware(physical);
+        h.origin = 12345; // The hub counter is never reset.
+        TurretController2026 t = new TurretController2026(Mode.TRACKING, c, h, 0);
+        t.update(.1);
+        check("bench init cannot enable trim before capture", !t.setBenchEncoderTrim(true));
+        check("hand-centered zero capture works in Init", t.captureBenchZero());
+        check("Init capture never writes a servo", h.writes == 0);
+        check("Init capture never resets the hub counter", h.origin == 12345);
+        close("hand capture learns rebuilt analog offset", -72, t.getBenchAbsoluteOffset());
+        close("hand capture retains independent servo mapping", -3, t.getServoOffset());
+        h.angle = 10;
+        t.update(.2);
+        near("hand motion after Init capture is retained", 10, t.getBenchQuadratureAngle(), .05);
+        close("analog motion after Init capture", 10, t.getBenchAnalogAngle());
+        t.startBench(.3);
+        check("bench Play starts ready without calibration wait", t.getState() == State.READY);
+        check("bench Play starts without encoder trim", !t.isBenchEncoderTrimEnabled());
+        close("bench Play keeps captured encoder reference", 10, t.getBenchAnalogAngle());
+        double before = h.left;
+        t.setBenchTuning(6, -3);
+        t.update(.4);
+        close("live differential applies without restart", before - 2.0/355, h.left);
+        close("applied differential is visible", 6, t.getAppliedDifferential());
+        check("learn servo mapping independently from hand zero", t.learnBenchServoZero());
+        close("rebuilt servo mapping uses analog measurement", 7, t.getServoOffset());
+        close("learning servo mapping does not reset encoder zero", 10, t.getBenchAnalogAngle());
+        h.angle = 0;
+        t.update(.5);
+        close("return to hand reference reads zero", 0, t.getBenchAnalogAngle());
+        check("operator can enable trim after capture", t.setBenchEncoderTrim(true));
+        check("zero capture rejected while trim is active", !t.captureBenchZero());
+        t.update(.6);
+        h.origin += 300;
+        t.update(.7); t.update(1.0);
+        check("bad quadrature falls back without stopping sweep", t.isServoOnlyFallback()
+                && !t.isBenchEncoderTrimEnabled() && t.getState() == State.READY);
+        check("count error stays visible in diagnostic angle", Math.abs(t.getBenchQuadratureAngle()) > 14);
+        close("analog diagnostic remains independent of missed counts", 0, t.getBenchAnalogAngle());
+        check("fallback requires recapture before trim", !t.setBenchEncoderTrim(true));
+        t.aim(40, 0);
+        t.update(1.1); t.update(1.2);
+        close("goal tracking works with trim disabled after fallback", 40, t.getCommandedAngle());
+        check("bench reference cannot become competition handoff", t.snapshot() == null);
+        // Capture at a known physical zero using a nonzero held command. Neither servo should jump.
+        t.setBenchTuning(6, t.getServoOffset());
+        double left = h.left, right = h.right;
+        check("running bench can explicitly recapture physical zero", t.captureBenchZero());
+        t.update(1.3);
+        close("running capture preserves left output", left, h.left);
+        close("running capture preserves right output", right, h.right);
+        check("recapture permits trim again", t.setBenchEncoderTrim(true));
+        t.setBenchEncoderTrim(false);
+        // Cross the analog wrap and sweep more than one analog period (200 turret degrees).
+        h.angle = 90; t.update(1.4);
+        h.angle = 180; t.update(1.5);
+        h.angle = 250; t.update(1.6);
+        close("analog diagnostic unwraps independently through a full encoder turn", 250, t.getBenchAnalogAngle());
+        h.badVoltage = true;
+        t.update(1.7);
+        h.badVoltage = false;
+        t.update(1.8);
+        check("invalid analog sample requires fresh diagnostic reference", Double.isNaN(t.getBenchAnalogAngle()));
+        check("bad analog does not stop servo-only testing", t.getState() == State.READY);
+        check("bad analog reference blocks trim", !t.setBenchEncoderTrim(true));
+        t.setTarget(-70);
+        t.update(1.9);
+        check("capture rejected during a command ramp", !t.captureBenchZero());
+        t.update(2.0); t.update(2.1);
+        check("recapture restores analog diagnostic after a bad sample", t.captureBenchZero());
+        close("analog diagnostic reset after recapture", 0, t.getBenchAnalogAngle());
+        t.setTarget(130);
+        for (int i=1; i<=5; i++) t.update(2.1+i*.1);
+        check("capture at clipped preload endpoint rejected without moving outputs", !t.captureBenchZero());
+        int writes = h.writes;
+        t.stop();
+        check("Stop blocks zero capture", !t.captureBenchZero());
+        t.update(3);
+        check("Stop blocks all bench servo writes", h.writes == writes);
+
+        Config normal = new Config();
+        TurretController2026 production = new TurretController2026(Mode.TRACKING, normal, new FakeHardware(normal), 0);
+        boolean rejected = false;
+        try { production.startBench(0); } catch (IllegalStateException expected) { rejected = true; }
+        check("normal opmodes cannot use bench calibration controls", rejected);
+        Config wrong = new Config();
+        wrong.absoluteOffset = 100;
+        wrong.benchControlsEnabled = true;
+        FakeHardware hw = new FakeHardware(physical);
+        TurretController2026 noCapture = new TurretController2026(Mode.TRACKING, wrong, hw, 0);
+        noCapture.startBench(0); noCapture.update(10);
+        check("old offsets cannot prevent servo-only startup without capture", noCapture.getState() == State.READY
+                && !noCapture.isCalibrated() && hw.writes > 0);
     }
 
     private static TurretController2026 calibrated(Config c, FakeHardware h) {

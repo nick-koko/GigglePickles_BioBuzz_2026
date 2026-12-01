@@ -7,7 +7,8 @@ import org.firstinspires.ftc.teamcode.pedroPathing.Pickles2026Teleop;
 /** Chooses autonomous RPM without owning paths, feed timing, boost, or shooter stop commands. */
 public final class AutonomousShooterRpm2026 {
     public static final double DEFAULT_LOW_RPM = 3100.0;
-    public static final double DEFAULT_HIGH_RPM = 3150.0;
+    public static final double DEFAULT_CLOSE_RPM = 3150.0;
+    public static final double DEFAULT_FAR_RPM = 3150.0;
 
     private double fixedRpm;
     private boolean started;

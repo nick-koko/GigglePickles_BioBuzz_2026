@@ -15,6 +15,7 @@ import org.firstinspires.ftc.teamcode.subsystems.AutonomousShooterRpm2026;
 import org.firstinspires.ftc.teamcode.subsystems.AutonomousShotCoordinator2026;
 import org.firstinspires.ftc.teamcode.subsystems.AutonomousShooterStartup2026;
 import org.firstinspires.ftc.teamcode.subsystems.FlowerIntakeSubsystem2026;
+import org.firstinspires.ftc.teamcode.subsystems.HiveVisionSubsystem2026;
 import org.firstinspires.ftc.teamcode.subsystems.IntakeWithSensorsSubsystem2026;
 import org.firstinspires.ftc.teamcode.subsystems.LEDControlSubsystem2026;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem2026;
@@ -60,7 +61,9 @@ public class FarWithPartner extends NextFTCOpMode {
 
     public static double SHOOTER_PRELOAD_RPM = AutonomousShooterRpm2026.DEFAULT_LOW_RPM;
     public static boolean USE_FIRST_SHOT_LOW_RPM_OVERRIDE = true;
-    public static double SHOOTER_FLYWHEEL_RPM = AutonomousShooterRpm2026.DEFAULT_HIGH_RPM;
+    // Fixed targets for later volleys, selected by the shooting waypoint.
+    public static double SHOOTER_FLYWHEEL_RPM_CLOSE = AutonomousShooterRpm2026.DEFAULT_CLOSE_RPM;
+    public static double SHOOTER_FLYWHEEL_RPM_FAR = AutonomousShooterRpm2026.DEFAULT_FAR_RPM;
     // Optional minimum wait from shooter start, alongside RPM readiness.
     public static double SHOOTER_SPINUP_SECONDS = 0.0;
     public static double FLOWERY_WAIT_SECONDS = 1.0;
@@ -216,6 +219,7 @@ public class FarWithPartner extends NextFTCOpMode {
     private PathChain farParkingFromFlowerNearPath;
 
     private boolean autonStarted;
+    private int loggedHiveStateChanges;
     private boolean partnerOnlyShootsPreloads;
     private double firstShotDelaySeconds;
     private boolean previousDpadLeft;
@@ -255,7 +259,8 @@ public class FarWithPartner extends NextFTCOpMode {
                         IntakeWithSensorsSubsystem2026.INSTANCE,
                         LEDControlSubsystem2026.INSTANCE,
                         FlowerIntakeSubsystem2026.INSTANCE,
-                        TurretSubsystem2026.INSTANCE
+                        TurretSubsystem2026.INSTANCE,
+                        HiveVisionSubsystem2026.INSTANCE
                 ),
                 BulkReadComponent.INSTANCE
         );
@@ -263,6 +268,7 @@ public class FarWithPartner extends NextFTCOpMode {
 
     @Override
     public void onInit() {
+        HiveVisionSubsystem2026.INSTANCE.setRobotYSupplier(() -> PedroComponent.follower().getPose().getY());
         AutonomousShooterStartup2026.validateConfiguration(SHOOTER_SPINUP_SECONDS);
         startupReady.reset();
         logging.registerConfigurationClass(AutonomousShooterStartup2026.class);
@@ -534,7 +540,7 @@ public class FarWithPartner extends NextFTCOpMode {
                 enterStage(AutonStage.SHOOT_PRELOADS),
                 shoot(0.8, () -> {
                     shooterRpm.finishFirstVolley();
-                    startShooter(SHOOTER_FLYWHEEL_RPM);
+                    startShooter(SHOOTER_FLYWHEEL_RPM_FAR);
                 })
         );
     }
@@ -565,6 +571,7 @@ public class FarWithPartner extends NextFTCOpMode {
         return new SequentialGroup(
                 collectFromGarden(gardenThroughHivePath),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
+                new InstantCommand(() -> startShooter(SHOOTER_FLYWHEEL_RPM_CLOSE)),
                 new FollowPath(closeshoot2Path),
                 new Delay(0.75),
                 enterStage(AutonStage.SHOOT),
@@ -584,6 +591,7 @@ public class FarWithPartner extends NextFTCOpMode {
                         this::hasTimeForFinalCloseShot,
                         new SequentialGroup(
                                 enterStage(AutonStage.DRIVE_TO_SHOOT),
+                                new InstantCommand(() -> startShooter(SHOOTER_FLYWHEEL_RPM_CLOSE)),
                                 new ParallelGroup(
                                         new FollowPath(closeShoot3FromFlowerNearPath),
                                         new SequentialGroup(
@@ -695,8 +703,23 @@ public class FarWithPartner extends NextFTCOpMode {
         }
     }
 
+    private void logHiveStateChange() {
+        HiveVisionSubsystem2026 hive = HiveVisionSubsystem2026.INSTANCE;
+        if (hive.getStateChangeCount() == loggedHiveStateChanges) return;
+        loggedHiveStateChanges = hive.getStateChangeCount();
+        logging.event("HIVE_STATE", hive.describe());
+    }
+
     @Override
     public void onWaitForStart() {
+        if (gamepad1.x) {
+            GlobalRobotData.allianceSide = GlobalRobotData.COLOR.BLUE;
+        } else if (gamepad1.b) {
+            GlobalRobotData.allianceSide = GlobalRobotData.COLOR.RED;
+        }
+        telemetry.addData("Alliance (X = BLUE, B = RED)", GlobalRobotData.allianceSide);
+        HiveVisionSubsystem2026.INSTANCE.addTelemetry(telemetry);
+
         if (gamepad1.dpad_up) {
             partnerOnlyShootsPreloads = true;
         } else if (gamepad1.dpad_down) {
@@ -723,6 +746,8 @@ public class FarWithPartner extends NextFTCOpMode {
         addPlanTelemetry();
         addStageTelemetry();
         telemetry.addData("Minimum spin-up wait", "%.2f sec", SHOOTER_SPINUP_SECONDS);
+        telemetry.addData("Fixed preload / close / far RPM", "%.0f / %.0f / %.0f RPM",
+                SHOOTER_PRELOAD_RPM, SHOOTER_FLYWHEEL_RPM_CLOSE, SHOOTER_FLYWHEEL_RPM_FAR);
         telemetry.addData(
                 "Flower intake",
                 FlowerIntakeSubsystem2026.INSTANCE.getPosition()
@@ -741,6 +766,7 @@ public class FarWithPartner extends NextFTCOpMode {
     public void onStartButtonPressed() {
         logging.start(getClass().getSimpleName(), "AUTO", shotSequence, true);
         autonStarted = true;
+        loggedHiveStateChanges = -1;
         startPressedNanos = System.nanoTime();
         new SequentialGroup(
                 new WaitUntil(TurretSubsystem2026.INSTANCE::canShoot),
@@ -764,8 +790,10 @@ public class FarWithPartner extends NextFTCOpMode {
                 (partnerOnlyShootsPreloads ? "EXTENDED" : "TWO_FAR_SHOTS_PARK")
                         + ";first_delay_s=" + firstShotDelaySeconds,
                 shooterRpm.getMode(USE_DISTANCE_BASED_RPM, pose));
+        logHiveStateChange();
         logging.addTelemetry(telemetry);
         shooterRpm.addTelemetry(telemetry, USE_DISTANCE_BASED_RPM, pose);
+        HiveVisionSubsystem2026.INSTANCE.addTelemetry(telemetry);
 
         addPlanTelemetry();
         addStageTelemetry();
@@ -803,7 +831,6 @@ public class FarWithPartner extends NextFTCOpMode {
 
         if (autonStarted) {
             Pose finalPose = PedroComponent.follower().getPose();
-            GlobalRobotData.allianceSide = GlobalRobotData.COLOR.RED;
             GlobalRobotData.endAutonPose = finalPose.copy();
             GlobalRobotData.endAutonBallCount = finalBallCount;
             GlobalRobotData.endAutonTurretAngleDegrees = Double.NaN;
@@ -814,6 +841,7 @@ public class FarWithPartner extends NextFTCOpMode {
         }
 
         TurretSubsystem2026.INSTANCE.stop();
+        HiveVisionSubsystem2026.INSTANCE.stop();
         super.onStop();
     }
 }

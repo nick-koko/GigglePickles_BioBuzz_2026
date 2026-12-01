@@ -13,7 +13,14 @@ public final class AutonomousStartup2026Test {
         check("close alone preload", CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_Low == 3100);
         check("close partner preload", CloseWithPartner.SHOOTER_FLYWHEEL_RPM_Low == 3100);
         check("far preload", FarWithPartner.SHOOTER_PRELOAD_RPM == 3100);
-        check("later fixed targets", AutonomousShooterRpm2026.DEFAULT_HIGH_RPM == 3150);
+        check("later close default", AutonomousShooterRpm2026.DEFAULT_CLOSE_RPM == 3150);
+        check("later far default", AutonomousShooterRpm2026.DEFAULT_FAR_RPM == 3150);
+        check("close alone has independent targets", CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_CLOSE == 3150
+                && CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_FAR == 3150);
+        check("close partner has independent targets", CloseWithPartner.SHOOTER_FLYWHEEL_RPM_CLOSE == 3150
+                && CloseWithPartner.SHOOTER_FLYWHEEL_RPM_FAR == 3150);
+        check("far partner has independent targets", FarWithPartner.SHOOTER_FLYWHEEL_RPM_CLOSE == 3150
+                && FarWithPartner.SHOOTER_FLYWHEEL_RPM_FAR == 3150);
         gate.start(START, 0);
         sample(800, 3100);
         sample(875, 3100);

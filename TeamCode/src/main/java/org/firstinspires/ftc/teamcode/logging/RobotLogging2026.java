@@ -80,7 +80,11 @@ public final class RobotLogging2026 {
             + "intake_capacity_reached,sustained_beam_recovery_enabled,sustained_beam_confirm_s,"
             + "confirmed_beam_stack_count,ball_count_recovery_from,ball_count_recovery_to,"
             + "ball_count_recovery_beam_mask,beam_shooter_confirm_s,beam_middle_high_confirm_s,"
-            + "beam_middle_low_confirm_s,beam_entry_confirm_s").split(",");
+            + "beam_middle_low_confirm_s,beam_entry_confirm_s,"
+            + "feeder_velocity_command_rpm,feeder_power_command,feeder_controller_power_readback,"
+            + "feeder_motor_rpm,feeder_shaft_rpm,feeder_forward_setting_rpm,feeder_reverse_setting_rpm,"
+            + "shoot_feeder_setting_power,feeder_stop_delay_setting_ms,feeder_active_stop_delay_ms,"
+            + "feeder_beam_latched,feeder_stopped_for_beam,feeder_seat_elapsed_ms").split(",");
     public static final String[] DETAIL_HEADER = concatenate(RobotLogFrame2026.HEADER, DETAIL_EXTRA_HEADER);
 
     private AsyncCsvWriter2026 writer;
@@ -309,6 +313,7 @@ public final class RobotLogging2026 {
         if (t != null && t.getMode() == TurretController2026.Mode.CHASSIS_ONLY) t = null;
         // Velocity getters are sampled ONCE each, only when the detail stream is due.
         double intakeRpm = i.getMeasuredIntakeMotorRpm(), transferRpm = i.getMeasuredTransferMotorRpm();
+        double feederRpm = i.getMeasuredFeederMotorRpm();
         int b = i.getCachedBeamMask();
         return new Object[]{ageMs(now, s.getControlSampleNanos()), s.getLoopDtSeconds() * 1000,
                 s.getErrorRpm(), s.getIntegralAccumulator(), s.getDerivativeRpmPerSecond(),
@@ -368,7 +373,13 @@ public final class RobotLogging2026 {
                 IntakeWithSensorsSubsystem2026.ENABLE_SUSTAINED_BEAM_RECOVERY,
                 IntakeWithSensorsSubsystem2026.SUSTAINED_BEAM_CONFIRM_SECONDS,
                 i.getConfirmedBeamStackCount(), i.getLastRecoveryFrom(), i.getLastRecoveryTo(), i.getLastRecoveryBeamMask(),
-                i.getBeamBlockedSeconds(0), i.getBeamBlockedSeconds(1), i.getBeamBlockedSeconds(2), i.getBeamBlockedSeconds(3)};
+                i.getBeamBlockedSeconds(0), i.getBeamBlockedSeconds(1), i.getBeamBlockedSeconds(2), i.getBeamBlockedSeconds(3),
+                "POWER".equals(i.getAppliedControlMode()) ? Double.NaN : i.getAppliedFeederRpm(),
+                "POWER".equals(i.getAppliedControlMode()) ? i.getAppliedFeederPower() : Double.NaN,
+                i.getFeederControllerPowerReadback(), feederRpm, feederRpm / i.getShaftReduction(),
+                IntakeWithSensorsSubsystem2026.FEEDER_FORWARD_RPM, IntakeWithSensorsSubsystem2026.FEEDER_REVERSE_RPM,
+                IntakeWithSensorsSubsystem2026.SHOOT_FEEDER_POWER, IntakeWithSensorsSubsystem2026.FEEDER_STOP_DELAY_MS,
+                i.getActiveFeederStopDelayMs(), i.isFeederBeamLatched(), i.isFeederStoppedForBeam(), i.getFeederSeatElapsedMs()};
     }
 
     public void addTelemetry(Telemetry telemetry) {
@@ -416,7 +427,7 @@ public final class RobotLogging2026 {
         List<Class<?>> types = new ArrayList<>(Arrays.asList(RobotLogging2026.class,
                 ShooterSubsystem2026.class, ShotSequenceController2026.class, IntakeWithSensorsSubsystem2026.class,
                 TurretSubsystem2026.class, FlowerIntakeSubsystem2026.class, Pickles2026Teleop.class,
-                ShotCalibrationTable2026.class));
+                ShotCalibrationTable2026.class, HiveVisionSubsystem2026.class));
         types.addAll(extraConfigurationTypes);
         try { types.add(Class.forName("org.firstinspires.ftc.teamcode.pedroPathing." + opmode)); }
         catch (ClassNotFoundException ignored) { /* Synthetic test session. */ }

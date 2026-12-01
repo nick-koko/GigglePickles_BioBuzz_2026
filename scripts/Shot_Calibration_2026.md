@@ -2,7 +2,7 @@
 
 `Pickles2026Teleop.USE_SHOT_TABLE` selects the RPM/aim source:
 
-* `false` (default): regression RPM = `27.0 * distanceInches + 2300.7`, with zero
+* `false` (default): regression RPM = `16.5 * distanceInches + 2235`, with zero
   table aim offsets. Slope and intercept are editable in teleop configuration.
 * `true`: look up RPM and aim offsets from `ShotCalibrationTable2026.SAMPLES`.
   An empty table or a table with no valid rows falls back to regression and
@@ -10,6 +10,32 @@
 
 The table is intentionally empty until measured 2026 shots are entered. Last
 year's robot, hood settings, field targets, and RPM values were not imported.
+
+## Drive practice feedback reported November 24, 2026
+
+After adopting the 40 ms, voltage-scaled 0.80 to 0.90 boost ramp, the team
+reported good drive-practice shooting after lowering the regression intercept
+by approximately 145 RPM. The source edit confirms 2380 to 2235, with slope
+16.5 RPM/in. Occasional second balls still went long. Practice logs and video
+were not supplied, and the affected volleys were not identified. Trajectory,
+feed timing relative to boost, and individual contact RPM remain open questions.
+
+The current source also changes `SHOOT_TARGET_X` from 59.5 to 64 inches. That
+parameter participates in regression distance. The intercept change alone is
+145 RPM; the combined command change at a fixed robot pose varies with location.
+The timing of the target-X change relative to practice is unknown.
+
+The team intentionally adjusted X aim because shots on one side appeared too
+far left. The bias reportedly persisted after robot reset. This is consistent
+with a repeatable calibration offset, while its cause remains unverified.
+The user did not participate in that testing. Because the same X setting also
+defines regression distance, this aiming correction affects the RPM comparison.
+
+This feedback describes the mechanism before the planned plate rebuild and
+top-feed counterroller installation. Use its reduced regression and candidate
+controller as the starting reference for that hardware comparison. Compare
+four-ball grouping and individual exit timing as well as wheel RPM. The same
+observation is stored in `flywheel_dynamics_2026.json` under `field_observations`.
 
 ## Enter rows
 

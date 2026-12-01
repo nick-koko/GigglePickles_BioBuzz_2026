@@ -43,12 +43,12 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     public static double SHOOTER_RPM_TRIM = 0.0;
     public static boolean USE_SHOT_TABLE = false;
     public static double REGRESSION_RPM_PER_INCH = 16.5; //16.5? -> Change to if we start missing low.
-    public static double REGRESSION_RPM_INTERCEPT = 2380; //2415
+    public static double REGRESSION_RPM_INTERCEPT = 2235; //2415
     // Shows only the values needed while tuning shots on the Driver Station.
     public static boolean SHOT_TUNING_TELEMETRY_ONLY = false;
 
     // Target X switches when robot passes goal X; Y still switches by Y position.
-    public static double SHOOT_TARGET_X = 59.5;
+    public static double SHOOT_TARGET_X = 64;
     public static double SHOOT_TARGET_X_AFTER = 56.5;
     public static double SHOOT_TARGET_Y = 60.0;
     public static double SHOOT_TARGET_Y_SPLIT = 72.0;
@@ -534,6 +534,9 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         telemetry.addData("Transfer measured shaft RPM", "%.0f", intake.getMeasuredTransferShaftRpm());
         telemetry.addData("Shoot intake power", "%.2f", intake.getAppliedIntakePower());
         telemetry.addData("Shoot transfer power", "%.2f", intake.getAppliedTransferPower());
+        telemetry.addData("Feeder target / measured motor RPM", "%.0f / %.0f", intake.getAppliedFeederRpm(), intake.getMeasuredFeederMotorRpm());
+        telemetry.addData("Feeder top beam stop / delay ms", "%s / %.0f", intake.isFeederStoppedForBeam(), IntakeWithSensorsSubsystem2026.FEEDER_STOP_DELAY_MS);
+        telemetry.addData("Shoot feeder power", "%.2f", intake.getAppliedFeederPower());
         telemetry.addData("Shooter gate", "%.3f", intake.getGatePosition());
         telemetry.addData("Shot sequence active", shotSequence.isActive());
         telemetry.addData(

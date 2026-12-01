@@ -15,16 +15,16 @@ public final class IntakeLedFeedback2026Test {
 
     public static void main(String[] args) throws Exception {
         IntakeWithSensorsSubsystem2026 intake = IntakeWithSensorsSubsystem2026.INSTANCE;
-        double[] motorCommands = new double[2];
-        double[] measuredTicks = new double[2];
-        for (int port = 0; port < 2; port++) {
+        double[] motorCommands = new double[3];
+        double[] measuredTicks = new double[3];
+        for (int port = 0; port < 3; port++) {
             final int index = port;
             DcMotorEx motor = fake(DcMotorEx.class, (name, values) -> {
                 if (name.equals("getVelocity")) return measuredTicks[index];
                 if (name.equals("setVelocity") || name.equals("setPower")) motorCommands[index] = (double) values[0];
                 return null;
             });
-            put(intake, port == 0 ? "intakeMotor" : "transferMotor", motor);
+            put(intake, new String[]{"intakeMotor","transferMotor","feederMotor"}[port], motor);
         }
         for (String name : new String[]{"ballAtShooterBeam", "ballInMiddleHighBeam",
                 "ballInMiddleLowBeam", "ballAtIntakeEntryBeam"}) {

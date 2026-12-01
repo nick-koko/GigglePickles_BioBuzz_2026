@@ -3,21 +3,21 @@
     <LynxUsbDevice name="Control Hub Portal" serialNumber="(embedded)" parentModuleAddress="173">
         <LynxModule name="Expansion Hub 2" port="2">
             <goBILDA5202SeriesMotor name="intake_motor" port="0" />
-            <goBILDA5202SeriesMotor name="intake_motor2" port="1" />
-            <goBILDA5202SeriesMotor name="shooter_motor1" port="2" />
-            <goBILDA5202SeriesMotor name="shooter_motor2" port="3" />
+            <goBILDA5202SeriesMotor name="transfer_motor" port="1" />
+            <goBILDA5202SeriesMotor name="feeder_motor" port="2" />
+            <goBILDA5202SeriesMotor name="shooter_motor1" port="3" />
             <Servo name="rgb_color_PWM1" port="0" />
-            <Servo name="flower_intake" port="3" />
         </LynxModule>
         <LynxModule name="Control Hub" port="173">
             <goBILDA5202SeriesMotor name="front_right" port="0" />
             <goBILDA5202SeriesMotor name="front_left" port="1" />
             <goBILDA5202SeriesMotor name="back_right" port="2" />
             <goBILDA5202SeriesMotor name="back_left" port="3" />
-            <Servo name="shooter_gate" port="4" />
             <Servo name="rgb_color_PWM2" port="0" />
             <ServoFullRange name="Rurret" port="1" />
             <ServoFullRange name="Lurret" port="2" />
+            <Servo name="shooter_gate" port="4" />
+            <Servo name="flower_intake" port="5" />
             <ControlHubImuBHI260AP name="imu" port="0" bus="0" />
             <DigitalDevice name="ball_at_shooter" port="0" />
             <DigitalDevice name="ball_in_middle_high" port="2" />

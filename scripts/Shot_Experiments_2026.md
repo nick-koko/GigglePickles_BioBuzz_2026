@@ -21,6 +21,12 @@ as `SHOOTER_STARTUP_GATE`. Far With Partner also retains its partner delay.
 
 ## Next session
 
+Drive-practice feedback reported November 24 found good shooting with the
+candidate controller after a 145 RPM regression-intercept reduction, with
+occasional long second balls. The current regression is 16.5 RPM/in + 2235.
+`Shot_Calibration_2026.md` records the observation, the concurrent target-X
+edit, and the planned counterroller/plate rebuild as a new hardware comparison.
+
 Run **Shot Opening Repeat 2026** for eight cold starts at 3100 RPM.
 Preload the first set before Play; it fires automatically. Hand load each
 remaining set and press Y when ready.

@@ -12,7 +12,7 @@ import dev.nextftc.core.subsystems.Subsystem;
 import dev.nextftc.ftc.ActiveOpMode;
 
 /**
- * 2026 intake/transfer subsystem.
+ * 2026 intake, middle-transfer, and shooter-feeder subsystem.
  *
  * <p>Four break beams represent the four final ball positions, ordered from
  * the shooter back toward the intake entrance. Position detections latch so a
@@ -35,15 +35,23 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         NONE,
         INTAKE_FORWARD,
         TRANSFER_FORWARD,
+        FEEDER_FORWARD,
         INTAKE_REVERSE
     }
 
     public static double INTAKE_FORWARD_RPM = 4000.0;
     public static double TRANSFER_FORWARD_RPM = 1500.0;//main value 4000 => 1000
+    public static double FEEDER_FORWARD_RPM = 1000.0;
     public static double INTAKE_REVERSE_RPM = 3000.0;
     public static double TRANSFER_REVERSE_RPM = 700.0;
+    public static double FEEDER_REVERSE_RPM = 700.0;
     public static double SHOOT_INTAKE_POWER = 0.5; //0.5
     public static double SHOOT_TRANSFER_POWER = 0.5; //0.5
+    public static double SHOOT_FEEDER_POWER = 0.5;
+    // Captured on the first top-beam detection; applies only to collection, never shooting.
+    public static double FEEDER_STOP_DELAY_MS = 0.0;
+    // Direction is applied at Init. Stop and re-Init after changing it in Panels.
+    public static DcMotorSimple.Direction FEEDER_DIRECTION = DcMotorSimple.Direction.REVERSE;
     public static boolean ENABLE_BALL_TRACKING = true;
     // After a feed or reset, balls that never moved produce no new beam edges.
     // Once the beams hold still this long, count the stack they show.
@@ -61,6 +69,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
 
     private DcMotorEx intakeMotor;
     private DcMotorEx transferMotor;
+    private DcMotorEx feederMotor;
     private DigitalChannel ballAtShooterBeam;
     private DigitalChannel ballInMiddleHighBeam;
     private DigitalChannel ballInMiddleLowBeam;
@@ -95,6 +104,10 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
     private double appliedTransferRpm;
     private double appliedIntakePower;
     private double appliedTransferPower;
+    private double appliedFeederRpm, appliedFeederPower;
+    private boolean feederBeamLatched, feederStoppedForBeam;
+    private long feederBeamSinceNanos;
+    private double activeFeederStopDelayMs;
     private int cachedBeamMask;
     private long beamSampleNanos;
     private String appliedControlMode = "UNAVAILABLE";
@@ -107,8 +120,9 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         validateConfiguration();
         resetRuntimeState();
 
-        intakeMotor = ActiveOpMode.hardwareMap().get(DcMotorEx.class, "intake_motor2");
-        transferMotor = ActiveOpMode.hardwareMap().get(DcMotorEx.class, "intake_motor");
+        intakeMotor = ActiveOpMode.hardwareMap().get(DcMotorEx.class, "intake_motor");
+        transferMotor = ActiveOpMode.hardwareMap().get(DcMotorEx.class, "transfer_motor");
+        feederMotor = ActiveOpMode.hardwareMap().get(DcMotorEx.class, "feeder_motor");
         ballAtShooterBeam = ActiveOpMode.hardwareMap().get(
                 DigitalChannel.class,
                 "ball_at_shooter"
@@ -129,12 +143,15 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
 
         intakeMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         transferMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        feederMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         intakeMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         transferMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        feederMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         // Preserve the corresponding 2025 motor directions.
         intakeMotor.setDirection(DcMotorSimple.Direction.REVERSE);
         transferMotor.setDirection(DcMotorSimple.Direction.FORWARD);
+        feederMotor.setDirection(FEEDER_DIRECTION);
         shooterGate.setDirection(Servo.Direction.REVERSE);
         ballAtShooterBeam.setMode(DigitalChannel.Mode.INPUT);
         ballInMiddleHighBeam.setMode(DigitalChannel.Mode.INPUT);
@@ -186,7 +203,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
     }
 
     /**
-     * Temporarily reverses both motors while held. Releasing the button returns
+     * Temporarily reverses all three motors while held. Releasing the button returns
      * to the previously selected STOPPED or FORWARD intake mode.
      */
     public void setJamReversing(boolean reversing) {
@@ -234,6 +251,10 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         selectManualMotorTestMode(ManualMotorTestMode.TRANSFER_FORWARD);
     }
 
+    public void runOnlyFeederForward() {
+        selectManualMotorTestMode(ManualMotorTestMode.FEEDER_FORWARD);
+    }
+
     public void runOnlyIntakeReverse() {
         selectManualMotorTestMode(ManualMotorTestMode.INTAKE_REVERSE);
     }
@@ -248,6 +269,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         if (transferMotor != null) {
             transferMotor.setPower(0.0);
         }
+        feederMotor.setPower(0.0);
         if (shooterGate != null) {
             shooterGate.setPosition(clippedGatePosition(GATE_CLOSED_POSITION));
         }
@@ -279,6 +301,8 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         appliedTransferRpm = 0.0;
         appliedIntakePower = 0.0;
         appliedTransferPower = 0.0;
+        appliedFeederRpm = appliedFeederPower = 0.0;
+        resetFeederSeat();
 
         cachedBeamMask = 0;
         beamSampleNanos = 0L;
@@ -300,16 +324,19 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         }
 
         updateBallTracking(nowNanos);
+        updateFeederSeat(nowNanos);
 
         appliedIntakeRpm = 0.0;
         appliedTransferRpm = 0.0;
         appliedIntakePower = 0.0;
         appliedTransferPower = 0.0;
+        appliedFeederRpm = appliedFeederPower = 0.0;
 
         double collectingIntakeRpm = shouldStopIntakeForCapacity()
                 ? 0.0 : positiveRpm(INTAKE_FORWARD_RPM);
         double collectingTransferRpm = shouldStopTransferForCapacity()
                 ? 0.0 : positiveRpm(TRANSFER_FORWARD_RPM);
+        double collectingFeederRpm = feederStoppedForBeam ? 0.0 : positiveRpm(FEEDER_FORWARD_RPM);
 
         if (manualMotorTestMode != ManualMotorTestMode.NONE) {
             appliedControlMode = "VELOCITY";
@@ -318,12 +345,14 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
             } else if (manualMotorTestMode
                     == ManualMotorTestMode.TRANSFER_FORWARD) {
                 appliedTransferRpm = positiveRpm(TRANSFER_FORWARD_RPM);
+            } else if (manualMotorTestMode == ManualMotorTestMode.FEEDER_FORWARD) {
+                appliedFeederRpm = positiveRpm(FEEDER_FORWARD_RPM);
             } else if (manualMotorTestMode
                     == ManualMotorTestMode.INTAKE_REVERSE) {
                 appliedIntakeRpm = -positiveRpm(INTAKE_REVERSE_RPM);
             }
 
-            setMotorVelocities(appliedIntakeRpm, appliedTransferRpm);
+            setMotorVelocities(appliedIntakeRpm, appliedTransferRpm, appliedFeederRpm);
             shooterGate.setPosition(clippedGatePosition(GATE_CLOSED_POSITION));
             return;
         }
@@ -332,21 +361,25 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
             appliedControlMode = "VELOCITY";
             appliedIntakeRpm = -positiveRpm(INTAKE_REVERSE_RPM);
             appliedTransferRpm = -positiveRpm(TRANSFER_REVERSE_RPM);
-            setMotorVelocities(appliedIntakeRpm, appliedTransferRpm);
+            appliedFeederRpm = -positiveRpm(FEEDER_REVERSE_RPM);
+            setMotorVelocities(appliedIntakeRpm, appliedTransferRpm, appliedFeederRpm);
         } else if (feedingToShooter) {
             appliedControlMode = "POWER";
             appliedIntakePower = clippedPower(SHOOT_INTAKE_POWER);
             appliedTransferPower = clippedPower(SHOOT_TRANSFER_POWER);
+            appliedFeederPower = clippedPower(SHOOT_FEEDER_POWER);
             intakeMotor.setPower(appliedIntakePower);
             transferMotor.setPower(appliedTransferPower);
+            feederMotor.setPower(appliedFeederPower);
         } else if (intakeMode == IntakeMode.FORWARD) {
             appliedControlMode = "VELOCITY";
             appliedIntakeRpm = collectingIntakeRpm;
             appliedTransferRpm = collectingTransferRpm;
-            setMotorVelocities(appliedIntakeRpm, appliedTransferRpm);
+            appliedFeederRpm = collectingFeederRpm;
+            setMotorVelocities(appliedIntakeRpm, appliedTransferRpm, appliedFeederRpm);
         } else {
             appliedControlMode = "VELOCITY";
-            setMotorVelocities(0.0, 0.0);
+            setMotorVelocities(0.0, 0.0, 0.0);
         }
 
         shooterGate.setPosition(clippedGatePosition(
@@ -356,7 +389,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         ));
     }
 
-    private void setMotorVelocities(double intakeMotorRpm, double transferMotorRpm) {
+    private void setMotorVelocities(double intakeMotorRpm, double transferMotorRpm, double feederMotorRpm) {
         intakeMotor.setVelocity(rpmToTicksPerSecond(
                 intakeMotorRpm,
                 ENCODER_TICKS_PER_MOTOR_REV
@@ -365,6 +398,30 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
                 transferMotorRpm,
                 ENCODER_TICKS_PER_MOTOR_REV
         ));
+        feederMotor.setVelocity(rpmToTicksPerSecond(feederMotorRpm, ENCODER_TICKS_PER_MOTOR_REV));
+    }
+
+    private void resetFeederSeat() {
+        feederBeamLatched = feederStoppedForBeam = false;
+        feederBeamSinceNanos = 0;
+        activeFeederStopDelayMs = 0;
+    }
+
+    private void updateFeederSeat(long nowNanos) {
+        if (feedingToShooter || isJamReversing() || manualMotorTestMode != ManualMotorTestMode.NONE) {
+            resetFeederSeat();
+            return;
+        }
+        // Keep the detection latched through holes in a ball. A restored occupied top position
+        // also supplies evidence when its beam happens to line up with a hole at startup.
+        if (!feederBeamLatched && ((cachedBeamMask & 1) != 0 || shooterPositionOccupied)) {
+            feederBeamLatched = true;
+            feederBeamSinceNanos = nowNanos;
+            activeFeederStopDelayMs = FEEDER_STOP_DELAY_MS;
+        }
+        if (feederBeamLatched && (nowNanos-feederBeamSinceNanos)/1e6 >= activeFeederStopDelayMs) {
+            feederStoppedForBeam = true;
+        }
     }
 
     private void selectManualMotorTestMode(ManualMotorTestMode mode) {
@@ -494,6 +551,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
      * Clears the latched occupancy model when a shooting feed begins.
      */
     public void clearTrackedBalls() {
+        resetFeederSeat();
         clearBeamConfirmation();
         middleHighEdgeArmed = true;
         shooterPositionOccupied = false;
@@ -511,6 +569,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
      * fill toward the intake entrance.
      */
     public void setBallCount(int count) {
+        resetFeederSeat();
         clearBeamConfirmation();
         middleHighEdgeArmed = true;
         occupyTopPositions(count);
@@ -580,6 +639,13 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
     }
 
     public static void validateConfiguration() {
+        if (FEEDER_DIRECTION == null) throw new IllegalArgumentException("Feeder direction must be set before Init");
+        if (!Double.isFinite(FEEDER_FORWARD_RPM) || FEEDER_FORWARD_RPM < 0
+                || !Double.isFinite(FEEDER_REVERSE_RPM) || FEEDER_REVERSE_RPM < 0
+                || !Double.isFinite(SHOOT_FEEDER_POWER) || SHOOT_FEEDER_POWER < 0 || SHOOT_FEEDER_POWER > 1
+                || !Double.isFinite(FEEDER_STOP_DELAY_MS) || FEEDER_STOP_DELAY_MS < 0) {
+            throw new IllegalArgumentException("Feeder RPM/delay must be finite and nonnegative; shooting power must be in [0,1]");
+        }
         if (!Double.isFinite(STATIONARY_RESYNC_SECONDS) || STATIONARY_RESYNC_SECONDS < 0
                 || !Double.isFinite(SUSTAINED_BEAM_CONFIRM_SECONDS) || SUSTAINED_BEAM_CONFIRM_SECONDS < 0
                 || !Double.isFinite(MIDDLE_HIGH_CLEAR_CONFIRM_SECONDS) || MIDDLE_HIGH_CLEAR_CONFIRM_SECONDS < 0)
@@ -721,6 +787,20 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
     public double getAppliedTransferPower() {
         return appliedTransferPower;
     }
+
+    public double getAppliedFeederRpm() { return appliedFeederRpm; }
+    public double getAppliedFeederPower() { return appliedFeederPower; }
+    public boolean isFeederStoppedForBeam() { return feederStoppedForBeam; }
+    public boolean isFeederBeamLatched() { return feederBeamLatched; }
+    public double getActiveFeederStopDelayMs() { return activeFeederStopDelayMs; }
+    public double getFeederSeatElapsedMs() {
+        return feederBeamLatched ? Math.max(0, beamSampleNanos-feederBeamSinceNanos)/1e6 : Double.NaN;
+    }
+    public double getMeasuredFeederMotorRpm() {
+        return ticksPerSecondToRpm(feederMotor.getVelocity(), ENCODER_TICKS_PER_MOTOR_REV);
+    }
+    public double getMeasuredFeederShaftRpm() { return getMeasuredFeederMotorRpm()/SHAFT_REDUCTION; }
+    public double getFeederControllerPowerReadback() { return feederMotor.getPower(); }
 
     public double getMeasuredIntakeMotorRpm() {
         if (intakeMotor == null) {

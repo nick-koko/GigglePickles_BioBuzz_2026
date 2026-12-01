@@ -13,6 +13,15 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 public final class Logging2026Test {
     private static int checks;
     public static void main(String[] args) throws Exception {
+        // This fixture supplies the new required stage; no robot hardware is optional in production.
+        Field requiredFeeder=IntakeWithSensorsSubsystem2026.class.getDeclaredField("feederMotor");
+        requiredFeeder.setAccessible(true);
+        requiredFeeder.set(IntakeWithSensorsSubsystem2026.INSTANCE,Proxy.newProxyInstance(DcMotorEx.class.getClassLoader(),
+                new Class<?>[]{DcMotorEx.class},(p,m,a)->{
+                    if(m.getName().equals("getVelocity")||m.getName().equals("getPower"))return 0.0;
+                    if(m.getName().equals("setPower")||m.getName().equals("setVelocity"))return null;
+                    throw new AssertionError("Unexpected feeder access "+m.getName());
+                }));
         schemaAndDetail();
         sequenceStartOccupancy();
         eventsAndPause();
@@ -59,6 +68,11 @@ public final class Logging2026Test {
         check("beam confirmation setting aligned",row.get("sustained_beam_confirm_s").equals(.1));
         check("intake override request aligned",row.get("intake_override_held").equals(false));
         check("cached beam confirmation timer aligned",row.get("beam_shooter_confirm_s").equals(0.0));
+        check("feeder RPM setting aligned",row.get("feeder_forward_setting_rpm").equals(1500.0));
+        check("feeder shooting setting aligned",row.get("shoot_feeder_setting_power").equals(.5));
+        check("feeder stop delay aligned",row.get("feeder_stop_delay_setting_ms").equals(0.0));
+        check("feeder measured speed aligned",row.get("feeder_motor_rpm").equals(0.0));
+        check("feeder stop state aligned",row.get("feeder_stopped_for_beam").equals(false));
         check("no uninitialized turret angle invented", Double.isNaN((Double)row.get("turret_commanded_deg")));
         check("no nonexistent hood columns", Arrays.stream(RobotLogging2026.DETAIL_HEADER).noneMatch(s -> s.contains("hood")));
         logging.stop();
@@ -199,8 +213,9 @@ public final class Logging2026Test {
         IntakeWithSensorsSubsystem2026 intake = IntakeWithSensorsSubsystem2026.INSTANCE;
         Field intakeField=intake.getClass().getDeclaredField("intakeMotor");
         Field transferField=intake.getClass().getDeclaredField("transferMotor");
-        intakeField.setAccessible(true); transferField.setAccessible(true);
-        Object originalIntake=intakeField.get(intake), originalTransfer=transferField.get(intake);
+        Field feederField=intake.getClass().getDeclaredField("feederMotor");
+        intakeField.setAccessible(true); transferField.setAccessible(true); feederField.setAccessible(true);
+        Object originalIntake=intakeField.get(intake), originalTransfer=transferField.get(intake), originalFeeder=feederField.get(intake);
         boolean match=RobotLogging2026.ENABLE_MATCH_LOG, detail=RobotLogging2026.ENABLE_SHOT_DETAIL_LOG;
         int[] velocityReads={0}, powerReads={0};
         DcMotorEx motor=(DcMotorEx)Proxy.newProxyInstance(DcMotorEx.class.getClassLoader(),
@@ -213,7 +228,7 @@ public final class Logging2026Test {
                 RobotLogFrame2026.HEADER,RobotLogging2026.DETAIL_HEADER,64,true);
         RobotLogging2026 logging=new RobotLogging2026();
         try {
-            intakeField.set(intake,motor); transferField.set(intake,motor);
+            intakeField.set(intake,motor); transferField.set(intake,motor); feederField.set(intake,motor);
             logging.start("Test","TUNING",new ShotSequenceController2026(),false);
             Field writerField=RobotLogging2026.class.getDeclaredField("writer");
             Field recorderField=RobotLogging2026.class.getDeclaredField("recorder");
@@ -225,17 +240,17 @@ public final class Logging2026Test {
             check("basic capture adds no motor reads",velocityReads[0]==0 && powerReads[0]==0);
             RobotLogging2026.ENABLE_SHOT_DETAIL_LOG=true;
             logging.update(null,null,"TEST","BENCH","MANUAL");
-            check("detail samples each motor velocity once",velocityReads[0]==2);
-            check("detail samples each motor power readback once",powerReads[0]==2);
+            check("detail samples each motor velocity once",velocityReads[0]==3);
+            check("detail samples each motor power readback once",powerReads[0]==3);
             RobotLogging2026.ENABLE_MATCH_LOG=false;
             Field nextConfig=RobotLogging2026.class.getDeclaredField("nextConfigurationNanos");
             nextConfig.setAccessible(true); nextConfig.setLong(logging,0);
             logging.update(null,null,"DETAIL_ONLY","BENCH","MANUAL");
-            check("detail-only capture samples each motor once",velocityReads[0]==4 && powerReads[0]==4);
+            check("detail-only capture samples each motor once",velocityReads[0]==6 && powerReads[0]==6);
             RobotLogging2026.ENABLE_SHOT_DETAIL_LOG=false;
             RobotLogging2026.ENABLE_MATCH_LOG=false;
             logging.update(null,null,"TEST","BENCH","MANUAL");
-            check("live disable stops extra reads",velocityReads[0]==4 && powerReads[0]==4);
+            check("live disable stops extra reads",velocityReads[0]==6 && powerReads[0]==6);
             check("detail enabled does not start disk writer", !writer.isWorkerStarted());
             logging.stop();
             check("stop drains with both flags disabled",writer.awaitClosed(5000));
@@ -249,7 +264,7 @@ public final class Logging2026Test {
                     detailText.contains(",CONFIG,") && detailText.contains(",DETAIL,"));
         } finally {
             logging.stop(); writer.close();
-            intakeField.set(intake,originalIntake); transferField.set(intake,originalTransfer);
+            intakeField.set(intake,originalIntake); transferField.set(intake,originalTransfer); feederField.set(intake,originalFeeder);
             RobotLogging2026.ENABLE_MATCH_LOG=match; RobotLogging2026.ENABLE_SHOT_DETAIL_LOG=detail;
         }
     }
@@ -270,6 +285,10 @@ public final class Logging2026Test {
             check("startup defaults in config snapshot",text.contains("ShooterSubsystem2026.ENABLE_STARTUP_PROFILE=true"));
             check("boost defaults in config snapshot",text.contains("ShotSequenceController2026.ENABLE_RAMPED_BOOST=true"));
             check("middle-high rearm setting retained",text.contains("IntakeWithSensorsSubsystem2026.MIDDLE_HIGH_CLEAR_CONFIRM_SECONDS=0.05"));
+            check("hive pipeline setting retained",text.contains("HiveVisionSubsystem2026.PIPELINE_INDEX=0"));
+            check("hive frame timeout retained",text.contains("HiveVisionSubsystem2026.MAX_RESULT_STALENESS_MS=250"));
+            check("hive clear-view assumption retained",text.contains("HiveVisionSubsystem2026.ASSUME_CLEAR_HIVE_VIEW=false"));
+            check("hive face divider retained",text.contains("HiveVisionSubsystem2026.HIVE_FACE_Y_SPLIT_INCHES=72.0"));
             logging.stop();
         } finally { ShotCalibrationTable2026.SAMPLES=original; }
     }

@@ -10,11 +10,22 @@ minimum wait and defaults to zero. Both close opening paths keep their one-secon
 timeout; Far With Partner retains its path and partner delay. The shared fast
 startup and 40 ms ramped candidate boost apply to these programs.
 
+Each opmode exposes `SHOOTER_FLYWHEEL_RPM_CLOSE` and
+`SHOOTER_FLYWHEEL_RPM_FAR` for independent fixed-RPM tuning. Both start at
+3150 RPM. Preloads use the separate existing 3100 RPM parameter.
+The selected later-shot target is requested before the approach to its shooting
+waypoint. Close Alone selects the final target from its close/far garden-shot
+option. Close With Partner selects far for the help-far volley and close for
+garden/near-flower follow-ups. Far With Partner selects far after preloads and
+close for its extended garden/near-flower shots.
+With distance regression enabled, these parameters supply each location's
+fixed fallback. The first-shot override continues to select the preload value.
+
 Each autonomous shot call explicitly supplies its departure delay in seconds,
 for example `shoot(0.8)`. Change that argument for the individual volley.
 Departure is measured from the shot sequence's feed-start command; the full
 feed duration remains controlled by `ShotSequenceController2026.FEED_SECONDS`
-(1.2 seconds). Delays greater than the feed duration are also supported.
+(1.0 second). Delays greater than the feed duration are also supported.
 The selected RPM is held throughout feeding. First-volley completion and the
 close partner timer update when feeding ends, independently of departure.
 Park paths may begin early; motor shutdown waits for feed completion.

@@ -140,7 +140,7 @@ public abstract class ShooterExperimentOpMode2026 extends NextFTCOpMode {
         telemetry.addData("Actual / target RPM","%.0f / %.0f",shooter.getMeasuredFlywheelRpm(),shooter.getTargetFlywheelRpm());
         if(upcoming.readyToleranceRpm>0)telemetry.addData("Ready / max wait","within %.0f RPM for %.2f s / %.2f s",
                 upcoming.readyToleranceRpm,upcoming.readyStableSeconds,upcoming.feedDelaySeconds);
-        telemetry.addData("Feed powers intake / transfer","%.3f / %.3f",IntakeWithSensorsSubsystem2026.SHOOT_INTAKE_POWER,IntakeWithSensorsSubsystem2026.SHOOT_TRANSFER_POWER);
+        telemetry.addData("Feed powers intake / transfer / feeder","%.3f / %.3f / %.3f",IntakeWithSensorsSubsystem2026.SHOOT_INTAKE_POWER,IntakeWithSensorsSubsystem2026.SHOOT_TRANSFER_POWER,IntakeWithSensorsSubsystem2026.SHOOT_FEEDER_POWER);
         telemetry.addData("Tracked count / raw beams","%d / %d",intake.getBallCount(),intake.getCachedBeamMask());
         telemetry.addData("Battery raw / filtered","%.2f / %.2f V",shooter.getBatteryVoltageRaw(),shooter.getBatteryVoltageFiltered());
         if(controller.canReload())telemetry.addData("Next action",upcoming.feedEnabled?

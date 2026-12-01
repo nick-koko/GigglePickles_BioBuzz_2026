@@ -3,7 +3,7 @@
     <LynxUsbDevice name="Control Hub Portal" serialNumber="(embedded)" parentModuleAddress="173">
         <LynxModule name="Control Hub" port="173">
             <goBILDA5202SeriesMotor name="shooter_motor1" port="2" />
-            <goBILDA5202SeriesMotor name="shooter_motor2" port="3" />
+            <goBILDA5202SeriesMotor name="back_left" port="3" />
             <ServoFullRange name="Rurret" port="0" />
             <ServoFullRange name="Lurret" port="2" />
             <Servo name="shooter_gate" port="4" />

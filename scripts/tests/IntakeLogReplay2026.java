@@ -16,15 +16,16 @@ public final class IntakeLogReplay2026 {
         final Object instance;
         final Method apply;
         int mask;
-        final double[] commands = new double[2];
+        final double[] commands = new double[3];
         double gate;
         int beforeCommandsCount;
         Robot(String name) throws Exception {
             type=Class.forName(name);instance=type.getField("INSTANCE").get(null);
             apply=type.getDeclaredMethod("applyOutputs",long.class);apply.setAccessible(true);
-            for(int i=0;i<2;i++) {
+            boolean hasFeeder=java.util.Arrays.stream(type.getDeclaredFields()).anyMatch(f->f.getName().equals("feederMotor"));
+            for(int i=0;i<(hasFeeder?3:2);i++) {
                 final int port=i;
-                put(i==0?"intakeMotor":"transferMotor",fake(DcMotorEx.class,(method,args)->{
+                put(new String[]{"intakeMotor","transferMotor","feederMotor"}[i],fake(DcMotorEx.class,(method,args)->{
                     if(method.equals("setPower")||method.equals("setVelocity")){commands[port]=(double)args[0];return null;}
                     if(method.equals("getPower"))return commands[port];
                     if(method.equals("getVelocity"))return 0.0;

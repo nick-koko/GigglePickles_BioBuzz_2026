@@ -11,6 +11,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 
 import org.firstinspires.ftc.teamcode.GlobalRobotData;
 import org.firstinspires.ftc.teamcode.subsystems.FlowerIntakeSubsystem2026;
+import org.firstinspires.ftc.teamcode.subsystems.HiveVisionSubsystem2026;
 import org.firstinspires.ftc.teamcode.subsystems.IntakeWithSensorsSubsystem2026;
 import org.firstinspires.ftc.teamcode.subsystems.LEDControlSubsystem2026;
 import org.firstinspires.ftc.teamcode.subsystems.ShotSequenceController2026;
@@ -79,7 +80,8 @@ public class RedSideFrontOfHive extends NextFTCOpMode {
                         IntakeWithSensorsSubsystem2026.INSTANCE,
                         LEDControlSubsystem2026.INSTANCE,
                         FlowerIntakeSubsystem2026.INSTANCE,
-                        TurretSubsystem2026.INSTANCE
+                        TurretSubsystem2026.INSTANCE,
+                        HiveVisionSubsystem2026.INSTANCE
                 ),
                 BulkReadComponent.INSTANCE
         );
@@ -87,6 +89,7 @@ public class RedSideFrontOfHive extends NextFTCOpMode {
 
     @Override
     public void onInit() {
+        HiveVisionSubsystem2026.INSTANCE.setRobotYSupplier(() -> PedroComponent.follower().getPose().getY());
         TurretSubsystem2026.INSTANCE.prepareAutonomous();
         GlobalRobotData.allianceSide = GlobalRobotData.COLOR.RED;
 
@@ -212,13 +215,24 @@ public class RedSideFrontOfHive extends NextFTCOpMode {
 
     @Override
     public void onWaitForStart() {
+        if (gamepad1.x) {
+            GlobalRobotData.allianceSide = GlobalRobotData.COLOR.BLUE;
+        } else if (gamepad1.b) {
+            GlobalRobotData.allianceSide = GlobalRobotData.COLOR.RED;
+        }
+        telemetry.addData("Alliance (X = BLUE, B = RED)", GlobalRobotData.allianceSide);
+        HiveVisionSubsystem2026.INSTANCE.addTelemetry(telemetry);
         TurretSubsystem2026.INSTANCE.addTelemetry(telemetry);
         Pose pose = PedroComponent.follower().getPose();
 
         telemetry.addLine("Hello Pickle of the robot");
         telemetry.addLine("This is an Mr. Todone Speaking,");
         telemetry.addLine("----------------------------------------------");
-        telemetry.addLine("Favorite fruit: Raspberries!!! (Red)");
+        telemetry.addLine(
+                GlobalRobotData.allianceSide == GlobalRobotData.COLOR.BLUE
+                        ? "Favorite fruit: Blueberries!!! (Blue)"
+                        : "Favorite fruit: Raspberries!!! (Red)"
+        );
         telemetry.addData("Path loaded", pastedPath != null ? "YES" : "NO - WILL NOT MOVE");
         telemetry.addData(
                 "Shooter flywheel target",
@@ -252,6 +266,7 @@ public class RedSideFrontOfHive extends NextFTCOpMode {
     @Override
     public void onUpdate() {
         TurretSubsystem2026.INSTANCE.addTelemetry(telemetry);
+        HiveVisionSubsystem2026.INSTANCE.addTelemetry(telemetry);
         // The shared controller owns feed timing and the timed shooter boost.
         shotSequence.update();
 
@@ -299,7 +314,6 @@ public class RedSideFrontOfHive extends NextFTCOpMode {
 
         if (autonStarted) {
             Pose finalPose = PedroComponent.follower().getPose();
-            GlobalRobotData.allianceSide = GlobalRobotData.COLOR.RED;
             GlobalRobotData.endAutonPose = finalPose.copy();
             GlobalRobotData.endAutonBallCount = finalBallCount;
             GlobalRobotData.endAutonTurretAngleDegrees = Double.NaN;
@@ -310,6 +324,7 @@ public class RedSideFrontOfHive extends NextFTCOpMode {
         }
 
         TurretSubsystem2026.INSTANCE.stop();
+        HiveVisionSubsystem2026.INSTANCE.stop();
         super.onStop();
     }
 }

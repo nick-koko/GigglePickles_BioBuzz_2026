@@ -26,28 +26,34 @@ public final class AutonomousRegression2026Test {
         check("close partner defaults to fixed", !CloseWithPartner.USE_DISTANCE_BASED_RPM);
         check("close alone defaults to preload override", CloseShootingAlone.USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
         check("close partner defaults to preload override", CloseWithPartner.USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
-        close("close alone preload is Low", 3050, CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_Low);
-        close("close partner preload is Low", 3050, CloseWithPartner.SHOOTER_FLYWHEEL_RPM_Low);
-        close("close alone later shots are High", 3150, CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_High);
-        close("close partner later shots are High", 3150, CloseWithPartner.SHOOTER_FLYWHEEL_RPM_High);
-        close("far partner starts and stays High in fixed mode", 3150, FarWithPartner.SHOOTER_FLYWHEEL_RPM);
+        close("close alone preload is Low", 3100, CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_Low);
+        close("close partner preload is Low", 3100, CloseWithPartner.SHOOTER_FLYWHEEL_RPM_Low);
+        close("close alone later shots are High", 3150, CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_FAR);
+        close("close partner later shots are High", 3150, CloseWithPartner.SHOOTER_FLYWHEEL_RPM_FAR);
+        close("far partner later far shots", 3150, FarWithPartner.SHOOTER_FLYWHEEL_RPM_FAR);
         Pose first = waypoint("CloseShootingAlone", "closeShoot1");
         Pose far = waypoint("FarWithPartner", "farShootingFromStart");
         Pose later = waypoint("CloseWithPartner", "closeShoot2");
-        close("planned first-close regression", 3206.21107791148, regression(first));
-        close("planned far regression", 3102.06430337072, regression(far));
-        close("planned later-close regression", 3188.94004867212, regression(later));
+        close("planned first-close regression", 2235+16.5*Math.hypot(64-first.getX(),60-first.getY()), regression(first));
+        close("planned far regression", 2235+16.5*Math.hypot(64-far.getX(),84-far.getY()), regression(far));
+        close("planned later-close regression", 2235+16.5*Math.hypot(64-later.getX(),60-later.getY()), regression(later));
         close("Y split keeps lower target at exactly 72", 12,
-                Pickles2026Teleop.regressionDistanceInches(58, 72));
+                Pickles2026Teleop.regressionDistanceInches(Pickles2026Teleop.SHOOT_TARGET_X, 72));
         close("above split uses upper target", 16,
-                Pickles2026Teleop.regressionDistanceInches(58, 100));
+                Pickles2026Teleop.regressionDistanceInches(Pickles2026Teleop.SHOOT_TARGET_X, 100));
 
         checkRoutine(CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_Low,
-                CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_High, first, far, later);
+                CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_FAR, first, far, later);
         checkRoutine(CloseWithPartner.SHOOTER_FLYWHEEL_RPM_Low,
-                CloseWithPartner.SHOOTER_FLYWHEEL_RPM_High, first, far, later);
-        checkRoutine(FarWithPartner.SHOOTER_FLYWHEEL_RPM,
-                FarWithPartner.SHOOTER_FLYWHEEL_RPM, far, far, later);
+                CloseWithPartner.SHOOTER_FLYWHEEL_RPM_FAR, first, far, later);
+        checkRoutine(FarWithPartner.SHOOTER_FLYWHEEL_RPM_FAR,
+                FarWithPartner.SHOOTER_FLYWHEEL_RPM_FAR, far, far, later);
+        checkRoutine(CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_Low,
+                CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_CLOSE, first, far, later);
+        checkRoutine(CloseWithPartner.SHOOTER_FLYWHEEL_RPM_Low,
+                CloseWithPartner.SHOOTER_FLYWHEEL_RPM_CLOSE, first, far, later);
+        checkRoutine(FarWithPartner.SHOOTER_PRELOAD_RPM,
+                FarWithPartner.SHOOTER_FLYWHEEL_RPM_CLOSE, far, far, later);
         checkPreloadOverride(first, far);
 
         // The shared entry point must match TeleOp's regression path, including live edits.
@@ -175,14 +181,16 @@ public final class AutonomousRegression2026Test {
         System.out.println("|---|---|---:|---:|---:|---:|---:|---:|");
         row("Close alone", "Preloads", "CloseShootingAlone", "closeShoot1", CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_Low,
                 CloseShootingAlone.USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
-        row("Close alone", "Far flower shots / optional far garden shot", "CloseShootingAlone", "farShooting", CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_High);
-        row("Close alone", "Garden balls from close (default)", "CloseShootingAlone", "closeShoot2", CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_High);
-        row("Far with partner", "Far preloads + far flower", "FarWithPartner", "farShootingFromStart", FarWithPartner.SHOOTER_FLYWHEEL_RPM);
-        row("Far with partner", "Extended plan: garden + optional near-flower shot", "FarWithPartner", "closeShoot2", FarWithPartner.SHOOTER_FLYWHEEL_RPM);
+        row("Close alone", "Far flower shots / optional far garden shot", "CloseShootingAlone", "farShooting", CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_FAR);
+        row("Close alone", "Garden balls from close (default)", "CloseShootingAlone", "closeShoot2", CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_CLOSE);
+        row("Far with partner", "Preloads", "FarWithPartner", "farShootingFromStart", FarWithPartner.SHOOTER_PRELOAD_RPM,
+                FarWithPartner.USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
+        row("Far with partner", "Far flower", "FarWithPartner", "farShootingFromStart", FarWithPartner.SHOOTER_FLYWHEEL_RPM_FAR);
+        row("Far with partner", "Extended plan: garden + optional near-flower shot", "FarWithPartner", "closeShoot2", FarWithPartner.SHOOTER_FLYWHEEL_RPM_CLOSE);
         row("Close with partner", "Preloads", "CloseWithPartner", "closeShoot1", CloseWithPartner.SHOOTER_FLYWHEEL_RPM_Low,
                 CloseWithPartner.USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
-        row("Close with partner", "Help-far branch: far flower", "CloseWithPartner", "farShooting", CloseWithPartner.SHOOTER_FLYWHEEL_RPM_High);
-        row("Close with partner", "Garden + optional near-flower shot", "CloseWithPartner", "closeShoot2", CloseWithPartner.SHOOTER_FLYWHEEL_RPM_High);
+        row("Close with partner", "Help-far branch: far flower", "CloseWithPartner", "farShooting", CloseWithPartner.SHOOTER_FLYWHEEL_RPM_FAR);
+        row("Close with partner", "Garden + optional near-flower shot", "CloseWithPartner", "closeShoot2", CloseWithPartner.SHOOTER_FLYWHEEL_RPM_CLOSE);
     }
 
     private static void row(String program, String shot, String opmode, String name, double fixed) throws Exception {

@@ -21,14 +21,14 @@ public final class TurretSubsystem2026 implements Subsystem {
     public static String LEFT_SERVO_NAME = "Lurret";
     public static String RIGHT_SERVO_NAME = "Rurret";
     // Read only: this is also a drive motor. Never reset its count or change its mode/direction here.
-    public static String ENCODER_NAME = "shooter_motor2";
+    public static String ENCODER_NAME = "back_left";
     public static String ABSOLUTE_ENCODER_NAME = "analog_turret_encoder";
     public static double ENCODER_CPR = 4096.0;
     public static double ENCODER_TO_TURRET_RATIO = 81.0 / 45.0;
     public static double QUAD_DIRECTION_SIGN = 1.0;
     public static double ABSOLUTE_DIRECTION_SIGN = 1.0;
     public static double ABSOLUTE_MAX_VOLTAGE = 3.255;
-    public static double ABSOLUTE_TURRET_OFFSET_DEGREES = -154.94;
+    public static double ABSOLUTE_TURRET_OFFSET_DEGREES = -117.48;
     // Captured at Init. Runtime encoder faults fall back to positional servo aiming.
     public static boolean ENABLE_ENCODER_FALLBACK = true;
     public static double ENCODER_DISAGREEMENT_DEGREES = 8.0;
@@ -40,7 +40,7 @@ public final class TurretSubsystem2026 implements Subsystem {
     public static double MIN_SERVO_POSITION = 0.0;
     public static double MAX_SERVO_POSITION = 1.0;
     // Initial mechanical calibration, also used in FIXED mode. Tracking learns a correction at center.
-    public static double SERVO_ZERO_OFFSET_DEGREES = -3.0;
+    public static double SERVO_ZERO_OFFSET_DEGREES = -3.737;
     // TOTAL separation: 2 degrees means left +1 degree and right -1 degree.
     public static double SERVO_DIFFERENTIAL_DEGREES = 3.0;
     // Front-facing zero: 0. Rear-facing zero: 180, matching last year's convention.
@@ -81,6 +81,12 @@ public final class TurretSubsystem2026 implements Subsystem {
     public static TurretSubsystem2026 createBenchTurret(HardwareMap hardwareMap) {
         TurretSubsystem2026 bench = new TurretSubsystem2026();
         bench.initialize(hardwareMap, TurretController2026.Mode.TRACKING);
+        bench.config.encoderFallbackEnabled = true;
+        bench.config.allowStartupServoFallback = true;
+        bench.config.benchControlsEnabled = true;
+        if (bench.controller.getState() == TurretController2026.State.FAULT) {
+            throw new IllegalArgumentException(bench.controller.getStatus());
+        }
         return bench;
     }
 
@@ -125,6 +131,13 @@ public final class TurretSubsystem2026 implements Subsystem {
     }
 
     public void startTeleop() { controller.start(now(), false); }
+    public void startBench() { controller.startBench(now()); }
+    public void setBenchTuning(double differential, double zeroOffset) {
+        controller.setBenchTuning(differential, zeroOffset);
+    }
+    public boolean captureBenchZero() { return controller.captureBenchZero(); }
+    public boolean learnBenchServoZero() { return controller.learnBenchServoZero(); }
+    public boolean setBenchEncoderTrim(boolean enabled) { return controller.setBenchEncoderTrim(enabled); }
 
     @Override
     public void periodic() {
