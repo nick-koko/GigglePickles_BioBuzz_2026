@@ -138,6 +138,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
 
     @Override
     public void onInit() {
+        GlobalRobotData.shotSpotPoseHandoff = null;
         validateShootingFeedbackSettings();
         // Restore the turret reference before consuming the autonomous handoff.
         // This only reads sensors; even a missing reference cannot move the turret in Init.
@@ -482,6 +483,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
 
         logging.setShotContext(targetX, targetY, aimRequested,
                 shotSequence.isTriggerPressed(gamepad1.right_trigger, gamepad2.right_trigger), canFire);
+        logging.setMovingRpmContext(shot.rpm, movingRpmCompensation, compensatedRpm);
         logging.update(pose, PedroComponent.follower(), "TELEOP", turnMode, shot.source);
         logging.addTelemetry(telemetry);
 

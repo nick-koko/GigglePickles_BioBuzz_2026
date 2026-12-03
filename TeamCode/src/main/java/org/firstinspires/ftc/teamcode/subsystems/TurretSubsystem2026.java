@@ -55,7 +55,10 @@ public final class TurretSubsystem2026 implements Subsystem {
     public static double STARTUP_SETTLE_SECONDS = 2.0;
     public static double STARTUP_TIMEOUT_SECONDS = 6.0;
     public static double STARTUP_MAX_CENTER_ERROR_DEGREES = 20.0;
+    public static double STARTUP_ANALOG_STABLE_SECONDS = 0.15;
+    public static double STARTUP_ANALOG_SPREAD_DEGREES = 2.0;
     public static double HANDOFF_ANALOG_TOLERANCE_DEGREES = 5.0;
+    public static double HANDOFF_CONFIRM_SECONDS = 0.15;
     public static double READY_TOLERANCE_DEGREES = 2.0;
     public static double READY_SPEED_DEGREES_PER_SECOND = 15.0;
     public static int READY_LOOPS_REQUIRED = 3;
@@ -86,6 +89,9 @@ public final class TurretSubsystem2026 implements Subsystem {
     private double filteredVelocityY;
     private double filteredAngularVelocity;
     private double lastPredictiveSampleSeconds = Double.NaN;
+    private boolean predictiveAimApplied;
+    private double instantAimDegrees = Double.NaN, predictedAimDegrees = Double.NaN;
+    private double translationLeadX, translationLeadY, rotationLeadDegrees;
 
     private void resetPredictiveFilter() {
         filteredVelocityX = 0.0;
@@ -124,6 +130,9 @@ public final class TurretSubsystem2026 implements Subsystem {
 
     private void initialize(HardwareMap hardwareMap, TurretController2026.Mode selected) {
         resetPredictiveFilter();
+        predictiveAimApplied = false;
+        instantAimDegrees = predictedAimDegrees = Double.NaN;
+        translationLeadX = translationLeadY = rotationLeadDegrees = 0.0;
         config = configuration();
         TurretController2026.Hardware hardware = null;
         if (selected != TurretController2026.Mode.CHASSIS_ONLY) {
@@ -158,7 +167,13 @@ public final class TurretSubsystem2026 implements Subsystem {
         GlobalRobotData.endAutonTurret2026 = null;
     }
 
+    /** Practice restart reference; the same passive verification as the autonomous handoff. */
+    public boolean restorePracticeReference(TurretController2026.Snapshot reference) {
+        return controller.restore(reference);
+    }
+
     public void prepareAutonomous() {
+        GlobalRobotData.shotSpotPoseHandoff = null;
         GlobalRobotData.endAutonTurret2026 = null;
         controller.start(now(), true); // Movement is allowed during autonomous Init.
     }
@@ -182,9 +197,30 @@ public final class TurretSubsystem2026 implements Subsystem {
     }
 
     public void aimAt(double targetX, double targetY, double robotX, double robotY, double heading) {
-        controller.aim(Math.toDegrees(Math.atan2(targetY - robotY, targetX - robotX)),
-                Math.toDegrees(heading));
+        double bearing = Math.toDegrees(Math.atan2(targetY - robotY, targetX - robotX));
+        instantAimDegrees = predictedAimDegrees = relativeAimDegrees(bearing, heading);
+        predictiveAimApplied = false;
+        translationLeadX = translationLeadY = rotationLeadDegrees = 0.0;
+        controller.aim(bearing, Math.toDegrees(heading));
     }
+
+    private double relativeAimDegrees(double bearingDegrees, double headingRadians) {
+        double relative = (bearingDegrees - Math.toDegrees(headingRadians) + 180.0) % 360.0;
+        if (relative < 0.0) relative += 360.0;
+        double angle = config.robotRelativeSign * (relative - 180.0) + config.frontOffset;
+        return ((angle + 180.0) % 360.0 + 360.0) % 360.0 - 180.0;
+    }
+
+    /** Cached diagnostics only. These do not read encoders or command hardware. */
+    public boolean wasPredictiveAimApplied() { return predictiveAimApplied; }
+    public double getInstantAimDegrees() { return instantAimDegrees; }
+    public double getPredictedAimDegrees() { return predictedAimDegrees; }
+    public double getTranslationLeadX() { return translationLeadX; }
+    public double getTranslationLeadY() { return translationLeadY; }
+    public double getRotationLeadDegrees() { return rotationLeadDegrees; }
+    public double getFilteredVelocityX() { return filteredVelocityX; }
+    public double getFilteredVelocityY() { return filteredVelocityY; }
+    public double getFilteredRotationDegreesPerSecond() { return Math.toDegrees(filteredAngularVelocity); }
 
     public boolean usesTurretAim() { return controller.getMode() == TurretController2026.Mode.TRACKING; }
     public void holdCommandedAngle() { controller.setTarget(controller.getCommandedAngle()); }
@@ -218,6 +254,10 @@ public final class TurretSubsystem2026 implements Subsystem {
         if (controller.getMode() == TurretController2026.Mode.TRACKING) {
             telemetry.addData("Turret analog phase (live)", "%.1f deg", controller.getRawDegrees());
             telemetry.addData("Expected phase at init center", "%.1f deg", controller.getExpectedCenterPhase());
+            telemetry.addData("Turret analog stable time / spread", "%.2f s / %.2f deg",
+                    controller.getStartupAnalogStableSeconds(), controller.getStartupAnalogSpreadDegrees());
+            telemetry.addData("Turret handoff pending / error", "%s / %.2f deg",
+                    controller.isHandoffPending(), controller.getHandoffCheckErrorDegrees());
         }
         if (controller.getMode() == TurretController2026.Mode.TRACKING
                 && controller.getState() != TurretController2026.State.FAULT) {
@@ -313,13 +353,15 @@ public final class TurretSubsystem2026 implements Subsystem {
         double predictedY = robotY + leadY;
         double predictedHeading = heading + headingLead;
 
-        aimAt(
-                targetX,
-                targetY,
-                predictedX,
-                predictedY,
-                predictedHeading
-        );
+        double bearing = Math.toDegrees(Math.atan2(targetY - predictedY, targetX - predictedX));
+        instantAimDegrees = relativeAimDegrees(
+                Math.toDegrees(Math.atan2(targetY - robotY, targetX - robotX)), heading);
+        predictedAimDegrees = relativeAimDegrees(bearing, predictedHeading);
+        predictiveAimApplied = true;
+        translationLeadX = leadX;
+        translationLeadY = leadY;
+        rotationLeadDegrees = Math.toDegrees(headingLead);
+        controller.aim(bearing, Math.toDegrees(predictedHeading));
     }
 
     private static TurretController2026.Config configuration() {
@@ -349,7 +391,10 @@ public final class TurretSubsystem2026 implements Subsystem {
         c.settleSeconds = STARTUP_SETTLE_SECONDS;
         c.timeoutSeconds = STARTUP_TIMEOUT_SECONDS;
         c.maxCenterError = STARTUP_MAX_CENTER_ERROR_DEGREES;
+        c.startupAnalogStableSeconds = STARTUP_ANALOG_STABLE_SECONDS;
+        c.startupAnalogTolerance = STARTUP_ANALOG_SPREAD_DEGREES;
         c.handoffTolerance = HANDOFF_ANALOG_TOLERANCE_DEGREES;
+        c.handoffConfirmSeconds = HANDOFF_CONFIRM_SECONDS;
         c.readyTolerance = READY_TOLERANCE_DEGREES;
         c.readySpeed = READY_SPEED_DEGREES_PER_SECOND;
         c.readyLoops = READY_LOOPS_REQUIRED;

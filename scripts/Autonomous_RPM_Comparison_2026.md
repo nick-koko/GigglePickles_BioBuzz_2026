@@ -31,6 +31,119 @@ close partner timer update when feeding ends, independently of departure.
 Park paths may begin early; motor shutdown waits for feed completion.
 Logs include `SHOT_DEPARTURE_DELAY` and `SHOT_DEPARTURE_RELEASE` for each volley.
 
+## Turret garden-first version — December 3, 2026
+
+`CloseShootingAloneWithTurret` appears as **Start Close Alone With Turret**.
+It starts at `(54.178, 7.7849, 270°)` and fires stationary using the same opening
+3100 RPM/readiness strategy. The route is garden → far shot → far flower → far
+shot → close flower → close shot → park. Far shooting remains at `(35, 120)`
+with chassis heading 125°; the final close shot remains at `(42.924, 14.3419)`
+with heading 247°. The visualizer update puts the garden pickup at
+`(9.5532, 7.3203, 270°)`, with its six-inch retry backing up in +Y to
+`(9.5532, 13.3203, 270°)`. Flower intake headings remain 90° far / 180° close.
+The garden-to-far path holds 270° through 67.52% progress, turns to 125° by
+83.76%, and holds that shooting heading through the end.
+
+This version requires turret `MODE=TRACKING`, aims continuously after Play using
+TeleOp's hive target selection, and retains the partner program's garden
+timeout/backup retry. Each shot allows up to `TURRET_AIM_MAX_WAIT_SECONDS=0.75`
+for measured alignment; after timeout it feeds if the turret controller permits
+shooting, including servo-only runtime fallback. Alignment/timeout is logged as
+`AUTON_TURRET_AIM`. Calibration faults still block feeding.
+
+Vision initializes normally through `hardwareMap.get`, preserving hardware-map
+errors for missing/misnamed configuration entries and normal SDK connection
+warnings for a configured but disconnected camera. There is no explicit camera
+connection abort and no hive-state gate on paths or feeding. Stale/unavailable
+camera results report UNKNOWN. The original opmodes are unchanged.
+The new garden-to-far and far-to-close-flower connections need field testing.
+
+## Stationary shot tuning
+
+Select **Auton Shot Spot Test 2026** under **TeleOp → Test**. Presets are opening,
+far shot, far flower pickup, final close shot, and custom. During Init, GP1
+D-pad left/right selects the location; Play declares that location/heading to
+Pinpoint for manual placement. After the positioning auto, it instead inherits
+the measured arrival pose and automatically selects that location. The chassis
+is never driven by the shot test. Custom X/Y/heading can be edited in
+`AutonShotSpot2026` in Panels during Init.
+
+| Control | Action |
+| --- | --- |
+| GP2 D-pad up/down | RPM ±25 |
+| GP2 D-pad left/right | Aim trim −/+0.25° |
+| GP1 LB | Goal-point aim / fixed field direction |
+| GP1 Y | Opening from stop / already running |
+| A / hold GP2 A | Normal collection / intake capacity override |
+| RT | Request one volley; holding does not repeat |
+| X / RB / hold B | Stop / resume wheel / reverse (aborts an active volley) |
+| GP2 LB | Flower intake up/down |
+| GP2 Y | Save profiles while idle; also available during Init |
+| GP1 Start + Back | Re-declare selected pose while idle |
+
+Opening mode stops the flywheel after every volley and waits below the startup
+entry threshold before the next spinup. Running mode keeps it on. Both use the
+shared fresh-sample ±75 RPM/150 ms readiness gate with its two-second timeout,
+then the autonomous turret alignment wait. The production gate/feed/boost
+controller and powers are used, without the older experiment batch overrides.
+RPM/aim edits are blocked while a volley is pending or feeding.
+
+Goal-point mode applies a per-location angular trim after choosing the usual
+TeleOp target. Fixed-field mode captures that target's field bearing when
+selected and then compensates chassis rotation without compensating X/Y motion.
+The file `auton-shot-spots-2026.json` in the Hub's FIRST/settings directory stores
+the selected location, custom pose, and each location's RPM, trim and modes.
+**GP2 Y explicitly saves**; Stop does not save edits automatically. These are
+practice profiles and do not change competition RPMs or aim settings.
+
+The test reuses a valid turret reference between practice runs; otherwise normal
+calibration occurs after Play. A battery/hub reset can require calibration again.
+It also preserves the latest measured pose between stationary-test restarts in
+the same app session. Choosing a different location explicitly selects manual
+placement. Starting a driving autonomous or the normal drive TeleOp clears this
+practice pose so it cannot be reused after driving elsewhere.
+The declared field heading must match the physical robot heading; the IMU does
+not establish an absolute field heading after a reset. This program does not
+initialize the Limelight or create a drivetrain follower.
+
+Logs use `test_suite=AUTON_SHOT_SPOT`, with location/RPM/aim/timing settings in
+the profile and settings events. Trial start/completion/abort, actual initial RPM,
+pose declarations, RPM readiness and turret alignment results accompany the
+existing shooter, feeder, beam and turret detail. The initial RPM distinguishes
+an actual cold start from an already-spinning shot regardless of the selected
+mode.
+
+## Drive to a shooting-test location
+
+Use **MoveToShootingTestSpotAuto** under **Autonomous → Test**:
+
+1. Reset the robot to `(54.178, 7.7849, 270°)` and Init the mover.
+2. GP1 D-pad left/right selects opening, far shot, far flower, or final close shot.
+3. Play. At **ARRIVED**, the robot holds there; Stop and run **Auton Shot Spot Test 2026**.
+
+The shot test inherits the selected location and **measured** arrival X/Y/heading,
+including remaining waypoint error. It does not replace these with ideal target
+coordinates. No volleys, collection or flower cycles run during positioning.
+Opening stays at the start; final close uses a short start-to-shot line. Far shot
+uses a shortcut to the competition's left-side corridor around the hive, and far
+flower continues along the existing far-flower approach. These connecting routes
+still need field testing. CUSTOM remains manual placement; no arbitrary route is
+assumed safe.
+
+Arrival requires ≤1″ position error, ≤3° heading error, ≤2″/s translation and
+≤10°/s yaw for 150 ms. `MOVE_TIMEOUT_SECONDS=12` bounds the entire operation,
+including waiting for localization. A timeout stops driving. A stopped-early or
+timed-out move is flagged in the shot test and blocks shooting; rerun from start,
+or explicitly declare a manually placed pose with GP1 Start+Back after Play.
+Returning to the start before each new positioning run resets the field reference.
+
+The mover's `.pp` exports are in `pedro_paths/MoveToShootingTestSpotAuto__*.pp`.
+Rebuild them from the actual Java geometry with `ShotSpotMove2026Test
+build/shooter-config-checks/move-spots.json` using the desktop test classpath,
+then `python scripts/build_shot_spot_move_pp_2026.py`. The OPENING file has only
+the start point because it commands no travel. Visualizer timing does not model
+arrival gating or holding until Stop.
+
 ## Historical comparison — November 6, 2026
 
 The three qualifier opmodes share fixed-RPM defaults from `AutonomousShooterRpm2026`:

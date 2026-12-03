@@ -37,6 +37,8 @@ public final class ShotSequenceController2026 {
     private boolean completedThisUpdate;
     private long sequenceStartNanos;
     private long feedStartNanos;
+    private long gateOpenCommandNanos;
+    private double gateWaitElapsedSeconds;
     private int sequenceCount;
     private double elapsedSeconds;
     private int startBallCount, startBeamMask;
@@ -65,6 +67,8 @@ public final class ShotSequenceController2026 {
         completedThisUpdate = false;
         sequenceStartNanos = 0L;
         feedStartNanos = 0L;
+        gateOpenCommandNanos = 0L;
+        gateWaitElapsedSeconds = 0.0;
         sequenceCount = 0;
         elapsedSeconds = 0.0;
         startBallCount = startBeamMask = 0;
@@ -128,12 +132,14 @@ public final class ShotSequenceController2026 {
 
         long nowNanos = System.nanoTime();
         if (feedStartNanos == 0L) {
+            gateWaitElapsedSeconds = (nowNanos - sequenceStartNanos) / 1e9;
             // Wait from the actual gate command, not merely the trigger press.
             if (!intake.isPreparingShotGate()) {
                 cancel();
                 return;
             }
             long gateCommandNanos = intake.getShotGateCommandNanos();
+            gateOpenCommandNanos = gateCommandNanos;
             if (gateCommandNanos == 0L
                     || (nowNanos - gateCommandNanos) / 1e9 < activeGateOpenDelaySeconds) {
                 return;
@@ -209,6 +215,8 @@ public final class ShotSequenceController2026 {
 
         sequenceStartNanos = System.nanoTime();
         feedStartNanos = 0L;
+        gateOpenCommandNanos = 0L;
+        gateWaitElapsedSeconds = 0.0;
         elapsedSeconds = 0.0;
         active = activeFeedSeconds > 0.0;
         boostActive = false;
@@ -269,6 +277,15 @@ public final class ShotSequenceController2026 {
     public int getStartBallCount() { return startBallCount; }
     public int getStartBeamMask() { return startBeamMask; }
     public long getSequenceStartNanos() { return sequenceStartNanos; }
+    /** Original request time remains separate from feed start for gate-delay analysis. */
+    public long getFeedStartNanos() { return feedStartNanos; }
+    /** Actual pre-feed open command; zero when there was no gate preparation phase. */
+    public long getGateOpenCommandNanos() { return gateOpenCommandNanos; }
+    public double getGateWaitElapsedSeconds() { return gateWaitElapsedSeconds; }
+    public String getPhase() {
+        if (active) return feedStartNanos == 0L ? "GATE_PREPARATION" : "FEEDING";
+        return endReason.isEmpty() ? "IDLE" : endReason;
+    }
     public String getEndReason() { return endReason; }
 
     public double getElapsedSeconds() {

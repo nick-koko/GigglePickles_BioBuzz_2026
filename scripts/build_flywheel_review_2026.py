@@ -7,8 +7,6 @@ import html
 import json
 import math
 from pathlib import Path
-import re
-import subprocess
 from statistics import median
 
 import matplotlib
@@ -240,30 +238,8 @@ The interactive comparison is included in the conversation. No robot code change
             existing=existing.replace('</body>',summary_section+'\n</body>')
         main_report.write_text(existing,encoding='utf-8')
     if args.fragment:
-        library=Path(__file__).with_name('flywheel_dynamics_2026.js').resolve()
-        node_code='''const fs=require('fs');const api=require(process.argv[1]);const model=require(process.argv[2]);
-const out=process.argv[3];const states=[{}, {aVoltage:10.5,bVoltage:14,weights:3,boost:0,boostEnd:0,down:8,ffMax:1.25,view:'volley'},
-{aInitial:3600,aTarget:3150,bInitial:0,bTarget:4000,bVoltage:11.4,aRamp:0,weights:6,boost:1,boostEnd:1,startUp:15,startDown:15}];
-states.forEach((s,i)=>{for(const [j,q] of ['rpm','power'].entries())fs.writeFileSync(out+'/chart-state-'+(2*i+j)+'.json',JSON.stringify(api.chartConfig(api.compare(model,s),q)));});'''
-        subprocess.run(['node','-e',node_code,str(library),str(args.model.resolve()),str(args.output.resolve())],check=True)
-        initial=(args.output/'chart-state-0.json').read_text()
-        fragment=args.fragment.read_text(encoding='utf-8')
-        payload=json.dumps(model).replace('<','\\u003c')
-        fragment=fragment.replace('__MODEL_JSON__',payload).replace('__INITIAL_CHART__',initial)
-        fragment=fragment.replace('__SIMULATION_LIBRARY__',library.read_text(encoding='utf-8'))
-        scenarios_json=json.dumps(scenario_defs)
-        fragment=fragment.replace('__SCENARIOS_JSON__',scenarios_json)
-        fragment=fragment.replace('<script>/* Offline companion','<script id="fl-simulation-library">/* Offline companion')
-        # Subsequent builds replace the owned script blocks, never the surrounding literal markup.
-        fragment=re.sub(r'(<script id="fl-model-data" type="application/json">).*?(</script>)',
-                        lambda m:m[1]+payload+m[2],fragment,flags=re.S)
-        fragment=re.sub(r'(<script data-viz-chart type="application/json">).*?(</script>)',
-                        lambda m:m[1]+initial+m[2],fragment,flags=re.S)
-        fragment=re.sub(r'(<script id="fl-simulation-library">).*?(</script>)',
-                        lambda m:m[1]+library.read_text(encoding='utf-8')+m[2],fragment,flags=re.S)
-        fragment=re.sub(r'(<script id="fl-scenarios" type="application/json">).*?(</script>)',
-                        lambda m:m[1]+scenarios_json+m[2],fragment,flags=re.S)
-        args.fragment.write_text(fragment,encoding='utf-8')
+        from build_flywheel_visualization_2026 import build
+        build(args.fragment,args.output/'interactive-states',args.model)
     print('Wrote',args.output/'model-review.html')
     for r in comparisons:
         if r['voltage'] in [13.8,11.9]:print(r['case'],r['voltage'],round(r['contact_window_rms_error_rpm']),round(r['load_weighted_mean_rpm']))

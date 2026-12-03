@@ -25,6 +25,13 @@ public final class AutonomousDeparture2026Test {
         first.start();
         pump(first);
         check("first volley starts normally", shots.isActive() && shots.getSequenceCount() == 1);
+        check("departure waits for actual gate command", shots.isWaitingForGate() && shots.getFeedStartNanos()==0);
+        Field request=ShotSequenceController2026.class.getDeclaredField("sequenceStartNanos");
+        request.setAccessible(true);request.setLong(shots,System.nanoTime()-2_000_000_000L);
+        pump(first);
+        check("request time cannot release path during gate preparation",!first.isDone());
+        beginFeed(first);
+        check("gate preparation produces a distinct feed start",shots.getFeedStartNanos()>shots.getSequenceStartNanos());
         elapsed(.79); pump(first);
         check("departure not yet released", !first.isDone());
         elapsed(.81); pump(first);
@@ -53,6 +60,7 @@ public final class AutonomousDeparture2026Test {
         rpm.start(3100, false, null, true);
         Command longWait = coordinator.shoot(1.5, () -> completions[0]++);
         longWait.start(); pump(longWait);
+        beginFeed(longWait);
         elapsed(1.3); pump(longWait);
         check("feed can complete before departure", !shots.isActive() && !longWait.isDone());
         check("callback follows feed completion", completions[0] == 2);
@@ -61,8 +69,18 @@ public final class AutonomousDeparture2026Test {
 
         Command cancelled = coordinator.shoot(.8, () -> completions[0]++);
         cancelled.start(); pump(cancelled);
+        check("cancelled test is still waiting for gate",shots.isWaitingForGate());
         coordinator.cancel(); coordinator.update();
         check("cancel never runs successful completion callback", completions[0] == 2);
+        pump(cancelled);
+        check("cancellation before feed cannot strand departure",cancelled.isDone());
+
+        double originalFeed=ShotSequenceController2026.FEED_SECONDS;
+        ShotSequenceController2026.FEED_SECONDS=0;
+        Command zero=coordinator.shoot(.8);
+        zero.start();pump(zero);
+        check("zero-duration feed cannot strand departure",zero.isDone() && !shots.isActive());
+        ShotSequenceController2026.FEED_SECONDS=originalFeed;
         Pose beforeMove = new Pose(54, 10, 0);
         Pose afterMove = new Pose(54, 30, 0);
         rpm.start(3100, true, beforeMove);
@@ -92,9 +110,18 @@ public final class AutonomousDeparture2026Test {
     }
 
     private static void elapsed(double seconds) throws Exception {
-        Field start = ShotSequenceController2026.class.getDeclaredField("sequenceStartNanos");
+        Field start = ShotSequenceController2026.class.getDeclaredField("feedStartNanos");
         start.setAccessible(true);
         start.setLong(shots, System.nanoTime() - (long)(seconds * 1e9));
+    }
+
+    private static void beginFeed(Command command) throws Exception {
+        Field gate=IntakeWithSensorsSubsystem2026.class.getDeclaredField("shotGateCommandNanos");
+        gate.setAccessible(true);
+        gate.setLong(IntakeWithSensorsSubsystem2026.INSTANCE,System.nanoTime()-200_000_000L);
+        pump(command);
+        check("feed starts after actual gate-open delay",!shots.isWaitingForGate()
+                && IntakeWithSensorsSubsystem2026.INSTANCE.isFeedingToShooter());
     }
 
     private static void check(String name, boolean pass) {

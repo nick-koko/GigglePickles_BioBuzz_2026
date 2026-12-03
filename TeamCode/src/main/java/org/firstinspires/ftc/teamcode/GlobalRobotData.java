@@ -2,8 +2,10 @@ package org.firstinspires.ftc.teamcode;
 
 import com.pedropathing.geometry.Pose;
 import org.firstinspires.ftc.teamcode.util.TurretController2026;
+import org.firstinspires.ftc.teamcode.util.ShotSpotPoseHandoff2026;
 
 public class GlobalRobotData {
+    public static ShotSpotPoseHandoff2026 shotSpotPoseHandoff = null;
     public static boolean hasAutonRun = false;
     public static int endAutonBallCount = -1;
     public static Pose endAutonPose = null;

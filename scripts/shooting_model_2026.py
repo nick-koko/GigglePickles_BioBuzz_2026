@@ -11,6 +11,7 @@ import argparse
 import json
 import math
 from pathlib import Path
+from shot_timing_2026 import shot_timing
 import statistics
 
 G = 9.80665
@@ -203,24 +204,31 @@ def summarize(patterns):
         volleys = []
         for sequence_id, active in groups.items():
             first = active[0]
-            start = number(first, "sequence_start_t_ms")
+            timing = shot_timing(active)
+            start = timing['feed_ms']
             if start is None:
-                start = number(first, "match_t_ms")
+                start = timing['request_ms'] if timing['request_ms'] is not None else number(first, "match_t_ms")
+            feed_rows = [r for r in active if r.get('feeding') == 'true']
+            if not any('feeding' in r for r in active): feed_rows = active
+            first_feed = feed_rows[0] if feed_rows else first
             pre = [r for r in samples if start-200 <= number(r, "match_t_ms") < start]
             # These are feed-window extrema; never inferred individual ball launches.
             volleys.append(dict(sequence_id=sequence_id, start_ms=start,
+                request_ms=timing['request_ms'], feed_start_ms=timing['feed_ms'],
+                feed_started=bool(feed_rows), feed_start_basis=timing['basis'],
+                request_to_feed_s=timing['request_to_feed_s'],
                 first_observed_active_ms=number(first, "match_t_ms"),
-                start_observation_lag_ms=number(first, "match_t_ms")-start,
+                start_observation_lag_ms=number(first_feed, "match_t_ms")-start,
                 samples=len(active), profile=first.get("profile"),
                 source=first.get("rpm_source"), tracked_start_balls=number(first,"sequence_start_ball_count"),
                 pre_200ms_rpm=stats(pre,"measured_rpm"),
-                feed_target_rpm=stats(active,"target_rpm"),
-                feed_controller_target_rpm=stats(active,"controller_target_rpm"),
-                feed_measured_rpm=stats(active,"measured_rpm"),
-                feed_battery_v=stats(active,"battery_raw_v"),
-                feed_current_a=stats(active,"shooter_current_a"),
-                feed_extra_boost_power=stats(active,"boost_applied_power_difference"),
-                feed_shooter_sample_age_ms=stats(active,"shooter_sample_age_ms")))
+                feed_target_rpm=stats(feed_rows,"target_rpm"),
+                feed_controller_target_rpm=stats(feed_rows,"controller_target_rpm"),
+                feed_measured_rpm=stats(feed_rows,"measured_rpm"),
+                feed_battery_v=stats(feed_rows,"battery_raw_v"),
+                feed_current_a=stats(feed_rows,"shooter_current_a"),
+                feed_extra_boost_power=stats(feed_rows,"boost_applied_power_difference"),
+                feed_shooter_sample_age_ms=stats(feed_rows,"shooter_sample_age_ms")))
         summaries.append(dict(session=session, file=str(path), configurations=configs,
             detail_samples=len(samples), loop_period_ms=stats(samples,"loop_period_ms"),
             capture_ms=stats(samples,"previous_capture_ms"),
@@ -249,7 +257,7 @@ def main():
         inertia.add_argument("--"+name, type=float, required=True)
     summary = commands.add_parser("summarize", help="Summarize actual downloaded shot_detail.csv logs")
     summary.add_argument("--input", nargs="+", required=True)
-    hardware = commands.add_parser("hardware", help="72 mm wheel and three-versus-four weight calculation")
+    hardware = commands.add_parser("hardware", help="72 mm wheel and four-versus-five weight calculation")
     hardware.add_argument("--profile", type=Path, default=Path(__file__).with_name("shooting_hardware_2026.json"))
     for command in (controller, projectile, inertia, summary, hardware):
         command.add_argument("--output", type=Path, help="New JSON file; existing files are never overwritten")

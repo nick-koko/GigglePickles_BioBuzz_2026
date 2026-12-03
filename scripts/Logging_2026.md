@@ -275,8 +275,32 @@ Sources: [AdvantageScope log formats](https://docs.advantagescope.org/getting-st
 4. Compare detail on/off loop periods and capture time before choosing match settings.
 5. Capture fresh-battery and used-battery opening volleys with otherwise identical setup.
 
-No shooter gains, boost settings, voltage compensation behavior, feed timing, paths, turret
-motion or firing interlocks were intentionally changed by the logging implementation.
+Logging does not change shooter gains, boost, motor speeds, counting rules, turret motion or firing interlocks.
+Autonomous departure timing now starts from actual feed start, after gate preparation, so the
+per-shot `departureDelayFromFeedStartSeconds` retains its stated meaning.
+
+## Gate, counting and predictive-aim diagnostics
+
+- `sequence_start_t_ms` remains the shot-request timestamp. `sequence_feed_start_t_ms` is the
+  feed-request timestamp after the gate wait; it is blank/NaN until feeding actually begins.
+  `sequence_gate_open_command_t_ms` records the pre-feed gate command, while `sequence_phase`,
+  `sequence_gate_delay_s` and `sequence_gate_wait_elapsed_s` separate gate preparation from feeding.
+  `SHOT_GATE_PREPARATION` and `SHOT_FEED_START` are command events, not measured ball launches.
+- `middle_high_edge_armed`, `middle_high_clear_s`, `upper_beams_overlap_s`,
+  `ball_count_recovery_decision` and `ball_count_recovery_reason` explain counting/recovery.
+  `UPPER_OVERLAP_TIMER` identifies the existing 200 ms fallback; it does not certify two physical balls.
+- `rpm_before_moving_compensation`, `moving_rpm_compensation` and `rpm_after_moving_compensation`
+  record the actual TeleOp calculation. Modes without that calculation leave these unavailable.
+- Detailed logs include instantaneous/predicted turret aim angles, applied translation/rotation
+  lead, filtered velocities and live compensation settings. These use cached values, without
+  extra encoder reads. Turret angles are robot-relative canonical angles before travel limiting.
+- Every row has an automatic `build_id`: Git revision plus a source fingerprint. Full source SHA-256
+  and Git revision are included in `CONFIG`; dirty source changes produce a different fingerprint.
+  `BUILD_LABEL` remains an optional human label. Panels edits continue to produce `CONFIG` snapshots
+  when changes are observed by the existing one-second configuration check.
+
+The added columns preserve schema-1 compatibility and convert to AdvantageScope through the
+existing converter. Memory buffering and the 35/125-second protected match windows are unchanged.
 
 For the shooting model, a phased test plan, repeatable camera setup and a detailed audit
 of measured versus externally observed information, see [Shooting_Analysis_2026.md](Shooting_Analysis_2026.md).

@@ -120,6 +120,26 @@ class ConvertTest(unittest.TestCase):
         self.assertEqual(len([r for r in records if r[0]=="/Replay/CommandedVolleyLocations"]),2)
         self.assertTrue(any(r[2]==10000000 for r in records))
 
+    def test_gate_counting_and_moving_compensation_columns_roundtrip(self):
+        path=self.csv()
+        with path.open(newline="",encoding="utf-8") as stream:
+            reader=csv.DictReader(stream);fields=reader.fieldnames;rows=list(reader)
+        extras={"build_id":"2d57bd5a-source1234","sequence_phase":"GATE_PREPARATION",
+                "sequence_feed_start_t_ms":"NaN","sequence_gate_open_command_t_ms":10,
+                "middle_high_edge_armed":"false","middle_high_clear_s":.033,
+                "upper_beams_overlap_s":.21,"ball_count_recovery_reason":"UPPER_OVERLAP_TIMER",
+                "rpm_before_moving_compensation":3000,"moving_rpm_compensation":80,
+                "rpm_after_moving_compensation":3080}
+        fields+=list(extras)
+        for row in rows:row.update(extras)
+        with path.open("w",newline="",encoding="utf-8") as stream:
+            writer=csv.DictWriter(stream,fields);writer.writeheader();writer.writerows(rows)
+        converter.convert([path],self.output)
+        records=read_records(self.output)
+        self.assertTrue(any(r[0]=="/Match/build_id" and r[3]==b"2d57bd5a-source1234" for r in records))
+        self.assertTrue(any(r[0]=="/Match/middle_high_edge_armed" and r[1]=="boolean" and r[3]==b"\0" for r in records))
+        self.assertTrue(any(r[0]=="/Match/moving_rpm_compensation" and struct.unpack("<d",r[3])[0]==80 for r in records))
+
     def test_experiment_metadata_and_feed_power_roundtrip(self):
         path=self.csv("shot_detail.csv",detail=True)
         with path.open(newline="",encoding="utf-8") as stream:

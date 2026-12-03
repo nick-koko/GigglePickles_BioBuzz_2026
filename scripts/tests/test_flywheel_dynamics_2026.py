@@ -9,7 +9,7 @@ from dataclasses import replace
 
 SCRIPTS=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(SCRIPTS))
-from flywheel_dynamics_2026 import Plant, Controller, load_model, simulate, control_step, RAD_PER_RPM
+from flywheel_dynamics_2026 import Plant, Controller, load_model, simulate, control_step, RAD_PER_RPM, trace_function, simulate_ensemble
 
 class FlywheelDynamicsTest(unittest.TestCase):
     @classmethod
@@ -23,6 +23,74 @@ class FlywheelDynamicsTest(unittest.TestCase):
         added=self.plant.with_weights(5)
         self.assertAlmostEqual(added.inertia_kg_m2-self.plant.inertia_kg_m2,one,places=12)
         self.assertEqual(added.drag_nm,self.plant.drag_nm)
+
+    def test_new_evidence_keeps_motor_fit_and_untested_feeder_separate(self):
+        _,_,model=load_model(SCRIPTS/'flywheel_dynamics_2026.json','startup')
+        evidence=model['feeder_evidence']
+        from dataclasses import asdict
+        self.assertEqual(evidence['plant_parameters_unchanged'],asdict(Plant(**model['startup_plant'])))
+        self.assertNotIn('0.66',evidence['feeder_profiles'])
+        self.assertFalse(evidence['feeder_profiles']['0.80']['recommended_for_comparison'])
+        self.assertIsNone(evidence['loading_conditions']['pushing']['model'])
+        self.assertEqual(model['controller_baselines']['current-code']['feeder_power'],.66)
+        self.assertEqual(model['controller_baselines']['last-tested']['feeder_power'],.60)
+
+    def test_gate_wait_does_not_start_load_or_boost(self):
+        c=Controller(feed_s=.5,gate_command_delay_s=.02,gate_open_delay_s=.1,gate_wait_extra_s=.04,
+                     boost_delay_s=0,boost_command_lag_periods=0,feeder_output_delay_s=.04)
+        r=simulate(self.plant,c,self.load,duration_s=1.5)
+        self.assertAlmostEqual(r['summary']['feed_command_s'],.66)
+        self.assertAlmostEqual(r['summary']['feeder_output_s'],.70)
+        gate=[x for x in r['rows'] if .5<=x['t_s']<.66]
+        self.assertTrue(gate)
+        self.assertTrue(all(x['feed_phase']=='GATE_PREPARATION' and x['load_nm']==0 and x['boost_floor']==0 for x in gate))
+        self.assertGreater(sum(x['load_nm'] for x in r['rows'] if x['t_s']>=.66),0)
+
+    def test_recorded_inputs_interpolate_and_validate(self):
+        at=trace_function([(0,12),(1,11)])
+        self.assertEqual(at(-1),12);self.assertEqual(at(2),11);self.assertEqual(at(.5),11.5)
+        for bad in [[],[(0,12),(0,11)],[(1,12),(0,11)],[(0,float('nan'))]]:
+            with self.assertRaises(ValueError):trace_function(bad)
+        with self.assertRaises(ValueError):
+            simulate(self.plant,Controller(),self.load,target_trace=[(0,3000),(1,0)])
+
+    def test_variation_is_observed_load_ensemble_without_scoring_claim(self):
+        loads=[self.load,{**self.load,'strength':.8}]
+        r=simulate_ensemble(self.plant,Controller(),loads,duration_s=3)
+        self.assertEqual(r['profiles'],2)
+        self.assertIn('not a prediction interval',r['label'])
+        self.assertTrue(all(x['low_rpm']<=x['median_rpm']<=x['high_rpm'] for x in r['rows']))
+
+    @unittest.skipUnless(shutil.which('node'),'Node needed for browser-model parity')
+    def test_recorded_target_voltage_and_gate_timing_match_javascript(self):
+        from dataclasses import asdict
+        c=Controller(feed_s=.4,gate_open_delay_s=.1,gate_wait_extra_s=.04)
+        voltage=[[0,12.5],[.5,11.8],[1.5,12.1]]
+        target=[[0,3100],[.5,3150],[1.5,3200]]
+        initial=dict(initial_rpm=3090,initial_power=.53,target_trace=target)
+        code="""const m=require(process.argv[1]),d=require(process.argv[2]);
+process.stdout.write(JSON.stringify(m.simulate(d.plant,JSON.parse(process.argv[3]),d.load,
+JSON.parse(process.argv[4]),1.5,.001,JSON.parse(process.argv[5]))));"""
+        js=json.loads(subprocess.check_output(['node','-e',code,str(SCRIPTS/'flywheel_dynamics_2026.js'),
+            str(SCRIPTS/'flywheel_dynamics_2026.json'),json.dumps(asdict(c)),json.dumps(voltage),json.dumps(initial)],text=True))
+        py=simulate(self.plant,c,self.load,voltage=voltage,duration_s=1.5,**initial)
+        self.assertEqual(len(py['rows']),len(js['rows']))
+        for a,b in zip(py['rows'],js['rows']):
+            for key in ['physical_rpm','measured_rpm','power','target_rpm','voltage']:
+                self.assertAlmostEqual(a[key],b[key],delta=1e-7)
+            self.assertEqual(a['feed_phase'],b['feed_phase'])
+        self.assertEqual(py['summary']['feed_command_s'],js['summary']['feed_command_s'])
+
+    @unittest.skipUnless(shutil.which('node'),'Node needed for browser-model presets')
+    def test_dated_default_reference_and_candidate_are_the_same_controller(self):
+        code="""const api=require(process.argv[1]),m=require(process.argv[2]);
+m.feeder_evidence=require(process.argv[3]);
+const result=api.compare(m);
+process.stdout.write(JSON.stringify(result.panels.map(p=>Math.max(...p.current.rows.map((r,i)=>
+Math.abs(r.physical_rpm-p.candidate.rows[i].physical_rpm)+Math.abs(r.power-p.candidate.rows[i].power))))));"""
+        out=json.loads(subprocess.check_output(['node','-e',code,str(SCRIPTS/'flywheel_dynamics_2026.js'),
+            str(SCRIPTS/'flywheel_dynamics_2026.json'),str(SCRIPTS/'flywheel_feeder_profiles_20261202.json')],text=True))
+        self.assertEqual(out,[0,0])
 
     def test_gaussian_torque_loss_matches_independent_angular_momentum_solution(self):
         plant=replace(self.plant,drag_nm=0,sensor_delay_s=0)

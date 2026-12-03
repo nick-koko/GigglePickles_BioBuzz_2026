@@ -12,8 +12,9 @@ Every selectable branch becomes its own .pp file:
 - init selections written as `flag ? a() : b()`
 - runtime branches written as `new IfElseCommand(condition, a, b)`
 
-Delays in a sequence become the previous path's "wait after" time, and each
-shot adds the shot feed time, so the visualizer timeline is roughly right.
+Delays in a sequence become the previous path's "wait after" time. Coordinated
+shots use the departure delay; older shots use the feed duration. Readiness,
+gate and bounded path timing are not a physical runtime simulation.
 Delays inside a ParallelGroup and WaitUntil conditions (partner delays) are
 ignored.
 
@@ -294,6 +295,10 @@ def parse_commands(text: str) -> Dict[str, Tuple[List[str], str]]:
             continue
         expr = body[rm.end():].strip()
         expr = expr[:expr.rindex(";")].strip()
+        # Helpers may return a group containing a locally named drive command.
+        # Its later endAfter(...) changes timing, not the exported geometry/order.
+        for local in re.finditer(r"\bCommand\s+(\w+)\s*=\s*([^;]+);", body[:rm.start()]):
+            expr = re.sub(rf"\b{re.escape(local.group(1))}\b", lambda _:local.group(2), expr)
         commands[m.group(1)] = (params, expr)
     return commands
 
@@ -370,6 +375,13 @@ def expand(expr: str, src: OpModeSource, in_parallel: bool = False, depth: int =
     if depth > 40:
         raise RecursionError("Command expansion too deep")
     expr = expr.strip()
+
+    coordinated = re.match(r"autonomousShots\.shoot\(", expr)
+    if coordinated:
+        open_idx = coordinated.end()-1
+        args = split_top_level(expr[open_idx+1:matching_paren(expr,open_idx)])
+        return [Variant([], [Event("shoot", eval_number(args[0],src.constants),
+                                   "feed departure; readiness/gate waits omitted")])]
 
     ternary = find_top_level_ternary(expr)
     if ternary:
@@ -497,7 +509,7 @@ def build_pp(src: OpModeSource, variant: Variant, robot: dict, shot_seconds: flo
         if event.kind == "wait":
             add_wait(event.value, event.label)
         elif event.kind == "shoot":
-            add_wait(shot_seconds, "shoot")
+            add_wait(shot_seconds if event.value is None else event.value, event.label or "shoot")
         elif event.kind == "path":
             if event.value not in src.chains:
                 print(f"  warning: chain {event.value} not found in buildPaths()", file=sys.stderr)

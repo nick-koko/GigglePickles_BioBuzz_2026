@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.util.*;
 import org.firstinspires.ftc.teamcode.logging.*;
 import org.firstinspires.ftc.teamcode.subsystems.*;
+import org.firstinspires.ftc.teamcode.pedroPathing.Pickles2026Teleop;
 import org.firstinspires.ftc.teamcode.subsystems.shot.ShotCalibrationTable2026;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 
@@ -24,6 +25,8 @@ public final class Logging2026Test {
                 }));
         schemaAndDetail();
         sequenceStartOccupancy();
+        gateAndCompensationLogging();
+        predictiveAimLogging();
         eventsAndPause();
         shooterProfileEvents();
         intakeRecoveryAndOverrideEvents();
@@ -68,11 +71,13 @@ public final class Logging2026Test {
         check("beam confirmation setting aligned",row.get("sustained_beam_confirm_s").equals(.1));
         check("intake override request aligned",row.get("intake_override_held").equals(false));
         check("cached beam confirmation timer aligned",row.get("beam_shooter_confirm_s").equals(0.0));
-        check("feeder RPM setting aligned",row.get("feeder_forward_setting_rpm").equals(1500.0));
-        check("feeder shooting setting aligned",row.get("shoot_feeder_setting_power").equals(.5));
+        check("feeder RPM setting aligned",row.get("feeder_forward_setting_rpm").equals(IntakeWithSensorsSubsystem2026.FEEDER_FORWARD_RPM));
+        check("feeder shooting setting aligned",row.get("shoot_feeder_setting_power").equals(IntakeWithSensorsSubsystem2026.SHOOT_FEEDER_POWER));
         check("feeder stop delay aligned",row.get("feeder_stop_delay_setting_ms").equals(0.0));
         check("feeder measured speed aligned",row.get("feeder_motor_rpm").equals(0.0));
         check("feeder stop state aligned",row.get("feeder_stopped_for_beam").equals(false));
+        check("upper-stack recovery threshold aligned",row.get("upper_stack_confirm_setting_s").equals(IntakeWithSensorsSubsystem2026.UPPER_STACK_CONFIRM_SECONDS));
+        check("moving RPM limit aligned",row.get("moving_rpm_limit_setting").equals(Pickles2026Teleop.MAX_MOVING_RPM_COMPENSATION));
         check("no uninitialized turret angle invented", Double.isNaN((Double)row.get("turret_commanded_deg")));
         check("no nonexistent hood columns", Arrays.stream(RobotLogging2026.DETAIL_HEADER).noneMatch(s -> s.contains("hood")));
         logging.stop();
@@ -87,10 +92,13 @@ public final class Logging2026Test {
         shots.reset(); shots.start();
         check("start ball count preserved", shots.getStartBallCount()==4);
         check("start raw beams preserved", shots.getStartBeamMask()==15);
+        check("gate preparation retains loaded occupancy",shots.isWaitingForGate() && intake.getBallCount()==4);
+        Field gate=intake.getClass().getDeclaredField("shotGateCommandNanos");gate.setAccessible(true);
+        gate.setLong(intake,System.nanoTime()-200_000_000L);
         shots.update();
         check("normal feed still clears tracked count", intake.getBallCount()==0);
         check("start count survives feed clear", shots.getStartBallCount()==4);
-        Field start = shots.getClass().getDeclaredField("sequenceStartNanos");
+        Field start = shots.getClass().getDeclaredField("feedStartNanos");
         start.setAccessible(true); start.setLong(shots, System.nanoTime()-2_000_000_000L);
         shots.update();
         check("normal timer completion observed", !shots.isActive() && shots.getEndReason().equals("FEED_TIMER_COMPLETE"));
@@ -98,6 +106,81 @@ public final class Logging2026Test {
         check("idle cancellation does not overwrite completion", shots.getEndReason().equals("FEED_TIMER_COMPLETE"));
         shots.start(); shots.cancel();
         check("active cancellation observed", shots.getEndReason().equals("CANCELLED"));
+    }
+
+    private static void gateAndCompensationLogging() throws Exception {
+        ShotSequenceController2026 shots=new ShotSequenceController2026();shots.reset();shots.start();
+        RobotLogging2026 logging=new RobotLogging2026();logging.start("Test","TUNING",shots,false);
+        logging.setMovingRpmContext(3000,80,3080);
+        Method capture=RobotLogging2026.class.getDeclaredMethod("capture",com.pedropathing.geometry.Pose.class,
+                com.pedropathing.follower.Follower.class,String.class,String.class,String.class,long.class);
+        capture.setAccessible(true);
+        RobotLogFrame2026 preparing=(RobotLogFrame2026)capture.invoke(logging,null,null,"TEST","","REGRESSION",System.nanoTime());
+        check("basic rows expose gate preparation",preparing.sequencePhase.equals("GATE_PREPARATION")
+                && Double.isNaN(preparing.feedStartMs));
+        check("actual RPM compensation retained",preparing.rpmBeforeMovingCompensation==3000
+                && preparing.movingRpmCompensation==80 && preparing.rpmAfterMovingCompensation==3080);
+        check("automatic build ID retained",preparing.buildId.equals(RobotLogging2026.BUILD_ID)
+                && !preparing.buildId.isEmpty() && RobotLogging2026.SOURCE_SHA256.matches("[0-9a-f]{64}"));
+        Field gate=IntakeWithSensorsSubsystem2026.class.getDeclaredField("shotGateCommandNanos");gate.setAccessible(true);
+        gate.setLong(IntakeWithSensorsSubsystem2026.INSTANCE,System.nanoTime()-200_000_000L);shots.update();
+        RobotLogFrame2026 feeding=(RobotLogFrame2026)capture.invoke(logging,null,null,"TEST","","REGRESSION",System.nanoTime());
+        check("request gate and feed timestamps are distinct",feeding.sequencePhase.equals("FEEDING")
+                && Double.isFinite(feeding.feedStartMs) && feeding.feedStartMs>feeding.sequenceStartMs
+                && feeding.feedStartMs>feeding.gateOpenCommandMs);
+        List<Object[]> rows=new ArrayList<>();MatchLogRecorder2026 recorder=new MatchLogRecorder2026((d,v)->{rows.add(v);return true;});
+        recorder.update(preparing,true,1000);recorder.update(feeding,true,1000);
+        check("gate and feed events survive slow basic sampling",count(rows,"SHOT_GATE_PREPARATION")==1
+                && count(rows,"SHOT_FEED_START")==1);
+        logging.stop();shots.cancel();
+    }
+
+    private static void predictiveAimLogging() throws Exception {
+        TurretSubsystem2026 turret=TurretSubsystem2026.INSTANCE;
+        org.firstinspires.ftc.teamcode.util.TurretController2026.Config c=
+                new org.firstinspires.ftc.teamcode.util.TurretController2026.Config();
+        c.frontOffset=180;c.minAngle=-90;c.maxAngle=90;c.benchControlsEnabled=true;
+        int[] reads={0};
+        org.firstinspires.ftc.teamcode.util.TurretController2026 controller=
+                new org.firstinspires.ftc.teamcode.util.TurretController2026(
+                org.firstinspires.ftc.teamcode.util.TurretController2026.Mode.TRACKING,c,
+                new org.firstinspires.ftc.teamcode.util.TurretController2026.Hardware() {
+                    public int encoderTicks() { reads[0]++;return 0; }
+                    public double absoluteVoltage() { reads[0]++;return 0; }
+                    public void writeServos(double l,double r) { }
+                },System.nanoTime()/1e9);
+        controller.startBench(System.nanoTime()/1e9);
+        Field configField=turret.getClass().getDeclaredField("config"),controllerField=turret.getClass().getDeclaredField("controller");
+        configField.setAccessible(true);controllerField.setAccessible(true);
+        Object originalConfig=configField.get(turret),originalController=controllerField.get(turret);
+        boolean enabled=TurretSubsystem2026.ENABLE_PREDICTIVE_AIM;
+        double va=TurretSubsystem2026.PREDICTIVE_VELOCITY_ALPHA,ra=TurretSubsystem2026.PREDICTIVE_ROTATION_ALPHA;
+        double tl=TurretSubsystem2026.TRANSLATION_LOOKAHEAD_SECONDS,rl=TurretSubsystem2026.ROTATION_LOOKAHEAD_SECONDS;
+        try {
+            configField.set(turret,c);controllerField.set(turret,controller);
+            int before=reads[0];TurretSubsystem2026.ENABLE_PREDICTIVE_AIM=false;
+            turret.aimAtPredictive(0,100,0,0,0,10,0,.1);
+            check("disabled prediction logs instantaneous aim",turret.getInstantAimDegrees()==-90
+                    && turret.getPredictedAimDegrees()==-90 && !turret.wasPredictiveAimApplied());
+            TurretSubsystem2026.ENABLE_PREDICTIVE_AIM=true;
+            TurretSubsystem2026.PREDICTIVE_VELOCITY_ALPHA=TurretSubsystem2026.PREDICTIVE_ROTATION_ALPHA=1;
+            TurretSubsystem2026.TRANSLATION_LOOKAHEAD_SECONDS=.5;TurretSubsystem2026.ROTATION_LOOKAHEAD_SECONDS=.2;
+            turret.aimAtPredictive(0,100,0,0,0,10,0,.1);
+            check("cached lead reflects actual calculation",turret.getTranslationLeadX()==5 && turret.getTranslationLeadY()==0
+                    && Math.abs(turret.getRotationLeadDegrees()-Math.toDegrees(.02))<1e-9);
+            check("logged predictive target matches actual controller target",turret.wasPredictiveAimApplied()
+                    && Math.abs(turret.getPredictedAimDegrees()-controller.getTarget())<1e-9);
+            TurretSubsystem2026.ENABLE_PREDICTIVE_AIM=false;
+            turret.aimAtPredictive(0,100,0,0,0,10,0,.1);
+            check("disabled prediction clears stale lead",turret.getTranslationLeadX()==0 && turret.getRotationLeadDegrees()==0
+                    && turret.getFilteredVelocityX()==0);
+            check("aim diagnostics add no encoder reads",reads[0]==before);
+        } finally {
+            configField.set(turret,originalConfig);controllerField.set(turret,originalController);
+            TurretSubsystem2026.ENABLE_PREDICTIVE_AIM=enabled;
+            TurretSubsystem2026.PREDICTIVE_VELOCITY_ALPHA=va;TurretSubsystem2026.PREDICTIVE_ROTATION_ALPHA=ra;
+            TurretSubsystem2026.TRANSLATION_LOOKAHEAD_SECONDS=tl;TurretSubsystem2026.ROTATION_LOOKAHEAD_SECONDS=rl;
+        }
     }
 
     private static RobotLogFrame2026 frame(double ms, int id, boolean active, int beams) {

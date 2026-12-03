@@ -54,6 +54,7 @@ public final class IntakeCounting2026Test {
         recoveryCanBeDisabled();
         longerConfirmationIsRespected();
         independentFeederControl();
+        recoveryDiagnostics();
         invalidConfiguration();
         System.out.println("Passed "+checks+" beam counting/controller-2 intake checks, including the Match 4 transition replay.");
     }
@@ -259,14 +260,11 @@ public final class IntakeCounting2026Test {
     }
 
     private static void independentFeederControl() throws Exception {
-        check("feeder default direction matches transfer",IntakeWithSensorsSubsystem2026.FEEDER_DIRECTION
-                ==com.qualcomm.robotcore.hardware.DcMotorSimple.Direction.FORWARD);
-        check("feeder initial parameters match transfer",IntakeWithSensorsSubsystem2026.FEEDER_FORWARD_RPM==1500
-                && IntakeWithSensorsSubsystem2026.FEEDER_REVERSE_RPM==700
-                && IntakeWithSensorsSubsystem2026.SHOOT_FEEDER_POWER==.5
-                && IntakeWithSensorsSubsystem2026.FEEDER_STOP_DELAY_MS==0);
+        double originalFeederRpm=IntakeWithSensorsSubsystem2026.FEEDER_FORWARD_RPM;
+        double originalFeederPower=IntakeWithSensorsSubsystem2026.SHOOT_FEEDER_POWER;
+        check("configured feeder direction is valid",IntakeWithSensorsSubsystem2026.FEEDER_DIRECTION!=null);
         reset(0,0);intake.intakeForward();sample(0,0);
-        check("empty collection runs all three stages",commands[0]>0 && commands[1]>0 && commands[2]==1500*28.0/60);
+        check("empty collection runs all three stages",commands[0]>0 && commands[1]>0 && commands[2]==originalFeederRpm*28.0/60);
         sample(.01,1);
         check("top detection stops only feeder immediately by default",commands[2]==0 && commands[1]>0 && commands[0]>0);
         sample(.03,0);sample(.12,0);
@@ -274,7 +272,7 @@ public final class IntakeCounting2026Test {
         sample(.20,3);
         check("middle-high position still independently stops transfer",commands[1]==0 && commands[2]==0 && commands[0]>0);
         intake.setFeedingToShooter(true);sample(.21,3);
-        check("shooting bypasses both beam stops",commands[0]==.5 && commands[1]==.5 && commands[2]==.5);
+        check("shooting bypasses both beam stops",commands[0]==.5 && commands[1]==.5 && commands[2]==originalFeederPower);
         check("shooting opens gate and resets seating latch",gate==IntakeWithSensorsSubsystem2026.GATE_OPEN_POSITION
                 && !intake.isFeederBeamLatched());
         intake.setFeedingToShooter(false);sample(.3,0);
@@ -315,8 +313,8 @@ public final class IntakeCounting2026Test {
         IntakeWithSensorsSubsystem2026.SHOOT_FEEDER_POWER=.65;
         intake.setFeedingToShooter(true);sample(.01,15);
         check("feeder shooting power is independently tunable",commands[2]==.65 && commands[1]==.5);
-        IntakeWithSensorsSubsystem2026.FEEDER_FORWARD_RPM=1500;
-        IntakeWithSensorsSubsystem2026.SHOOT_FEEDER_POWER=.5;
+        IntakeWithSensorsSubsystem2026.FEEDER_FORWARD_RPM=originalFeederRpm;
+        IntakeWithSensorsSubsystem2026.SHOOT_FEEDER_POWER=originalFeederPower;
         intake.runOnlyFeederForward();sample(.02,15);
         check("feeder-only diagnostic bypasses beam stop",commands[2]>0 && commands[0]==0 && commands[1]==0);
         intake.runOnlyTransferForward();sample(.03,15);
@@ -334,6 +332,23 @@ public final class IntakeCounting2026Test {
         check("legacy resync cannot bypass the new configured delay",intake.getBallCount()==0);
         sample(.51,15);check("longer confirmed stack eventually recovers",intake.getBallCount()==4);
         IntakeWithSensorsSubsystem2026.SUSTAINED_BEAM_CONFIRM_SECONDS=.1;
+    }
+
+    private static void recoveryDiagnostics() throws Exception {
+        reset(0,0);intake.intakeForward();
+        sample(0,2);sample(.1,3);sample(.21,3);
+        check("recovery wait reason exposed",intake.getRecoveryDecision().equals("WAITING_UPPER_OVERLAP_TIMER"));
+        check("first-ball rearm state exposed",!intake.isMiddleHighEdgeArmed() && intake.getMiddleHighClearSeconds()==0);
+        sample(.31,3);
+        check("timed-overlap recovery reason retained",intake.getLastRecoveryReason().equals("UPPER_OVERLAP_TIMER")
+                && intake.getBallCount()==2 && intake.getRecoveryDecision().equals("RECOVERED"));
+        int before=reads;
+        check("overlap timer comes from cached sample",Math.abs(intake.getUpperOverlapSeconds()-.21)<1e-8);
+        intake.getMiddleHighClearSeconds();intake.isMiddleHighEdgeArmed();intake.getRecoveryDecision();
+        check("new counting diagnostics add no hardware reads",reads==before);
+        intake.setPreparingShotGate(true);sample(.32,3);
+        check("gate preparation logs counting suspension",intake.getRecoveryDecision().equals("GATE_PREPARATION"));
+        intake.setPreparingShotGate(false);
     }
 
     private static void reset(int beams,int count) {

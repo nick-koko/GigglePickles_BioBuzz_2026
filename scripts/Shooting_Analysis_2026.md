@@ -570,7 +570,7 @@ intake, turret, all three main autos, teleop, tuning and WPILOG converter.
 | Requested target versus applied calculation? | **Added `controller_target_rpm`**, the target in the last cached update; `target_rpm` can reflect a newer OpMode request. Use shooter sample age to align the two |
 | Enough context in a detailed-only log? | **Fixed:** CONFIG metadata is now saved independently in either enabled stream, including RUN_NOTES. Detail CONFIG rows have blank extra measurements and must not be treated as new motor samples |
 | Can we reproduce a shot table run? | **Added:** table interpolation settings and table rows in CONFIG. Selected RPM and final target were already logged |
-| Which software build? | **Added `BUILD_LABEL`**, manually set before the run; not automatic git identification. Hardware/ball/pack/loading metadata stays in PROFILE_LABEL/RUN_NOTES and the manifest |
+| Which software build? | Current logger includes automatic git/source build identification as well as the optional manual `BUILD_LABEL`. Older logs may have only the manual label. Hardware/ball/loading metadata stays in PROFILE_LABEL/RUN_NOTES and the manifest |
 | Intake/transfer response? | Applied command mode, RPM or power command, measured motor/shaft RPM, SDK power readback; no intake/transfer current measurement. Internal Hub velocity-loop PWM is not exposed |
 | Sensor timing/count? | Four raw beam bits, age, observed edge counters, tracked occupancy/start count. Missed between-loop edges cannot be recovered. A recovered stationary count may be resynchronization, not a new pickup |
 | Turret/aim? | State, measured/target/commanded angle, encoder data, servo commands, relative heading/readiness; fixed mode's command is not a physical angle sensor. No hood this year |
@@ -630,7 +630,7 @@ voltage-filter evolution, battery sag, motor torque or ball loading. In Python,
 `controller_step` accepts gains and stored controller state for closer comparison
 to a recorded step. Verify defaults against the run before using it.
 
-`hardware` calculates the supplied three-versus-four weight comparison and rim
+`hardware` calculates the last-confirmed four-versus-five weight comparison and rim
 speeds from `shooting_hardware_2026.json`. It also calculates clearance/interference
 for nominal and typical reported balls and a provisional guide tangent/ball-center
 height from explicitly stated CAD coordinate assumptions. These estimates remain
@@ -649,6 +649,70 @@ ball launches or scores. Partial/mid-sequence capture shows start-observation
 lag; do not interpret its extrema as the complete volley. Keep source plots and
 video: whole-feed min/max cannot tell which individual ball caused a dip.
 
-Next useful input is one fresh-battery opening volley plus a matched boost-off
-volley, with logs and a calibrated side video. That permits an actual fitted
-comparison instead of assigning uncertain mechanical parameters.
+## 7. December 2 model evidence (updated December 3)
+
+The interactive model now separates **historical November 19**, **last-tested
+December 2**, and **current source defaults**. The latter two use the 40 ms,
+80→90% voltage-scaled boost, 100 RPM taper, 6/s startup slew and 0.90–1.10
+feedforward scaling. Their feeder/regression metadata differs: last-tested is
+0.60 power and `2160 + 16.75 × distance`; current source is 0.66 and
+`2160 + 16.45 × distance`. Regression coefficients describe the snapshot;
+simulation uses the chosen RPM command or recorded target trace.
+
+`flywheel_feeder_profiles_20261202.json` adds empirical load surrogates for the
+separate feeder mechanism. Qualifying windows have count four, all four beams
+blocked, stopped collection commands, less than 50 RPM target movement, and
+prefeed error within 75 RPM. These are logged conditions, not physical ball or
+seating verification.
+
+| Feeder power | Qualifying volleys | Held-out median RPM replay RMSE | Use |
+| --- | ---: | ---: | --- |
+| 0.50 | 67 | 49 | Empirical comparison |
+| 0.60 | 54 | 48 | Empirical comparison |
+| 0.75 | 16 | 44 | Smaller empirical cohort |
+| 0.80 | 4 | 171 | Exploratory; poor fit |
+
+Fits replay recorded motor output and bus voltage, hold the November 22 motor,
+drag and inertia parameters fixed, and hold out whole sessions for validation.
+The four smooth pulses are a fitting basis, **not identified ball contacts**.
+Fit error is RPM reconstruction error, not shot dispersion or scoring error.
+These uncontrolled cohorts cannot establish that one feeder power shoots better.
+No interpolation to the untested 0.66 setting is supplied; load selection stays
+separate from controller selection.
+
+The optional P10/P90 lines describe simulations across individually fitted
+observed loads. They include model/measurement residuals and are **not prediction
+intervals**, confidence in an improvement, or per-ball trajectory predictions.
+Before-shot collection-stopped and still-pushing cases are retained separately.
+No causal pushing profile is fitted because the comparable cases and physical
+ball counts are uncertain.
+
+Timing now separates sequence request, gate command, actual feed command and
+feeder output. Boost and empirical load start from actual feed command. For old
+logs, feed time comes from `match_t_ms - 1000 × sequence_elapsed_s` when feeding;
+new explicit timestamps take priority. Legacy request-time fallback is labeled,
+and gate-only canceled requests are not treated as feeds. Fitted load timing
+already includes feeder output latency; adding that latency again would double
+count it. The default extra gate wait is a representative 39 ms loop, not a
+mechanical gate travel measurement.
+
+Recorded scenarios use actual time-varying RPM request and raw voltage traces,
+with logged encoder RPM and motor power for context. The model starts from the
+observed initial RPM/power but approximates earlier filter history. Voltage is
+prescribed: a controller change does not recalculate battery sag. The existing
+motor/drag/inertia fit, release geometry, launch spin/coupling and scoring model
+are unchanged pending appropriate measurements. Last-confirmed hardware is a
+72 mm wheel with four 0.166 lb weights; the hypothetical comparison is five.
+
+Reproduce a controller/load comparison:
+
+```powershell
+python scripts/flywheel_dynamics_2026.py --baseline current-code --feeder-profile 0.60 --target 3100 --variation
+```
+
+Use `--recorded <id>` for one of the trace IDs in the feeder evidence JSON.
+`update_flywheel_evidence_2026.py` rebuilds the fitted evidence from downloaded
+December 2 logs (offline NumPy/SciPy required). `build_flywheel_visualization_2026.py
+--output <path>` refreshes the paired comparison from the checked-in template
+and produces chart-validation states. Normal robot tuning is not changed by
+these offline tools.

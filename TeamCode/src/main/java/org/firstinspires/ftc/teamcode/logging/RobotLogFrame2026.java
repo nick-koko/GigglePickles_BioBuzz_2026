@@ -20,7 +20,11 @@ public final class RobotLogFrame2026 {
             + "test_trial_id,test_attempt_id,test_profile,test_condition,test_repetition,test_phase,"
             + "test_trial_elapsed_s,test_phase_elapsed_s,test_condition_elapsed_s,test_initial_target_rpm,"
             + "test_final_target_rpm,test_initial_measured_rpm,test_target_ramp_s,test_feed_delay_s,"
-            + "test_confirmed_load,test_abort_reason,test_feed_enabled").split(",");
+            + "test_confirmed_load,test_abort_reason,test_feed_enabled,"
+            + "build_id,sequence_phase,sequence_gate_open_command_t_ms,sequence_feed_start_t_ms,"
+            + "sequence_gate_delay_s,sequence_gate_wait_elapsed_s,middle_high_edge_armed,"
+            + "middle_high_clear_s,upper_beams_overlap_s,ball_count_recovery_decision,ball_count_recovery_reason,"
+            + "rpm_before_moving_compensation,moving_rpm_compensation,rpm_after_moving_compensation").split(",");
 
     public String session = "", opmode = "", phase = "", profile = "", stage = "", plan = "";
     public double timeMs, periodMs, previousCaptureMs;
@@ -55,6 +59,12 @@ public final class RobotLogFrame2026 {
     public double testTrialElapsed=Double.NaN,testPhaseElapsed=Double.NaN,testConditionElapsed=Double.NaN;
     public double testInitialTarget=Double.NaN,testFinalTarget=Double.NaN,testInitialMeasured=Double.NaN;
     public double testRampSeconds=Double.NaN,testFeedDelaySeconds=Double.NaN;
+    public String buildId = "", sequencePhase = "IDLE", recoveryDecision = "NO_SAMPLE", recoveryReason = "";
+    public double gateOpenCommandMs = Double.NaN, feedStartMs = Double.NaN, gateDelaySeconds, gateWaitSeconds;
+    public boolean middleHighEdgeArmed;
+    public double middleHighClearSeconds, upperOverlapSeconds;
+    public double rpmBeforeMovingCompensation = Double.NaN, movingRpmCompensation = Double.NaN;
+    public double rpmAfterMovingCompensation = Double.NaN;
 
     public Object[] values(String event, String note) {
         boolean experiment=!testSuite.isEmpty();
@@ -74,6 +84,8 @@ public final class RobotLogFrame2026 {
                 experiment?testTrialElapsed:null,experiment?testPhaseElapsed:null,experiment?testConditionElapsed:null,
                 experiment?testInitialTarget:null,experiment?testFinalTarget:null,experiment?testInitialMeasured:null,
                 experiment?testRampSeconds:null,experiment?testFeedDelaySeconds:null,experiment?testConfirmedLoad:null,testAbortReason,
-                experiment?testFeedEnabled:null};
+                experiment?testFeedEnabled:null,buildId,sequencePhase,gateOpenCommandMs,feedStartMs,
+                gateDelaySeconds,gateWaitSeconds,middleHighEdgeArmed,middleHighClearSeconds,upperOverlapSeconds,
+                recoveryDecision,recoveryReason,rpmBeforeMovingCompensation,movingRpmCompensation,rpmAfterMovingCompensation};
     }
 }

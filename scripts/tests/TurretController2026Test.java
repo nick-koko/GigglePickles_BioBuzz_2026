@@ -10,7 +10,9 @@ public final class TurretController2026Test {
     public static void main(String[] args) {
         disabledAndFixed();
         calibrationAndPreload();
+        startupAnalogValidation();
         handoffWhileMoving();
+        handoffTransientReadings();
         invalidHandoffs();
         initResetAndStop();
         aimingAndLimits();
@@ -64,8 +66,10 @@ public final class TurretController2026Test {
         t.update(1.1);
         t.update(1.2);
         t.update(3.1);
+        t.update(3.18);
+        t.update(3.28);
         check("practice calibration completes", t.isCalibrated());
-        check("practice enables feed after calibration", t.canShoot(3.1));
+        check("practice enables feed after calibration", t.canShoot(3.28));
         close("nominal servo zero", 0, t.getServoOffset());
 
         Config shifted = new Config();
@@ -94,6 +98,8 @@ public final class TurretController2026Test {
         tm.update(2.02);
         tm.update(2.04);
         tm.update(2.06);
+        check("center requires an analog stability window", !tm.isCalibrated());
+        tm.update(2.20);
         check("settled center is accepted", tm.isCalibrated());
         close("sweep samples do not bias center calibration", 0, tm.getServoOffset());
     }
@@ -112,9 +118,10 @@ public final class TurretController2026Test {
         TurretController2026 tele = new TurretController2026(Mode.TRACKING, new Config(), h, 3);
         int before = h.writes;
         check("restore accepts coasting turret", tele.restore(snapshot));
-        near("coasting included before teleop Init", 45, tele.getMeasuredAngle(), .05);
+        check("handoff verification is initially pending",tele.isHandoffPending() && !tele.isCalibrated());
         h.angle = 50;
         tele.update(3.1);
+        tele.update(3.18);
         near("coasting included during Init", 50, tele.getMeasuredAngle(), .05);
         check("restored Init still cannot write", h.writes == before);
         check("restored Init still cannot feed", !tele.canShoot(3.1));
@@ -139,7 +146,8 @@ public final class TurretController2026Test {
         h.origin = -h.ticks(); // Hub counter reset, mechanism unchanged.
         TurretController2026 tele = new TurretController2026(Mode.TRACKING, new Config(), h, 3);
         int before = h.writes;
-        check("reset count rejected using passive analog check", !tele.restore(snapshot));
+        check("eligible handoff queued for passive checking", tele.restore(snapshot));
+        check("reset count is not trusted provisionally", !tele.isCalibrated());
         tele.update(3.1);
         check("invalid handoff still passive in Init", h.writes == before);
         tele.start(3.2, false);
@@ -163,16 +171,20 @@ public final class TurretController2026Test {
         TurretController2026.Snapshot snapshot = auto.snapshot();
         TurretController2026 tele = new TurretController2026(Mode.TRACKING, c, h, 3);
         check("reference initially valid", tele.restore(snapshot));
+        tele.update(3.08);tele.update(3.16);
+        check("reference confirmed passively",tele.isCalibrated() && !tele.isHandoffPending());
         h.origin = -h.ticks();
         int before = h.writes;
-        tele.update(3.1);
+        tele.update(3.2);
+        check("one bad Init sample does not discard reference",tele.isCalibrated() && tele.isHandoffPending());
+        tele.update(3.28);tele.update(3.36);
         check("reset during Init invalidates calibration", !tele.isCalibrated());
         check("reset during Init never moves turret", h.writes == before);
-        tele.start(3.2, false);
+        tele.start(3.4, false);
         check("reset during Init recovered after Play", tele.getState() == State.CENTERING);
         before = h.writes;
         tele.stop();
-        tele.update(3.3);
+        tele.update(3.5);
         tele.update(7);
         check("Stop blocks all later servo writes", h.writes == before);
         check("Stop blocks feed", !tele.canShoot(7));
@@ -322,7 +334,7 @@ public final class TurretController2026Test {
         t.update(.5);
         check("bench Init stays passive despite wrong phase", h.writes == 0);
         t.start(1, false);
-        t.update(1.1); t.update(1.2); t.update(3.1);
+        for(int i=1;i<=21;i++)t.update(1+i*.1);
         check("bench wrong phase permits servo-only sweeping", t.getState() == State.READY
                 && t.isServoOnlyFallback() && t.canShoot(3.1));
         check("bench fallback does not claim encoder calibration", !t.isCalibrated()
@@ -456,15 +468,94 @@ public final class TurretController2026Test {
     private static TurretController2026 calibrated(Config c, FakeHardware h) {
         TurretController2026 t = new TurretController2026(Mode.TRACKING, c, h, 0);
         t.start(0, true);
-        t.update(.1);
-        t.update(.2);
-        t.update(2.1);
+        for (int i=1;i<=21;i++) t.update(i*.1);
         return t;
+    }
+
+    private static void startupAnalogValidation() {
+        Config c=new Config();FakeHardware h=new FakeHardware(c);
+        TurretController2026 t=new TurretController2026(Mode.TRACKING,c,h,0);
+        t.start(0,false);t.update(.1);t.update(.2);t.update(1.9);
+        h.phaseErrorDegrees=120;t.update(2.0);
+        check("finite spike at calibration decision cannot fault or calibrate",t.getState()==State.CENTERING && !t.isCalibrated());
+        close("spike cannot change servo zero",c.servoZeroOffset,t.getServoOffset());
+        h.phaseErrorDegrees=0;t.update(2.02);t.update(2.08);
+        check("good readings rebuild the full stability window",!t.isCalibrated());
+        t.update(2.20);
+        check("calibration recovers after isolated phase spike",t.isCalibrated());
+        close("accepted zero excludes phase spike",0,t.getMeasuredAngle());
+
+        h=new FakeHardware(c);t=new TurretController2026(Mode.TRACKING,c,h,0);
+        t.start(0,false);t.update(.1);t.update(.2);h.badVoltage=true;t.update(2.0);
+        check("invalid analog sample resets calibration window",t.getState()==State.CENTERING && t.getStartupAnalogStableSeconds()==0);
+        h.badVoltage=false;t.update(2.03);t.update(2.10);t.update(2.21);
+        check("calibration recovers after invalid analog sample",t.isCalibrated());
+
+        h=new FakeHardware(c);t=new TurretController2026(Mode.TRACKING,c,h,0);t.start(0,false);
+        for(int i=1;i<=125;i++) {h.phaseErrorDegrees=i%2==0?40:-40;t.update(i*.05);}
+        check("persistently unstable finite analog times out",t.getState()==State.FAULT && t.getStatus().contains("timed out"));
+
+        Config wrap=new Config();wrap.absoluteOffset=-199.9;
+        h=new FakeHardware(wrap);t=new TurretController2026(Mode.TRACKING,wrap,h,0);t.start(0,false);
+        for(int i=1;i<=21 && !t.isCalibrated();i++) {h.phaseErrorDegrees=i%2==0?-.2:.2;t.update(i*.1);}
+        check("startup window tolerates valid phase wrap",t.isCalibrated());
+        near("phase wrap does not average toward 180 degrees",0,t.getMeasuredAngle(),.2);
+
+        h=new FakeHardware(c);t=new TurretController2026(Mode.TRACKING,c,h,0);t.start(0,false);
+        t.update(2.1);t.update(2.1);t.update(2.1);
+        check("duplicate timestamps do not count as fresh stable samples",!t.isCalibrated());
+        t.update(2.3);check("window still needs three fresh readings",!t.isCalibrated());
+        t.update(2.4);check("three fresh readings can complete stable window",t.isCalibrated());
+        Config invalid=new Config();invalid.startupAnalogTolerance=Double.NaN;
+        t=new TurretController2026(Mode.TRACKING,invalid,new FakeHardware(invalid),0);
+        check("invalid validation setting faults before outputs",t.getState()==State.FAULT);
+    }
+
+    private static void handoffTransientReadings() {
+        Config c=new Config();FakeHardware h=new FakeHardware(c);h.angle=6;
+        TurretController2026 auto=calibrated(c,h);h.angle=40;
+        TurretController2026.Snapshot reference=auto.snapshot();int writes=h.writes;
+        h.phaseErrorDegrees=100;
+        TurretController2026 tele=new TurretController2026(Mode.TRACKING,c,h,3);
+        check("first bad phase queues rather than rejects valid reference",tele.restore(reference));
+        h.phaseErrorDegrees=0;tele.update(3.04);h.angle=45;tele.update(3.10);h.angle=50;tele.update(3.21);
+        check("reference survives first-sample spike while coasting",tele.isCalibrated() && tele.isRestoredFromAutonomous());
+        near("handoff still accounts for quadrature motion",50,tele.getMeasuredAngle(),.05);
+        close("handoff spike cannot relearn servo zero",6,tele.getServoOffset());
+        check("reference checks never move turret during Init",h.writes==writes);
+
+        h.phaseErrorDegrees=100;tele.start(3.25,false);
+        check("bad phase exactly at Play holds outputs without recentering",tele.isHandoffPending()
+                && tele.getState()==State.WAITING_FOR_PLAY && !tele.canShoot(3.25) && h.writes==writes);
+        h.phaseErrorDegrees=0;tele.update(3.29);tele.update(3.37);tele.update(3.46);
+        check("Play resumes valid reference after transient",tele.getState()==State.READY && tele.canShoot(3.46)
+                && tele.isRestoredFromAutonomous());
+        near("transient at Play does not command center",50,tele.getTarget(),.05);
+        check("handoff has no servo jump at deferred start",h.writes==writes);
+
+        h.phaseErrorDegrees=100;
+        TurretController2026 stopped=new TurretController2026(Mode.TRACKING,c,h,4);
+        stopped.restore(reference);stopped.start(4.02,false);stopped.stop();
+        h.phaseErrorDegrees=0;stopped.update(4.04);stopped.update(4.12);stopped.update(4.21);
+        check("Stop prevents deferred Play from later enabling outputs",!stopped.canShoot(4.21) && h.writes==writes);
+
+        TurretController2026 noisy=new TurretController2026(Mode.TRACKING,c,h,5);
+        noisy.restore(reference);
+        for(int i=1;i<=122;i++) {h.phaseErrorDegrees=i%2==0?0:100;noisy.update(5+i*.05);}
+        check("indefinitely inconclusive handoff has bounded validation time",!noisy.isHandoffPending()
+                && !noisy.isCalibrated() && h.writes==writes);
+
+        Config wrap=new Config();wrap.absoluteOffset=-199.9;
+        FakeHardware hw=new FakeHardware(wrap);TurretController2026 aw=calibrated(wrap,hw);
+        TurretController2026.Snapshot sw=aw.snapshot();hw.angle=.3;
+        TurretController2026 tw=new TurretController2026(Mode.TRACKING,wrap,hw,3);tw.restore(sw);
+        hw.angle=.6;tw.update(3.08);hw.angle=.9;tw.update(3.18);
+        check("moving handoff accepts real 360-to-zero phase crossing",tw.isCalibrated() && !tw.isHandoffPending());
     }
 
     private static final class FakeHardware implements TurretController2026.Hardware {
         final Config config;
-        double angle, left, right;
+        double angle, left, right, phaseErrorDegrees;
         int origin, writes;
         boolean encodersForbidden, badVoltage;
         FakeHardware(Config config) { this.config = config; }
@@ -476,7 +567,7 @@ public final class TurretController2026Test {
         public double absoluteVoltage() {
             if (encodersForbidden) throw new AssertionError("FIXED mode read analog encoder");
             if (badVoltage) return Double.NaN;
-            double raw = (angle - config.absoluteOffset) * config.encoderRatio / config.absoluteSign;
+            double raw = (angle - config.absoluteOffset) * config.encoderRatio / config.absoluteSign + phaseErrorDegrees;
             raw = (raw % 360 + 360) % 360;
             return raw / 360 * config.absoluteMaxVoltage;
         }

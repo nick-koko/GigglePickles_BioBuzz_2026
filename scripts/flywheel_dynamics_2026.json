@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "date": "2026-11-20",
   "field_observations": [
     {
@@ -40,6 +40,13 @@
       ],
       "model_use": "Empirical scoring-calibration observation for the pre-rebuild mechanism. The reported command reduction does not measure motor dynamics or establish the cause of second-ball variation.",
       "next_comparison": "Use the reduced regression and candidate controller as the reference for evaluating the rebuilt mechanism, then compare four-ball grouping, individual exit timing and flywheel response."
+    },
+    {
+      "reported_date": "2026-12-03",
+      "data_date": "2026-12-02",
+      "evidence": "Logged RPM, power and beam state after separate feeder stage was installed",
+      "model_use": "Feeder-specific empirical load surrogates and observed-fit variation only; no new launch-angle, spin, score or ball-contact labels",
+      "limitations": "Count=4 and beam mask=15 select plausible full loading; do not prove four physical balls or consistent seating. No causal pushing profile fitted. No motor/inertia/drag refit from shot data."
     }
   ],
   "motor": {
@@ -1125,5 +1132,146 @@
         ]
       }
     }
+  },
+  "evidence_updated": "2026-12-03",
+  "feeder_evidence_file": "flywheel_feeder_profiles_20261202.json",
+  "controller_baselines": {
+    "historical": {
+      "label": "Historical \u00b7 Nov 19 controller",
+      "controller": {
+        "target_rpm": 3196,
+        "kp": 0.0009,
+        "ks": 0.09,
+        "kv": 0.000134,
+        "up_slew_per_s": 1.5,
+        "down_slew_per_s": 1.5,
+        "ff_gain_min": 1.0,
+        "ff_gain_max": 1.05,
+        "nominal_v": 12.5,
+        "voltage_filter_tau_s": 0.5,
+        "boost_start_floor": 0.75,
+        "boost_end_floor": 0.75,
+        "boost_delay_s": 0.18,
+        "boost_duration_s": 0.5,
+        "boost_voltage_scaled": false,
+        "boost_bypasses_slew": true,
+        "overspeed_taper_rpm": 0.0,
+        "period_s": 0.033,
+        "feed_s": 2.0,
+        "gate_command_delay_s": 0.0,
+        "gate_open_delay_s": 0.0,
+        "gate_wait_extra_s": 0.0,
+        "feeder_output_delay_s": 0.0,
+        "boost_command_lag_periods": 1,
+        "startup_profile": false,
+        "startup_up_per_s": 10.0,
+        "startup_down_per_s": 6.0,
+        "startup_threshold_rpm": 200.0,
+        "startup_max_s": 2.0,
+        "startup_exit_max_slope_rpm_s": 200.0
+      },
+      "feeder_power": null,
+      "regression": null,
+      "source": "Nov 19 fixed-shooter logs; original two-stage mechanism"
+    },
+    "last-tested": {
+      "label": "Last tested \u00b7 Dec 2",
+      "controller": {
+        "target_rpm": 3196,
+        "kp": 0.0009,
+        "ks": 0.09,
+        "kv": 0.000134,
+        "up_slew_per_s": 1.5,
+        "down_slew_per_s": 1.5,
+        "ff_gain_min": 0.9,
+        "ff_gain_max": 1.1,
+        "nominal_v": 12.5,
+        "voltage_filter_tau_s": 0.5,
+        "boost_start_floor": 0.8,
+        "boost_end_floor": 0.9,
+        "boost_delay_s": 0.04,
+        "boost_duration_s": 0.5,
+        "boost_voltage_scaled": true,
+        "boost_bypasses_slew": true,
+        "overspeed_taper_rpm": 100,
+        "period_s": 0.039,
+        "feed_s": 2.0,
+        "gate_command_delay_s": 0.0,
+        "gate_open_delay_s": 0.1,
+        "gate_wait_extra_s": 0.039,
+        "feeder_output_delay_s": 0.042,
+        "boost_command_lag_periods": 1,
+        "startup_profile": true,
+        "startup_up_per_s": 6,
+        "startup_down_per_s": 6,
+        "startup_threshold_rpm": 200.0,
+        "startup_max_s": 2.0,
+        "startup_exit_max_slope_rpm_s": 200.0
+      },
+      "feeder_power": 0.6,
+      "regression": {
+        "intercept": 2160,
+        "slope": 16.75
+      },
+      "source": "Final CONFIG in 20261202_214237_043_Pickles2026Teleop_8c8621ea"
+    },
+    "current-code": {
+      "label": "Current code \u00b7 Dec 3 snapshot",
+      "controller": {
+        "target_rpm": 3196,
+        "kp": 0.0009,
+        "ks": 0.09,
+        "kv": 0.000134,
+        "up_slew_per_s": 1.5,
+        "down_slew_per_s": 1.5,
+        "ff_gain_min": 0.9,
+        "ff_gain_max": 1.1,
+        "nominal_v": 12.5,
+        "voltage_filter_tau_s": 0.5,
+        "boost_start_floor": 0.8,
+        "boost_end_floor": 0.9,
+        "boost_delay_s": 0.04,
+        "boost_duration_s": 0.5,
+        "boost_voltage_scaled": true,
+        "boost_bypasses_slew": true,
+        "overspeed_taper_rpm": 100,
+        "period_s": 0.039,
+        "feed_s": 2.0,
+        "gate_command_delay_s": 0.0,
+        "gate_open_delay_s": 0.1,
+        "gate_wait_extra_s": 0.039,
+        "feeder_output_delay_s": 0.042,
+        "boost_command_lag_periods": 1,
+        "startup_profile": true,
+        "startup_up_per_s": 6,
+        "startup_down_per_s": 6,
+        "startup_threshold_rpm": 200.0,
+        "startup_max_s": 2.0,
+        "startup_exit_max_slope_rpm_s": 200.0
+      },
+      "feeder_power": 0.66,
+      "regression": {
+        "intercept": 2160,
+        "slope": 16.45
+      },
+      "source": "Local source defaults, not Panels overrides; feeder 0.66 has no fitted cohort"
+    }
+  },
+  "timing_convention": {
+    "feed_s": "Shot-sequence request, before gate preparation",
+    "actual_feed_s": "feed_s + gate_command_delay_s + gate_open_delay_s + gate_wait_extra_s",
+    "feeder_output_delay_s": "Informational command-to-output lag; empirical load already includes this lag, so never shift it again",
+    "default_gate_wait_extra_s": 0.039,
+    "default_extra_basis": "Representative one-loop quantization, not a measured mechanical gate travel time",
+    "default_period_s": 0.039,
+    "period_basis": "Rounded Dec 2 loop median; traces retain observed feed timing",
+    "load_and_boost_anchor": "Actual feed-command time",
+    "replay": "Recorded request target and raw bus voltage, piecewise-linear with endpoint clamp; no coupled battery sag model"
+  },
+  "source_snapshot_sha256": {
+    "ShooterSubsystem2026.java": "855c95e778eb67218b0c747075d7052e2a4554df656a6cad16e1c3f63e80e781",
+    "ShotSequenceController2026.java": "1e06db1c31928466fe02556b741378e6c48c8e35517be06b14b7b88f5ff9e0af",
+    "IntakeWithSensorsSubsystem2026.java": "72cec16e151d0be091744e49d8b4aeea5131b83ba6003a5d74196b09207af39c",
+    "Pickles2026Teleop.java": "9b20a29bf1c17853faea2f8944d395ac7a364db2ef11f68be4c2b3e8a85a8484"
   }
 }

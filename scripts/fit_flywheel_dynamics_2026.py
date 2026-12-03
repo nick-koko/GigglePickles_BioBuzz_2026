@@ -20,6 +20,7 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from flywheel_dynamics_2026 import Plant, Controller, RAD_PER_RPM, simulate
+from shot_timing_2026 import feed_start_ms
 
 MOTOR_URL = 'https://www.gobilda.com/5000-series-12vdc-motor-with-8mm-rex-pinion-shaft/'
 WHEEL_URL = 'https://www.gobilda.com/3601-series-rhino-wheel-14mm-bore-72mm-diameter/'
@@ -57,7 +58,7 @@ def prepare(logs):
                 'training': (ix//2+1)%2 == 1}
         if meta['mode'] == 'AUTO':
             first = next(r for r in rows if r['feeding']=='true')
-            t0 = number(first, 'sequence_start_t_ms') / 1000
+            t0 = feed_start_ms([first]) / 1000
             a = [r for r in rows if number(r, 'match_t_ms')/1000 < t0]
             plant_segments.append(pack(a, meta, 'startup', t0))
             startup_full.append((meta, rows, t0))
@@ -71,7 +72,7 @@ def prepare(logs):
                 continue
             if int(first['sequence_start_beam_mask'])!=15 or int(first['sequence_start_ball_count'])!=4:
                 continue
-            t0 = number(first,'sequence_start_t_ms')/1000
+            t0 = feed_start_ms([first])/1000
             pre = [r for r in rows if t0-.15 <= number(r,'match_t_ms')/1000 <= t0-.01
                    and r['feeding']=='false']
             if not pre or median(number(r,'intake_velocity_command_rpm') for r in pre)!=0 \
@@ -109,7 +110,7 @@ def replay(plant, segment, load=None, h=.003):
             torque = 0
             if load is not None:
                 elapsed=segment['relative_feed_t'][i-1]+j*step
-                torque=sum(a*math.exp(-.5*((elapsed-c)/w)**2) for c,w,a in
+                torque=0 if elapsed<0 else sum(a*math.exp(-.5*((elapsed-c)/w)**2) for c,w,a in
                     zip(load['centers_s'],load['widths_s'],load['amplitudes_nm']))
                 torque*=omega/(load.get('reference_rpm',3196)*RAD_PER_RPM)
             drive=gain*max(0,u[i-1]*v[i-1]-plant.ke_v_s_rad*omega)

@@ -1,5 +1,5 @@
 {
-  "profile": "User-described shooter, 2026-11-08; confirm as-built dimensions",
+  "profile": "Last user-confirmed flywheel: 72 mm Rhino wheel with four 0.166 lb weights; later feeder/turret rebuild does not establish a new inertia measurement",
   "wheel_diameter_m": 0.072,
   "wheel_mass_kg_catalog": 0.085,
   "wheel_url": "https://www.gobilda.com/3601-series-rhino-wheel-14mm-bore-72mm-diameter/",
@@ -7,8 +7,8 @@
   "weight_inside_diameter_m": 0.033,
   "weight_outside_diameter_m": 0.0555,
   "weight_width_m": 0.00635,
-  "current_weight_count": 3,
-  "proposed_weight_count": 4,
+  "current_weight_count": 4,
+  "proposed_weight_count": 5,
   "comparison_rpm": [2950, 3150],
   "reported_mount_height_m": 0.280,
   "mount_height_reference": "Flywheel shaft center, confirmed by user",
