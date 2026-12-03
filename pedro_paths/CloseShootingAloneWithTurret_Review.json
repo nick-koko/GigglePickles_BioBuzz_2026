@@ -1,0 +1,213 @@
+{
+  "opmode": "CloseShootingAloneWithTurret",
+  "settings_basis": "Checked-in Java source defaults, not runtime Panels values or measured motor RPM",
+  "route": "opening shot -> garden -> far shot -> far flower -> far shot -> close flower -> close shot -> park",
+  "equation": {
+    "intercept": 2160.0,
+    "slope": 16.45
+  },
+  "regression_enabled": false,
+  "first_shot_override_enabled": true,
+  "notes": [
+    "Intake arrow follows chassis heading; 0 degrees is +X, 90 degrees is +Y.",
+    "Turret zero faces 180 degrees behind the intake. Shooting arrow follows the selected hive aim point.",
+    "RPM regression uses its own reference point; aim-point adjustments do not change that distance.",
+    "USE_DISTANCE_BASED_RPM=False; USE_FIRST_SHOT_LOW_RPM_OVERRIDE=True.",
+    "Intake rows show the running flywheel target; no shot is commanded at those locations.",
+    "No shot table, operator trim or motion compensation is applied by the autonomous regression helper.",
+    "PP waits approximate command departure timing; RPM/aim/gate waits, endAfter limits and path tracking physics are not simulated.",
+    "PP files omit the exporter legacy-season goal polygons. Symbolic robot markers and inherited visualizer size settings are not measured collision clearance."
+  ],
+  "sources": {
+    "CloseShootingAloneWithTurret.java": {
+      "path": "TeamCode\\src\\main\\java\\org\\firstinspires\\ftc\\teamcode\\pedroPathing\\CloseShootingAloneWithTurret.java",
+      "sha256": "4ee30fa87b8105c527aa9bb732190c8ad2a9d786f3dabdf213195ca81d817510"
+    },
+    "Pickles2026Teleop.java": {
+      "path": "TeamCode\\src\\main\\java\\org\\firstinspires\\ftc\\teamcode\\pedroPathing\\Pickles2026Teleop.java",
+      "sha256": "9b20a29bf1c17853faea2f8944d395ac7a364db2ef11f68be4c2b3e8a85a8484"
+    },
+    "AutonomousShooterRpm2026.java": {
+      "path": "TeamCode\\src\\main\\java\\org\\firstinspires\\ftc\\teamcode\\subsystems\\AutonomousShooterRpm2026.java",
+      "sha256": "1ed31545c6237aa944448e14caf4bbce41249c0d865e1fa8e583b7e1fcc83cd9"
+    },
+    "TurretSubsystem2026.java": {
+      "path": "TeamCode\\src\\main\\java\\org\\firstinspires\\ftc\\teamcode\\subsystems\\TurretSubsystem2026.java",
+      "sha256": "88d200d232b01284c69f9c6164fa308dda253433d40c05ce3b4eb602992796ad"
+    },
+    "ShotSequenceController2026.java": {
+      "path": "TeamCode\\src\\main\\java\\org\\firstinspires\\ftc\\teamcode\\subsystems\\ShotSequenceController2026.java",
+      "sha256": "1e06db1c31928466fe02556b741378e6c48c8e35517be06b14b7b88f5ff9e0af"
+    }
+  },
+  "stops": [
+    {
+      "step": 1,
+      "label": "Opening shot",
+      "kind": "SHOT",
+      "pose": "start",
+      "x": 54.178,
+      "y": 7.7849,
+      "intake_direction_deg": 270.0,
+      "shooting_direction_deg": 85.2682436224413,
+      "turret_relative_deg": -4.731756377558668,
+      "aim_x": 58.5,
+      "aim_y": 60.0,
+      "regression_reference_x": 60.0,
+      "regression_reference_y": 60.0,
+      "regression_distance_in": 52.53867482160166,
+      "fixed_command_rpm": 3100.0,
+      "raw_regression_rpm": 3024.2612008153474,
+      "regression_minus_fixed_rpm": -75.73879918465263,
+      "regression_mode_command_rpm": 3100.0
+    },
+    {
+      "step": 2,
+      "label": "Garden pickup",
+      "kind": "INTAKE",
+      "pose": "gardenintakeFromClose",
+      "x": 9.5532,
+      "y": 7.3203,
+      "intake_direction_deg": 270.0,
+      "shooting_direction_deg": 47.10361769709492,
+      "turret_relative_deg": -42.89638230290507,
+      "aim_x": 58.5,
+      "aim_y": 60.0,
+      "regression_reference_x": 60.0,
+      "regression_reference_y": 60.0,
+      "regression_distance_in": 72.93853866324714,
+      "fixed_command_rpm": 3100.0,
+      "raw_regression_rpm": 3359.8389610104155,
+      "regression_minus_fixed_rpm": 259.83896101041546,
+      "regression_mode_command_rpm": 3359.8389610104155
+    },
+    {
+      "step": 3,
+      "label": "Far shot after garden",
+      "kind": "SHOT",
+      "pose": "gardenToFarShooting",
+      "x": 35.0,
+      "y": 120.0,
+      "intake_direction_deg": 125.0,
+      "shooting_direction_deg": 303.1356095487189,
+      "turret_relative_deg": -1.8643904512811105,
+      "aim_x": 58.5,
+      "aim_y": 84.0,
+      "regression_reference_x": 60.0,
+      "regression_reference_y": 84.0,
+      "regression_distance_in": 43.829214001622255,
+      "fixed_command_rpm": 3150.0,
+      "raw_regression_rpm": 2880.990570326686,
+      "regression_minus_fixed_rpm": -269.0094296733141,
+      "regression_mode_command_rpm": 2880.990570326686
+    },
+    {
+      "step": 4,
+      "label": "Far flower pickup",
+      "kind": "INTAKE",
+      "pose": "flowerFar",
+      "x": 45.716,
+      "y": 128.8,
+      "intake_direction_deg": 90.0,
+      "shooting_direction_deg": 285.92647569892205,
+      "turret_relative_deg": 15.926475698922047,
+      "aim_x": 58.5,
+      "aim_y": 84.0,
+      "regression_reference_x": 60.0,
+      "regression_reference_y": 84.0,
+      "regression_distance_in": 47.02204436219252,
+      "fixed_command_rpm": 3150.0,
+      "raw_regression_rpm": 2933.512629758067,
+      "regression_minus_fixed_rpm": -216.48737024193315,
+      "regression_mode_command_rpm": 2933.512629758067
+    },
+    {
+      "step": 5,
+      "label": "Far shot after flower",
+      "kind": "SHOT",
+      "pose": "farShootingFromFlower",
+      "x": 35.0,
+      "y": 120.0,
+      "intake_direction_deg": 125.0,
+      "shooting_direction_deg": 303.1356095487189,
+      "turret_relative_deg": -1.8643904512811105,
+      "aim_x": 58.5,
+      "aim_y": 84.0,
+      "regression_reference_x": 60.0,
+      "regression_reference_y": 84.0,
+      "regression_distance_in": 43.829214001622255,
+      "fixed_command_rpm": 3150.0,
+      "raw_regression_rpm": 2880.990570326686,
+      "regression_minus_fixed_rpm": -269.0094296733141,
+      "regression_mode_command_rpm": 2880.990570326686
+    },
+    {
+      "step": 6,
+      "label": "Close flower pickup",
+      "kind": "INTAKE",
+      "pose": "flowerNearFromFar",
+      "x": 14.0,
+      "y": 45.633,
+      "intake_direction_deg": 180.0,
+      "shooting_direction_deg": 17.89287788121023,
+      "turret_relative_deg": 17.89287788121024,
+      "aim_x": 58.5,
+      "aim_y": 60.0,
+      "regression_reference_x": 60.0,
+      "regression_reference_y": 60.0,
+      "regression_distance_in": 48.19139642093804,
+      "fixed_command_rpm": 3150.0,
+      "raw_regression_rpm": 2952.7484711244306,
+      "regression_minus_fixed_rpm": -197.25152887556942,
+      "regression_mode_command_rpm": 2952.7484711244306
+    },
+    {
+      "step": 7,
+      "label": "Close shot after flower",
+      "kind": "SHOT",
+      "pose": "closeShootingFromFlower",
+      "x": 42.924,
+      "y": 14.3419,
+      "intake_direction_deg": 247.0,
+      "shooting_direction_deg": 71.16321814599878,
+      "turret_relative_deg": 4.163218145998769,
+      "aim_x": 58.5,
+      "aim_y": 60.0,
+      "regression_reference_x": 60.0,
+      "regression_reference_y": 60.0,
+      "regression_distance_in": 48.74681396368382,
+      "fixed_command_rpm": 3150.0,
+      "raw_regression_rpm": 2961.8850897025986,
+      "regression_minus_fixed_rpm": -188.11491029740137,
+      "regression_mode_command_rpm": 2961.8850897025986
+    }
+  ],
+  "exports": [
+    {
+      "file": "CloseShootingAloneWithTurret__GardenRetry.pp",
+      "paths": [
+        "gardenintakeFromClose",
+        "gardenBackup",
+        "gardenReturn",
+        "gardenToFarShooting",
+        "flowerFar",
+        "farShootingFromFlower",
+        "flowerNearFromFar",
+        "closeShootingFromFlower",
+        "parking"
+      ]
+    },
+    {
+      "file": "CloseShootingAloneWithTurret__NoGardenRetry.pp",
+      "paths": [
+        "gardenintakeFromClose",
+        "gardenToFarShooting",
+        "flowerFar",
+        "farShootingFromFlower",
+        "flowerNearFromFar",
+        "closeShootingFromFlower",
+        "parking"
+      ]
+    }
+  ]
+}
