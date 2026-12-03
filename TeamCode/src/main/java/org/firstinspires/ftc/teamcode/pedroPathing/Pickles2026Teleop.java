@@ -15,6 +15,8 @@ import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem2026;
 import org.firstinspires.ftc.teamcode.subsystems.shot.ShotCalibrationTable2026;
 import org.firstinspires.ftc.teamcode.util.HeadingTurnController2026;
 
+import java.util.Vector;
+
 import dev.nextftc.core.components.SubsystemComponent;
 import dev.nextftc.extensions.pedro.PedroComponent;
 import dev.nextftc.ftc.NextFTCOpMode;
@@ -42,17 +44,29 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     // GP2 D-pad adjusts this additive trim in either regression or table mode.
     public static double SHOOTER_RPM_TRIM = 0.0;
     public static boolean USE_SHOT_TABLE = false;
-    public static double REGRESSION_RPM_PER_INCH = 16.5; //16.5? -> Change to if we start missing low.
-    public static double REGRESSION_RPM_INTERCEPT = 2235; //2415
+    public static double REGRESSION_RPM_PER_INCH = 16.45; //16.5? -> Change to if we start missing low.
+    public static double REGRESSION_RPM_INTERCEPT = 2160; //2415
     // Shows only the values needed while tuning shots on the Driver Station.
     public static boolean SHOT_TUNING_TELEMETRY_ONLY = false;
 
-    // Target X switches when robot passes goal X; Y still switches by Y position.
-    public static double SHOOT_TARGET_X = 64;
-    public static double SHOOT_TARGET_X_AFTER = 56.5;
-    public static double SHOOT_TARGET_Y = 60.0;
+    // Field coordinates in Pedro inches. These reference values are independent
+    // of the aim points so that tuning aim does not alter the RPM regression.
+    public static double FLOWER_CENTER_X = 60.0;
+    public static double FLOWER_CENTER_Y = 72.0;
+
+    // Robot position thresholds for choosing the aim point.
+    public static double SHOOT_TARGET_X_SPLIT = 60.0;
     public static double SHOOT_TARGET_Y_SPLIT = 72.0;
+
+    // Aim points, independently adjustable in Panels.
+    public static double SHOOT_TARGET_X = 58.5;
+    public static double SHOOT_TARGET_X_AFTER = 53;
+    public static double SHOOT_TARGET_Y = 60.0;
     public static double SHOOT_TARGET_Y_ABOVE_SPLIT = 84.0;
+
+    // Preserve the distance reference used by the existing RPM regression.
+    public static double RPM_REFERENCE_Y_BELOW = 60.0;
+    public static double RPM_REFERENCE_Y_ABOVE = 84.0;
     public static boolean AUTO_AIM_STARTS_SHOOTER = true;
 
     // TODO: enter the measured limits. Zero disables that bound; units are inches
@@ -87,6 +101,11 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     public static double DPAD_LEFT_HEADING_DEGREES = 90.0;
     public static double DPAD_DOWN_HEADING_DEGREES = 180.0;
     public static double DPAD_RIGHT_HEADING_DEGREES = -90.0;
+
+    public static boolean ENABLE_MOVING_SHOT_COMPENSATION = true;
+
+    public static double SHOOTER_LOOKAHEAD_SECONDS = 0.2;
+    public static double MAX_MOVING_RPM_COMPENSATION = 120.0;
 
     private Pose startingPose, resetPose;
     private boolean selectAllianceSide;
@@ -288,7 +307,17 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         boolean trackingTurret = turret.usesTurretAim();
         boolean chassisAimActive = aimRequested && !trackingTurret;
         if (trackingTurret) {
-            turret.aimAt(targetX, targetY, pose.getX(), pose.getY(), pose.getHeading());
+            //turret.aimAt(targetX, targetY, pose.getX(), pose.getY(), pose.getHeading());
+            turret.aimAtPredictive(
+                    targetX,
+                    targetY,
+                    pose.getX(),
+                    pose.getY(),
+                    pose.getHeading(),
+                    PedroComponent.follower().getVelocity().getXComponent(),
+                    PedroComponent.follower().getVelocity().getYComponent(),
+                    angularVelocityRadiansPerSecond
+            );
             turnMode = "TURRET TARGET / MANUAL CHASSIS";
         } else if (chassisAimActive) {
             if (!automaticTurnWasActive || previousUsePedroAimPidf != USE_PEDRO_AIM_PIDF
@@ -362,7 +391,41 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         intake.updateTeleopCollectionInputs(intakeStartPressed, gamepad2.a,
                 stopFeedWasPressed, gamepad1.b || gamepad2.b,
                 flower.getPosition() == FlowerIntakeSubsystem2026.Position.DOWN);
-        updateShooter(shot.rpm, aimRequested, gamepad1.rightBumperWasPressed());
+//        updateShooter(shot.rpm, aimRequested, gamepad1.rightBumperWasPressed());
+        double movingRpmCompensation =
+                calculateMovingRpmCompensation(
+                        pose.getX(),
+                        pose.getY(),
+                        targetX,
+                        targetY,
+                        PedroComponent.follower()
+                                .getVelocity().getXComponent(),
+                        PedroComponent.follower()
+                                .getVelocity().getYComponent()
+                );
+
+        double compensatedRpm = Math.max(
+                0.0,
+                shot.rpm + movingRpmCompensation
+        );
+
+        updateShooter(
+                compensatedRpm,
+                aimRequested,
+                gamepad1.rightBumperWasPressed()
+        );
+
+        telemetry.addData(
+                "Moving RPM compensation",
+                "%+.1f",
+                movingRpmCompensation
+        );
+
+        telemetry.addData(
+                "Compensated RPM",
+                "%.1f",
+                compensatedRpm
+        );
 
         // Calculate shooting range before processing trigger inputs.
         boolean limitsValid = Double.isFinite(MIN_SHOOT_DISTANCE_INCHES)
@@ -474,6 +537,33 @@ public class Pickles2026Teleop extends NextFTCOpMode {
                 targetX,
                 targetY,
                 targetDistanceInches
+        );
+        telemetry.addData(
+                "Goal field heading",
+                "%.2f deg",
+                Math.toDegrees(targetHeadingRadians)
+        );
+
+        telemetry.addData(
+                "Robot field heading",
+                "%.2f deg",
+                Math.toDegrees(pose.getHeading())
+        );
+
+        telemetry.addData(
+                "Relative goal heading",
+                "%.2f deg",
+                Math.toDegrees(
+                        normalizeRadians(
+                                targetHeadingRadians - pose.getHeading()
+                        )
+                )
+        );
+
+        telemetry.addData(
+                "Turret requested angle",
+                "%.2f deg",
+                turret.getLoggingController().getTarget()
         );
         telemetry.addData("Alliance", GlobalRobotData.allianceSide);
         telemetry.addData("Pose source", startedFromAuton ? "AUTON" : "DEFAULT");
@@ -602,6 +692,51 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         );
     }
 
+    private static double calculateMovingRpmCompensation(
+            double robotX,
+            double robotY,
+            double targetX,
+            double targetY,
+            double velocityX,
+            double velocityY) {
+
+        if (!ENABLE_MOVING_SHOT_COMPENSATION
+                || !Double.isFinite(velocityX)
+                || !Double.isFinite(velocityY)) {
+            return 0.0;
+        }
+
+        double currentDistance = Math.hypot(
+                targetX - robotX,
+                targetY - robotY
+        );
+
+        double predictedX = robotX
+                + velocityX * SHOOTER_LOOKAHEAD_SECONDS;
+
+        double predictedY = robotY
+                + velocityY * SHOOTER_LOOKAHEAD_SECONDS;
+
+        double predictedDistance = Math.hypot(
+                targetX - predictedX,
+                targetY - predictedY
+        );
+
+        double distanceDifference =
+                predictedDistance - currentDistance;
+
+        double rpmCompensation =
+                distanceDifference * REGRESSION_RPM_PER_INCH;
+
+        return Math.max(
+                -MAX_MOVING_RPM_COMPENSATION,
+                Math.min(
+                        MAX_MOVING_RPM_COMPENSATION,
+                        rpmCompensation
+                )
+        );
+    }
+
     private static void validateShootingFeedbackSettings() {
         if (!Double.isFinite(MIN_SHOOT_DISTANCE_INCHES) || MIN_SHOOT_DISTANCE_INCHES < 0
                 || !Double.isFinite(MAX_SHOOT_DISTANCE_INCHES) || MAX_SHOOT_DISTANCE_INCHES < 0
@@ -636,8 +771,8 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     }
 
     static ShotSettings calculateShotSettings(Pose pose) {
-        // Aim at X = 56 when robot X exceeds the standard goal X of 60.
-        double nominalX = pose.getX() > SHOOT_TARGET_X
+        // Choose aim points using independent robot-position thresholds.
+        double nominalX = pose.getX() > SHOOT_TARGET_X_SPLIT
                 ? SHOOT_TARGET_X_AFTER
                 : SHOOT_TARGET_X;
         double nominalY = pose.getY() > SHOOT_TARGET_Y_SPLIT
@@ -695,8 +830,9 @@ public class Pickles2026Teleop extends NextFTCOpMode {
 
     /** Shared nominal-target distance for TeleOp and the optional autonomous regression. */
     public static double regressionDistanceInches(double robotX, double robotY) {
-        double targetY = robotY > SHOOT_TARGET_Y_SPLIT ? SHOOT_TARGET_Y_ABOVE_SPLIT : SHOOT_TARGET_Y;
-        return Math.hypot(SHOOT_TARGET_X - robotX, targetY - robotY);
+        double targetY = robotY > FLOWER_CENTER_Y
+                ? RPM_REFERENCE_Y_ABOVE : RPM_REFERENCE_Y_BELOW;
+        return Math.hypot(FLOWER_CENTER_X - robotX, targetY - robotY);
     }
 
     /** Uses the live TeleOp equation/targets, without shot-table data or operator RPM trim. */

@@ -13,8 +13,9 @@ import org.firstinspires.ftc.teamcode.util.ShooterPowerProfile2026;
 @Configurable
 public final class ShotSequenceController2026 {
 
-    public static double TRIGGER_THRESHOLD = 0.10;
+    public static double TRIGGER_THRESHOLD = 0.125;
     public static double FEED_SECONDS = 1.0;
+    public static double GATE_OPEN_DELAY_SECONDS = 0.1;
     public static boolean ENABLE_TIMED_BOOST = true;
     public static double BOOST_DELAY_SECONDS = 0.04;
     public static double BOOST_DURATION_SECONDS = 0.50;
@@ -35,6 +36,7 @@ public final class ShotSequenceController2026 {
     private boolean startedThisUpdate;
     private boolean completedThisUpdate;
     private long sequenceStartNanos;
+    private long feedStartNanos;
     private int sequenceCount;
     private double elapsedSeconds;
     private int startBallCount, startBeamMask;
@@ -43,6 +45,7 @@ public final class ShotSequenceController2026 {
     // Snapshot configuration at sequence start so a live Panels edit cannot
     // change the timing halfway through a shot.
     private double activeFeedSeconds;
+    private double activeGateOpenDelaySeconds;
     private boolean activeBoostEnabled;
     private double activeBoostDelaySeconds;
     private double activeBoostDurationSeconds;
@@ -61,6 +64,7 @@ public final class ShotSequenceController2026 {
         startedThisUpdate = false;
         completedThisUpdate = false;
         sequenceStartNanos = 0L;
+        feedStartNanos = 0L;
         sequenceCount = 0;
         elapsedSeconds = 0.0;
         startBallCount = startBeamMask = 0;
@@ -116,7 +120,27 @@ public final class ShotSequenceController2026 {
             return;
         }
 
-        elapsedSeconds = (System.nanoTime() - sequenceStartNanos) / 1e9;
+        IntakeWithSensorsSubsystem2026 intake = IntakeWithSensorsSubsystem2026.INSTANCE;
+        if (intake.isJamReversing()) {
+            cancel();
+            return;
+        }
+
+        long nowNanos = System.nanoTime();
+        if (feedStartNanos == 0L) {
+            // Wait from the actual gate command, not merely the trigger press.
+            if (!intake.isPreparingShotGate()) {
+                cancel();
+                return;
+            }
+            long gateCommandNanos = intake.getShotGateCommandNanos();
+            if (gateCommandNanos == 0L
+                    || (nowNanos - gateCommandNanos) / 1e9 < activeGateOpenDelaySeconds) {
+                return;
+            }
+            feedStartNanos = nowNanos;
+        }
+        elapsedSeconds = (nowNanos - feedStartNanos) / 1e9;
         if (elapsedSeconds >= activeFeedSeconds) {
             elapsedSeconds = activeFeedSeconds;
             active = false;
@@ -139,7 +163,7 @@ public final class ShotSequenceController2026 {
         if (boostActive) {
             requestedBoostFloor = activeRampedBoost
                     ? ShooterPowerProfile2026.rampedFloor(activeBoostStartPower, activeBoostEndPower,
-                            elapsedSeconds-activeBoostDelaySeconds, activeBoostDurationSeconds)
+                    elapsedSeconds-activeBoostDelaySeconds, activeBoostDurationSeconds)
                     : activeBoostMinimumPower;
             ShooterSubsystem2026.INSTANCE.setMinimumPowerOverride(
                     requestedBoostFloor, activeBoostBypassesSlew,
@@ -169,6 +193,7 @@ public final class ShotSequenceController2026 {
         startBeamMask = IntakeWithSensorsSubsystem2026.INSTANCE.getCachedBeamMask();
         endReason = "";
         activeFeedSeconds = Math.max(0.0, FEED_SECONDS);
+        activeGateOpenDelaySeconds = Math.max(0.0, GATE_OPEN_DELAY_SECONDS);
         activeBoostEnabled = ENABLE_TIMED_BOOST;
         activeBoostDelaySeconds = Math.max(0.0, BOOST_DELAY_SECONDS);
         activeBoostDurationSeconds = Math.max(0.0, BOOST_DURATION_SECONDS);
@@ -183,13 +208,23 @@ public final class ShotSequenceController2026 {
         activeBoostTaperRpm = BOOST_OVERSPEED_TAPER_RPM;
 
         sequenceStartNanos = System.nanoTime();
+        feedStartNanos = 0L;
         elapsedSeconds = 0.0;
         active = activeFeedSeconds > 0.0;
         boostActive = false;
         startedThisUpdate = active;
         if (active) {
             sequenceCount++;
-            ShooterSubsystem2026.INSTANCE.setShotFeeding(true);
+            if (activeGateOpenDelaySeconds > 0.0) {
+                IntakeWithSensorsSubsystem2026.INSTANCE.setPreparingShotGate(true);
+                ShooterSubsystem2026.INSTANCE.setShotFeeding(false);
+                ShooterSubsystem2026.INSTANCE.clearMinimumPowerOverride();
+                requestedBoostFloor = 0.0;
+            } else {
+                // Zero delay restores the original immediate-feed behavior.
+                feedStartNanos = sequenceStartNanos;
+                ShooterSubsystem2026.INSTANCE.setShotFeeding(true);
+            }
         } else {
             completedThisUpdate = true;
             requireTriggerRelease = previousShootRequest;
@@ -200,6 +235,7 @@ public final class ShotSequenceController2026 {
     private void stopSequenceOutputs() {
         requestedBoostFloor = 0.0;
         ShooterSubsystem2026.INSTANCE.setShotFeeding(false);
+        IntakeWithSensorsSubsystem2026.INSTANCE.setPreparingShotGate(false);
         IntakeWithSensorsSubsystem2026.INSTANCE.setFeedingToShooter(false);
         ShooterSubsystem2026.INSTANCE.clearMinimumPowerOverride();
         boostActive = false;
@@ -239,6 +275,9 @@ public final class ShotSequenceController2026 {
         return elapsedSeconds;
     }
 
+    public boolean isWaitingForGate() { return active && feedStartNanos == 0L; }
+    public double getActiveGateOpenDelaySeconds() { return activeGateOpenDelaySeconds; }
+
     public double getActiveFeedSeconds() {
         return activeFeedSeconds;
     }
@@ -273,7 +312,7 @@ public final class ShotSequenceController2026 {
     public double getRequestedBoostFloor() { return requestedBoostFloor; }
 
     public static void validateConfiguration() {
-        double[] times = {FEED_SECONDS, BOOST_DELAY_SECONDS, BOOST_DURATION_SECONDS, BOOST_OVERSPEED_TAPER_RPM};
+        double[] times = {FEED_SECONDS, GATE_OPEN_DELAY_SECONDS, BOOST_DELAY_SECONDS, BOOST_DURATION_SECONDS, BOOST_OVERSPEED_TAPER_RPM};
         for (double value : times) if (!Double.isFinite(value) || value < 0)
             throw new IllegalArgumentException("Shot feed/boost timing and overspeed taper must be finite and nonnegative");
         double[] powers = {BOOST_MINIMUM_POWER, BOOST_START_POWER, BOOST_END_POWER};

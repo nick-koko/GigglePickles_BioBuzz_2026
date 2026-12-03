@@ -17,7 +17,7 @@ public final class TurretSubsystem2026 implements Subsystem {
     public static final TurretSubsystem2026 INSTANCE = new TurretSubsystem2026();
 
     // Select before Init. FIXED uses only the two servos, so it also works without encoders.
-    public static TurretController2026.Mode MODE = TurretController2026.Mode.CHASSIS_ONLY;
+    public static TurretController2026.Mode MODE = TurretController2026.Mode.TRACKING;
     public static String LEFT_SERVO_NAME = "Lurret";
     public static String RIGHT_SERVO_NAME = "Rurret";
     // Read only: this is also a drive motor. Never reset its count or change its mode/direction here.
@@ -28,15 +28,17 @@ public final class TurretSubsystem2026 implements Subsystem {
     public static double QUAD_DIRECTION_SIGN = 1.0;
     public static double ABSOLUTE_DIRECTION_SIGN = 1.0;
     public static double ABSOLUTE_MAX_VOLTAGE = 3.255;
-    public static double ABSOLUTE_TURRET_OFFSET_DEGREES = -117.48;
+    public static double ABSOLUTE_TURRET_OFFSET_DEGREES = -117.0;
     // Captured at Init. Runtime encoder faults fall back to positional servo aiming.
     public static boolean ENABLE_ENCODER_FALLBACK = true;
     public static double ENCODER_DISAGREEMENT_DEGREES = 8.0;
     public static double ENCODER_DISAGREEMENT_SECONDS = 0.25;
     public static double SERVO_CENTER_POSITION = 0.5;
     public static double SERVO_TRAVEL_DEGREES = 355.0;
-    public static double MIN_ANGLE_DEGREES = -130.0;
-    public static double MAX_ANGLE_DEGREES = 130.0;
+    //    public static double MIN_ANGLE_DEGREES = -130.0;
+//    public static double MAX_ANGLE_DEGREES = 130.0;
+    public static double MIN_ANGLE_DEGREES = -90.0;
+    public static double MAX_ANGLE_DEGREES = 90.0;
     public static double MIN_SERVO_POSITION = 0.0;
     public static double MAX_SERVO_POSITION = 1.0;
     // Initial mechanical calibration, also used in FIXED mode. Tracking learns a correction at center.
@@ -66,6 +68,36 @@ public final class TurretSubsystem2026 implements Subsystem {
     // Existing autonomous paths already turn the chassis to shoot. Hold a constant turret angle.
     public static double AUTONOMOUS_HOLD_ANGLE_DEGREES = 0.0;
 
+    public static boolean ENABLE_PREDICTIVE_AIM = false;
+
+    public static double TRANSLATION_LOOKAHEAD_SECONDS = 0.5;
+    public static double ROTATION_LOOKAHEAD_SECONDS = 0.5;
+
+    public static double MAX_TRANSLATION_LEAD_INCHES = 50.0;
+    public static double MAX_ROTATION_LEAD_DEGREES = 50.0;
+
+    // Low-pass filtering of field-relative velocity before applying lookahead.
+    public static double PREDICTIVE_VELOCITY_ALPHA = 0.20;
+    public static double PREDICTIVE_ROTATION_ALPHA = 0.15;
+    public static double TRANSLATION_DEADBAND_IPS = 2.0;
+    public static double ROTATION_DEADBAND_DEG_PER_SEC = 3.0;
+
+    private double filteredVelocityX;
+    private double filteredVelocityY;
+    private double filteredAngularVelocity;
+    private double lastPredictiveSampleSeconds = Double.NaN;
+
+    private void resetPredictiveFilter() {
+        filteredVelocityX = 0.0;
+        filteredVelocityY = 0.0;
+        filteredAngularVelocity = 0.0;
+        lastPredictiveSampleSeconds = Double.NaN;
+    }
+
+    private static double boundedAlpha(double alpha, double fallback) {
+        return Double.isFinite(alpha) ? Math.max(0.0, Math.min(1.0, alpha)) : fallback;
+    }
+
     private TurretController2026 controller;
     private TurretController2026.Config config;
 
@@ -91,6 +123,7 @@ public final class TurretSubsystem2026 implements Subsystem {
     }
 
     private void initialize(HardwareMap hardwareMap, TurretController2026.Mode selected) {
+        resetPredictiveFilter();
         config = configuration();
         TurretController2026.Hardware hardware = null;
         if (selected != TurretController2026.Mode.CHASSIS_ONLY) {
@@ -172,7 +205,7 @@ public final class TurretSubsystem2026 implements Subsystem {
         GlobalRobotData.endAutonTurret2026 = controller.snapshot();
     }
 
-    public void stop() { controller.stop(); } // No repositioning or PWM changes at Stop.
+    public void stop() { resetPredictiveFilter(); controller.stop(); } // No repositioning or PWM changes at Stop.
 
     /** Cached controller values only; no mapping, encoder reads, or servo commands. */
     public TurretController2026 getLoggingController() { return controller; }
@@ -200,6 +233,93 @@ public final class TurretSubsystem2026 implements Subsystem {
         telemetry.addData("Turret aim reachable / settled", "%s / %s",
                 controller.isTargetReachable(), controller.isAimReady());
         telemetry.addData("Turret permits shooting", canShoot());
+        telemetry.addData("Turret filtered velocity X / Y", "%.2f / %.2f in/s",
+                filteredVelocityX, filteredVelocityY);
+        telemetry.addData("Turret filtered rotation", "%.2f deg/s",
+                Math.toDegrees(filteredAngularVelocity));
+    }
+
+    public void aimAtPredictive(
+            double targetX,
+            double targetY,
+            double robotX,
+            double robotY,
+            double heading,
+            double velocityX,
+            double velocityY,
+            double angularVelocity) {
+
+        if (!ENABLE_PREDICTIVE_AIM
+                || !Double.isFinite(velocityX)
+                || !Double.isFinite(velocityY)
+                || !Double.isFinite(angularVelocity)) {
+
+            resetPredictiveFilter();
+            aimAt(targetX, targetY, robotX, robotY, heading);
+            return;
+        }
+
+        double sampleSeconds = now();
+        // Discard stale velocity after predictive aiming has been inactive.
+        if (Double.isFinite(lastPredictiveSampleSeconds)
+                && sampleSeconds - lastPredictiveSampleSeconds > 0.25) {
+            resetPredictiveFilter();
+        }
+        lastPredictiveSampleSeconds = sampleSeconds;
+
+        double velocityAlpha = boundedAlpha(PREDICTIVE_VELOCITY_ALPHA, 0.20);
+        double rotationAlpha = boundedAlpha(PREDICTIVE_ROTATION_ALPHA, 0.15);
+        filteredVelocityX += velocityAlpha * (velocityX - filteredVelocityX);
+        filteredVelocityY += velocityAlpha * (velocityY - filteredVelocityY);
+        filteredAngularVelocity += rotationAlpha * (angularVelocity - filteredAngularVelocity);
+
+        double vx = filteredVelocityX;
+        double vy = filteredVelocityY;
+        double omega = filteredAngularVelocity;
+
+        if (Math.hypot(vx, vy) < TRANSLATION_DEADBAND_IPS) {
+            vx = 0.0;
+            vy = 0.0;
+        }
+        if (Math.abs(Math.toDegrees(omega)) < ROTATION_DEADBAND_DEG_PER_SEC) {
+            omega = 0.0;
+        }
+
+        double leadX = vx * TRANSLATION_LOOKAHEAD_SECONDS;
+        double leadY = vy * TRANSLATION_LOOKAHEAD_SECONDS;
+
+        double leadDistance = Math.hypot(leadX, leadY);
+
+        // Prevent excessive compensation.
+        if (leadDistance > MAX_TRANSLATION_LEAD_INCHES) {
+            double scale = MAX_TRANSLATION_LEAD_INCHES / leadDistance;
+
+            leadX *= scale;
+            leadY *= scale;
+        }
+
+        double headingLead = omega
+                * ROTATION_LOOKAHEAD_SECONDS;
+
+        double maxHeadingLead =
+                Math.toRadians(MAX_ROTATION_LEAD_DEGREES);
+
+        headingLead = Math.max(
+                -maxHeadingLead,
+                Math.min(maxHeadingLead, headingLead)
+        );
+
+        double predictedX = robotX + leadX;
+        double predictedY = robotY + leadY;
+        double predictedHeading = heading + headingLead;
+
+        aimAt(
+                targetX,
+                targetY,
+                predictedX,
+                predictedY,
+                predictedHeading
+        );
     }
 
     private static TurretController2026.Config configuration() {
