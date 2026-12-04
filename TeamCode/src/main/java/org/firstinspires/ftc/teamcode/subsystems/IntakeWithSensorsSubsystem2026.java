@@ -45,9 +45,9 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
     public static double INTAKE_REVERSE_RPM = 3000.0;
     public static double TRANSFER_REVERSE_RPM = 700.0;
     public static double FEEDER_REVERSE_RPM = 700.0;
-    public static double SHOOT_INTAKE_POWER = 0.5; //0.5
-    public static double SHOOT_TRANSFER_POWER = 0.5; //0.5
-    public static double SHOOT_FEEDER_POWER = 0.66;
+    public static double SHOOT_INTAKE_POWER = 0.4; //0.5
+    public static double SHOOT_TRANSFER_POWER = 0.4; //0.5
+    public static double SHOOT_FEEDER_POWER = 0.4;
     // Captured on the first top-beam detection; applies only to collection, never shooting.
     public static double FEEDER_STOP_DELAY_MS = 0.0;
     // Direction is applied at Init. Stop and re-Init after changing it in Panels.

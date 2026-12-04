@@ -21,7 +21,7 @@ public class FlowerIntakeSubsystem2026 implements Subsystem {
             new FlowerIntakeSubsystem2026();
 
     public static double DOWN_POSITION = 0.58;
-    public static double UP_POSITION = 0.86;
+    public static double UP_POSITION = 0.93;
 
     public enum Position {
         UNKNOWN,

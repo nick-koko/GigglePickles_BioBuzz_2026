@@ -71,15 +71,15 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose start = poseFactory.of(54.178, 7.7849, 270);
-    private final Pose gardenintakeFromClose = poseFactory.of(9.5532, 7.3203, 270);
+    private final Pose start = poseFactory.of(54.178, 8.75, 270);
+    private final Pose gardenintakeFromClose = poseFactory.of(7.5, 6.33, 270);
     private final Pose gardenintakeFromCloseControl1 = poseFactory.of(31.5941, 24.4275, 0);
-    private final Pose gardenintakeFromCloseControl2 = poseFactory.of(11.6133, 18.9712, 0);
-    private final Pose gardenintakeFromCloseSegment1Start = poseFactory.of(9.5532, 7.3203, 270);
-    private final Pose gardenintakeFromCloseSegment1End = poseFactory.of(9.5532, 7.3203, 250);
-    private final Pose gardenintakeFromCloseSegment2Heading = poseFactory.of(9.5532, 7.3203, 250);
-    private final Pose gardenintakeFromCloseSegment3Start = poseFactory.of(9.5532, 7.3203, 250);
-    private final Pose gardenintakeFromCloseSegment3End = poseFactory.of(9.5532, 7.3203, 270);
+    private final Pose gardenintakeFromCloseControl2 = poseFactory.of(9.9048, 21.8446, 0);
+    private final Pose gardenintakeFromCloseSegment1Start = poseFactory.of(7.5, 6.33, 270);
+    private final Pose gardenintakeFromCloseSegment1End = poseFactory.of(7.5, 6.33, 270);
+    private final Pose gardenintakeFromCloseSegment2Heading = poseFactory.of(7.5, 6.33, 270);
+    private final Pose gardenintakeFromCloseSegment3Start = poseFactory.of(7.5, 6.33, 270);
+    private final Pose gardenintakeFromCloseSegment3End = poseFactory.of(7.5, 6.33, 270);
     private final Pose gardenToFarShooting = poseFactory.of(35, 120, 125);
     private final Pose gardenToFarShootingControl1 = poseFactory.of(35, 20, 0);
     private final Pose gardenToFarShootingControl2 = poseFactory.of(35, 85, 0);
@@ -89,23 +89,23 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     private final Pose gardenToFarShootingSegment2End = poseFactory.of(35, 120, 125);
     private final Pose gardenToFarShootingSegment3Start = poseFactory.of(35, 120, 125);
     private final Pose gardenToFarShootingSegment3End = poseFactory.of(35, 120, 125);
-    private final Pose flowerFar = poseFactory.of(45.716, 128.8, 90);
+    private final Pose flowerFar = poseFactory.of(46.72, 128.8, 90);
     private final Pose flowerFarControl1 = poseFactory.of(46.8042, 101.17, 0);
-    private final Pose flowerFarSegment1Start = poseFactory.of(45.716, 128.8, 125);
-    private final Pose flowerFarSegment1End = poseFactory.of(45.716, 128.8, 90);
-    private final Pose flowerFarSegment2Heading = poseFactory.of(45.716, 128.8, 90);
+    private final Pose flowerFarSegment1Start = poseFactory.of(46.72, 128.8, 125);
+    private final Pose flowerFarSegment1End = poseFactory.of(46.72, 128.8, 90);
+    private final Pose flowerFarSegment2Heading = poseFactory.of(46.72, 128.8, 90);
     private final Pose farShootingFromFlower = poseFactory.of(35, 120, 125);
     private final Pose farShootingFromFlowerControl1 = poseFactory.of(43.4511, 114.4166, 0);
     private final Pose farShootingFromFlowerSegment1Heading = poseFactory.of(35, 120, 90);
     private final Pose farShootingFromFlowerSegment2Start = poseFactory.of(35, 120, 90);
     private final Pose farShootingFromFlowerSegment2End = poseFactory.of(35, 120, 125);
-    private final Pose flowerNearFromFar = poseFactory.of(14, 45.633, 180);
-    private final Pose flowerNearFromFarControl1 = poseFactory.of(40, 80, 0);
+    private final Pose flowerNearFromFar = poseFactory.of(14, 46.63, 180);
+    private final Pose flowerNearFromFarControl1 = poseFactory.of(33.0104, 80.6213, 0);
     private final Pose flowerNearFromFarControl2 = poseFactory.of(36.8512, 49.0427, 0);
-    private final Pose flowerNearFromFarSegment1Start = poseFactory.of(14, 45.633, 125);
-    private final Pose flowerNearFromFarSegment1End = poseFactory.of(14, 45.633, 180);
-    private final Pose flowerNearFromFarSegment2Heading = poseFactory.of(14, 45.633, 180);
-    private final Pose closeShootingFromFlowerStart = poseFactory.of(14, 45.633, 180);
+    private final Pose flowerNearFromFarSegment1Start = poseFactory.of(14, 46.63, 125);
+    private final Pose flowerNearFromFarSegment1End = poseFactory.of(14, 46.63, 180);
+    private final Pose flowerNearFromFarSegment2Heading = poseFactory.of(14, 46.63, 180);
+    private final Pose closeShootingFromFlowerStart = poseFactory.of(14, 46.63, 180);
     private final Pose closeShootingFromFlower = poseFactory.of(42.924, 14.3419, 247);
     private final Pose closeShootingFromFlowerControl1 = poseFactory.of(36.8512, 30, 0);
     private final Pose parkingStart = poseFactory.of(42.924, 14.3419, 247);
@@ -139,9 +139,8 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     public Path parking() {
         return Paths.curve(parkingStart, parkingControl1, parking).linear(parkingStart, parking);
     }
-
     // Six inches backward from the new garden pickup: intake faces -Y.
-    private final Pose gardenBackup = poseFactory.of(9.5532, 13.3203, 270);
+    private final Pose gardenBackup = poseFactory.of(7.5532, 13.3203, 270);
 
     public Path gardenBackup() {
         return line(gardenintakeFromClose, gardenBackup).constant(gardenintakeFromClose);
