@@ -73,7 +73,6 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     // Preserve the distance reference used by the existing RPM regression.
     public static double RPM_REFERENCE_Y_BELOW = 60.0;
     public static double RPM_REFERENCE_Y_ABOVE = 84.0;
-    public static boolean AUTO_AIM_STARTS_SHOOTER = true;
 
     // TODO: enter the measured limits. Zero disables that bound; units are inches
     // from the robot's Pedro pose to the currently selected shooting target.
@@ -237,7 +236,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         telemetry.addLine("GP1 D-pad: face absolute 0/90/180/-90 headings");
         telemetry.addLine("GP2 D-pad up/down: trim calculated shooter RPM");
         telemetry.addLine("GP1/GP2: A intake/re-arm, hold B reverse, X stop");
-        telemetry.addLine("GP1/GP2: RB shooter toggle, press RT for timed feed");
+        telemetry.addLine("Shooter runs throughout TeleOp; hold RT for shooting / reach assist");
         telemetry.addLine("GP2: LB toggles flower intake up/down");
         telemetry.addData("Starting pose source", startedFromAuton ? "AUTON" : "DEFAULT");
         telemetry.addData(
@@ -327,8 +326,8 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         double headingErrorRadians = 0.0;
         automaticTurnRawPower = 0.0;
 
-        // Keep driver aim intent separate from continuous turret tracking. It still
-        // controls the optional shooter spin-up and range warning behavior.
+        // Aim intent requests chassis assistance and range feedback. The flywheel
+        // runs independently throughout active TeleOp.
         boolean aimRequested = gamepad1.left_bumper || gamepad2.right_bumper;
         boolean trackingTurret = turret.usesTurretAim();
         boolean firingRequested = shotSequence.isTriggerPressed(gamepad1.right_trigger, gamepad2.right_trigger);
@@ -426,7 +425,6 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         intake.updateTeleopCollectionInputs(intakeStartPressed, gamepad2.a,
                 stopFeedWasPressed, gamepad1.b || gamepad2.b,
                 flower.getPosition() == FlowerIntakeSubsystem2026.Position.DOWN);
-//        updateShooter(shot.rpm, aimRequested, gamepad1.rightBumperWasPressed());
         double movingRpmCompensation =
                 calculateMovingRpmCompensation(
                         pose, shot,
@@ -441,11 +439,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
                 shot.rpm + movingRpmCompensation
         );
 
-        updateShooter(
-                compensatedRpm,
-                aimRequested,
-                gamepad1.rightBumperWasPressed()
-        );
+        updateShooter(compensatedRpm);
 
         // Calculate shooting range before processing trigger inputs.
         boolean limitsValid = Double.isFinite(MIN_SHOOT_DISTANCE_INCHES)
@@ -821,14 +815,9 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         telemetry.addData("Aligned white flash", LEDControlSubsystem2026.INSTANCE.isShootAlignedActive());
     }
 
-    private static void updateShooter(double rpm, boolean aimRequested, boolean toggleRequested) {
-        ShooterSubsystem2026 shooter = ShooterSubsystem2026.INSTANCE;
-        boolean runShooter = shooter.isEnabled() || (aimRequested && AUTO_AIM_STARTS_SHOOTER);
-        if (toggleRequested) runShooter = !runShooter;
-        // One final RPM command. The selected regression/table result is never
-        // overwritten by a fixed target later in the loop.
-        if (runShooter) shooter.spinUp(rpm);
-        else if (shooter.isEnabled()) shooter.stop();
+    private static void updateShooter(double rpm) {
+        // Called only after Play. Feeding permission never turns off the flywheel.
+        ShooterSubsystem2026.INSTANCE.spinUp(rpm);
     }
 
     static ShotSettings calculateShotSettings(Pose pose) {
@@ -914,6 +903,9 @@ public class Pickles2026Teleop extends NextFTCOpMode {
                 shot.map.lowerDistanceInches, shot.map.upperDistanceInches, shot.map.clamped);
         if (shot.aimMap != null) telemetry.addData("Robot X rows / endpoint hold", "%.1f..%.1f in / %s",
                 shot.aimMap.lowerRobotX, shot.aimMap.upperRobotX, shot.aimMap.clamped);
+        telemetry.addData("Feed cutoff / passes / end", "%s / %d of 4 / %s",
+                shotSequence.isActiveShotPassLimitEnabled() ? "4 PASSES + TIMER" : "TIMER",
+                shotSequence.getDetectedShotPasses(), shotSequence.getEndReason());
         telemetry.addData("Feed phase / elapsed", "%s / %.2f s",
                 shotSequence.isWaitingForGate() ? "GATE WAIT"
                         : shotSequence.isActive() ? "FEEDING" : "IDLE",

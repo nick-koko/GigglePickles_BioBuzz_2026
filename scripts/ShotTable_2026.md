@@ -89,3 +89,21 @@ Volleys remain identifiable by their original captures, but two requested values
 ## Latest map selection
 
 Reverted the 66.08187408182586-inch row to 3100 RPM and temporarily excluded the 64.40518410302032-inch, 3270-RPM row (retained as a source comment). The independent aim row at robot X 98.74968280942421 still uses Target X 50. There are now 12 active distance rows and 13 aim rows; tuning mode remains on.
+
+## Held-trigger reach assist
+
+In tracking mode, either RT requests chassis assistance as well as shooting. The robot turns only enough to bring the mapped target bearing into turret travel with a 5-degree interior margin; it does not move forward/back to change goal distance. Bumpers GP1 LB / GP2 RB can pre-aim without feeding. Once the turret reaches the mapped/predicted target within the existing 8-degree gate and the robot is within 30–80 inches, held RT can start feeding. Translation stays manual; rotation returns to the driver when requests are released. See Turret_2026_Setup.md.
+
+## Continuous TeleOp flywheel
+
+The flywheel starts at Play and receives the selected compensated RPM on every active TeleOp update. GP1 RB no longer toggles it off; the AUTO_AIM_STARTS_SHOOTER option has been removed. Aim/range gates, X and reverse govern feeding without stopping flywheel spin. Init and Stop still explicitly stop the flywheel. Autonomous and standalone tests retain their own shooter ownership.
+
+## Switchable four-pass cutoff
+
+`ShotSequenceController2026.USE_SHOT_PASS_LIMIT = true` is the current default. In Panels > Configurables > ShotSequenceController2026, set it false and Save to restore timed-only feeding for the next volley. A live mode edit does not change an active volley. The shared controller applies to TeleOp, autonomous and test modes that use it.
+
+Count mode ends feeding on four qualified shooter/top-beam blocked-to-clear cycles or FEED_SECONDS, whichever happens first. The timer is still the maximum feed duration; gate-preparation time does not count. Debounce starts at SHOT_PASS_MIN_BLOCKED_SECONDS = 0.010 and SHOT_PASS_MIN_CLEAR_SECONDS = 0.010, both tunable and captured per volley. Only feed-phase fresh samples count. Continuous blockage, repeated samples and unqualified pulses do not create passes; absent passes fall back to time. Existing occupancy count is independent and still clears at feed start.
+
+On the fourth qualified pass, the intake update requests the closed gate position and zero velocity on all three feed motors immediately. The next shot-controller update records SHOT_PASS_LIMIT_COMPLETE and clears boost/feed; flywheel spin ownership remains unchanged. Autonomous normal-completion callbacks and tuning capture recognize both counted and timed completion. Autonomous departure delays remain measured from feed start. Held-trigger permission behavior is unchanged. Normal collection can resume behind the closed gate after the sequence ends.
+
+Telemetry Feed cutoff / passes / end reports the selected volley mode, pass count and completion reason; existing shot-phase logs retain the reason. Verify the physical beam clears between balls, distinguishes holes/noise, and the gate closes in time. Passes are sensor observations, not verified launches or scores; a fifth ball already past the gate cannot be intercepted. Set the boolean false if sensing is unreliable. Desktop ShotPassLimit2026Test covers noise, fresh samples, immediate physical output requests, four-pass completion, five passes in timed mode, timer fallback, gate preparation, cancellation, per-volley mode snapshots, autonomous callback and tuning-capture acceptance.

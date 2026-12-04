@@ -16,7 +16,7 @@ public final class ShotCalibration2026Test {
         calculate = Pickles2026Teleop.class.getDeclaredMethod("calculateShotSettings", Pose.class);
         calculate.setAccessible(true);
         command = Pickles2026Teleop.class.getDeclaredMethod("updateShooter",
-                double.class, boolean.class, boolean.class);
+                double.class);
         command.setAccessible(true);
         defaults();
         interpolation();
@@ -122,24 +122,20 @@ public final class ShotCalibration2026Test {
         ShooterSubsystem2026 shooter = ShooterSubsystem2026.INSTANCE;
         shooter.stop();
         double rpm = value(shot(58, 30), "rpm");
-        command.invoke(null, rpm, false, false);
-        check("RPM calculation does not enable an idle shooter", !shooter.isEnabled());
-        command.invoke(null, rpm, true, false);
-        close("LB commands regression RPM instead of former fixed RPM", 3110.7, shooter.getTargetFlywheelRpm());
+        command.invoke(null, rpm);
+        check("TeleOp commands enable an idle shooter", shooter.isEnabled());
+        command.invoke(null, rpm);
+        close("continuous shooter commands regression RPM", 3110.7, shooter.getTargetFlywheelRpm());
         rpm = value(shot(58, 20), "rpm");
-        command.invoke(null, rpm, false, false);
-        close("enabled shooter follows changing distance after LB release", 3380.7, shooter.getTargetFlywheelRpm());
+        command.invoke(null, rpm);
+        close("continuous shooter follows changing distance", 3380.7, shooter.getTargetFlywheelRpm());
         Pickles2026Teleop.USE_SHOT_TABLE = true;
-        command.invoke(null, value(shot(58, 30), "rpm"), true, false);
+        command.invoke(null, value(shot(58, 30), "rpm"));
         close("selected table value reaches production shooter", 3450, shooter.getTargetFlywheelRpm());
-        command.invoke(null, 3450.0, false, true);
-        check("RB can still stop shooter", !shooter.isEnabled());
-        command.invoke(null, 3450.0, false, true);
-        close("RB starts shooter at selected RPM", 3450, shooter.getTargetFlywheelRpm());
         shooter.stop();
-        Pickles2026Teleop.AUTO_AIM_STARTS_SHOOTER = false;
-        command.invoke(null, 3450.0, true, false);
-        check("auto-aim start option is respected", !shooter.isEnabled());
+        command.invoke(null, 3450.0);
+        close("TeleOp resumes shooter at selected RPM", 3450, shooter.getTargetFlywheelRpm());
+        shooter.stop();
     }
 
     private static Object shot(double x, double y) throws Exception {

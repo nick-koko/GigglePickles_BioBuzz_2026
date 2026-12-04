@@ -435,6 +435,9 @@ public final class RobotLogging2026 {
     }
 
     public void addTelemetry(Telemetry telemetry) {
+        if (sequence != null) telemetry.addData("Feed cutoff / passes / end", "%s / %d of 4 / %s",
+                sequence.isActiveShotPassLimitEnabled() ? "4 PASSES + TIMER" : "TIMER",
+                sequence.getDetectedShotPasses(), sequence.getEndReason());
         IntakeWithSensorsSubsystem2026 intake = IntakeWithSensorsSubsystem2026.INSTANCE;
         telemetry.addData("Intake capacity override", intake.isIntakeCapacityOverrideActive());
         telemetry.addData("Beam stack / count recoveries", "%d / %d",
