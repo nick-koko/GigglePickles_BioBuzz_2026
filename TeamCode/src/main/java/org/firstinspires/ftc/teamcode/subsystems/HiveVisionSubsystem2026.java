@@ -9,6 +9,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.GlobalRobotData;
 import org.firstinspires.ftc.teamcode.util.HiveVisionTracker2026;
 import org.firstinspires.ftc.teamcode.util.HiveFaceHistory2026;
+import org.firstinspires.ftc.teamcode.util.HiveUpWait2026;
 import org.firstinspires.ftc.teamcode.util.HiveFaceHistory2026.Face;
 import java.util.EnumMap;
 import java.util.ArrayList;
@@ -16,6 +17,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.DoubleSupplier;
+import java.util.function.LongSupplier;
+import java.util.function.BooleanSupplier;
+import java.util.function.BiConsumer;
+import dev.nextftc.core.commands.Command;
 import dev.nextftc.core.subsystems.Subsystem;
 import dev.nextftc.ftc.ActiveOpMode;
 
@@ -71,6 +76,7 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
     private List<VisibleTag> visibleTags = Collections.emptyList();
     private int ignoredTagCount;
     private long acceptedFrameCount;
+    private long lastAcceptedFrameNanos, confirmedUpSinceNanos;
     private double captureLatencyMs = Double.NaN, targetingLatencyMs = Double.NaN;
 
     /** Cached results from one usable camera image; areas use Limelight's reported units. */
@@ -125,6 +131,7 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
         actualPipeline = -1;
         resultAgeMs = transportAgeMs = -1;
         acceptedFrameCount = 0;
+        lastAcceptedFrameNanos = confirmedUpSinceNanos = 0L;
         captureLatencyMs = targetingLatencyMs = Double.NaN;
         clearTag();
     }
@@ -138,6 +145,7 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
             throw new IllegalStateException("HiveVision requires setRobotYSupplier() in the opmode onInit");
         }
         if (alliance != trackedAlliance) {
+            lastAcceptedFrameNanos = confirmedUpSinceNanos = 0L;
             trackedAlliance = alliance;
             clearHiveView = false;
             tracker.resetDetection();
@@ -147,6 +155,7 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
         robotY = robotYSupplier.getAsDouble();
         Face nextFace = HiveFaceHistory2026.faceForRobotY(robotY, HIVE_FACE_Y_SPLIT_INCHES);
         if (nextFace != currentFace) {
+            lastAcceptedFrameNanos = confirmedUpSinceNanos = 0L;
             currentFace = nextFace;
             clearHiveView = false;
             // The two confirmations must belong to one physical face. History survives crossing.
@@ -177,6 +186,10 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
             clearTag();
         }
         if (newFrame) {
+            if (lastAcceptedFrameNanos == 0L
+                    || (now - lastAcceptedFrameNanos) / 1e6 > MAX_RESULT_STALENESS_MS)
+                confirmedUpSinceNanos = 0L;
+            lastAcceptedFrameNanos = now;
             acceptedFrameCount++;
             captureLatencyMs = result.getCaptureLatency();
             targetingLatencyMs = result.getTargetingLatency();
@@ -190,6 +203,9 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
                 visibleTags = Collections.unmodifiableList(tags);
             }
         }
+        if (currentFace != Face.UNKNOWN && tracker.isTagConfirmed()) {
+            if (confirmedUpSinceNanos == 0L) confirmedUpSinceNanos = now;
+        } else confirmedUpSinceNanos = 0L;
         HiveFaceHistory2026 history = history();
         int changes = history.getChangeCount();
         history.observeConfirmedFrame(tracker, newFrame, currentFace, tagId, now);
@@ -261,6 +277,70 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
 
     public HiveState getHiveState() { return state; }
     public boolean isOurSideUp() { return state == HiveState.UP; }
+
+    /** Fresh current evidence only: excludes history and the UP state held during tag-miss debounce. */
+    public HiveState getCurrentConfirmedState(Face expectedFace) {
+        long age = System.nanoTime() - lastAcceptedFrameNanos;
+        if (expectedFace == Face.UNKNOWN || currentFace != expectedFace
+                || trackedAlliance != GlobalRobotData.allianceSide || !tracker.isFrameUsable()
+                || lastAcceptedFrameNanos == 0L || age < 0 || age / 1e6 > MAX_RESULT_STALENESS_MS)
+            return HiveState.UNKNOWN;
+        if (tracker.isTagConfirmed()) return HiveState.UP;
+        return state == HiveState.DOWN && isClearHiveView() ? HiveState.DOWN : HiveState.UNKNOWN;
+    }
+
+    public long getConfirmedUpSinceNanos(Face expectedFace) {
+        return getCurrentConfirmedState(expectedFace) == HiveState.UP ? confirmedUpSinceNanos : 0L;
+    }
+
+    /**
+     * Optional command factory. Each point supplies its own gate, field face, timeout clock and settings.
+     * All inputs are cached camera data; this command makes no additional camera requests.
+     */
+    public Command waitForUpOrTimeout(String label, HiveUpWait2026 wait, Face expectedFace,
+                                     LongSupplier timeoutReference, DoubleSupplier timeoutSeconds,
+                                     DoubleSupplier settleSeconds, BooleanSupplier useVision,
+                                     BiConsumer<String, String> log) {
+        Objects.requireNonNull(wait, "Hive wait instance is required");
+        Objects.requireNonNull(expectedFace, "Expected hive face is required");
+        if (expectedFace == Face.UNKNOWN) throw new IllegalArgumentException("Hive wait needs NEAR or FAR face");
+        return new Command() {
+            private boolean started, loggedEnd;
+            @Override public void start() {
+                long reference = timeoutReference.getAsLong();
+                if (reference == 0L) throw new IllegalStateException("Hive wait reference event has not occurred: " + label);
+                wait.start(System.nanoTime(), reference, timeoutSeconds.getAsDouble(),
+                        settleSeconds.getAsDouble(), useVision.getAsBoolean());
+                started = true;
+                loggedEnd = false;
+                log.accept("HIVE_WAIT_START", details());
+                update();
+            }
+            @Override public void update() {
+                if (!started) return;
+                HiveState observed = getCurrentConfirmedState(expectedFace);
+                long upSince = getConfirmedUpSinceNanos(expectedFace);
+                wait.update(System.nanoTime(), HiveUpWait2026.Observation.valueOf(observed.name()), upSince);
+                logEnd();
+            }
+            private String details() {
+                return "label=" + label + " face=" + expectedFace + " " + wait.describe()
+                        + " tag_id=" + getTagId() + " camera_frame_age_ms=" + getCameraFrameAgeMs();
+            }
+            private void logEnd() {
+                if (!loggedEnd && wait.isFinished()) {
+                    loggedEnd = true;
+                    log.accept("HIVE_WAIT_END", details());
+                }
+            }
+            @Override public boolean isDone() { return started && wait.isFinished(); }
+            @Override public void stop(boolean interrupted) {
+                if (!started) return;
+                if (interrupted) wait.cancel(System.nanoTime());
+                logEnd();
+            }
+        }.named("Hive UP wait: " + label);
+    }
     /** -1 when none of our tags is in the latest frame. */
     public int getTagId() { return tagId; }
     /** Horizontal (X axis) offset of our tag; NaN when none is in view. */
@@ -290,7 +370,10 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
                 + " last_observation_age_s=" + getLastKnownStateAgeSeconds();
     }
 
-    public void stop() { limelight.stop(); }
+    public void stop() {
+        lastAcceptedFrameNanos = confirmedUpSinceNanos = 0L;
+        limelight.stop();
+    }
 
     public void addTelemetry(Telemetry telemetry) {
         boolean red = trackedAlliance == GlobalRobotData.COLOR.RED;

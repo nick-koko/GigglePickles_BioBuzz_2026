@@ -42,7 +42,8 @@ SHOT_CONTROLLER = (
     REPO_ROOT / "TeamCode" / "src" / "main" / "java" / "org" / "firstinspires" / "ftc" / "teamcode"
     / "subsystems" / "ShotSequenceController2026.java"
 )
-DEFAULT_OPMODES = ["CloseShootingAlone.java", "CloseWithPartner.java", "FarWithPartner.java"]
+DEFAULT_OPMODES = ["CloseShootingAlone.java", "CloseWithPartner.java", "FarWithPartner.java",
+                   "CloseShootingAloneWithTurret.java", "CloseWithPartnerWithTurret.java", "FarWithPartnerWithTurret.java"]
 
 # Readable names for branch conditions: key -> (name when true, name when false).
 BRANCH_LABELS = {
@@ -375,6 +376,22 @@ def expand(expr: str, src: OpModeSource, in_parallel: bool = False, depth: int =
     if depth > 40:
         raise RecursionError("Command expansion too deep")
     expr = expr.strip()
+
+    # Static visualizer exports show the nominal pickup route. Runtime capacity can
+    # interrupt this wrapper anywhere on that route; it does not change the geometry.
+    collecting = re.match(r"(?:this\.)?collectUntilFull\(", expr)
+    if collecting:
+        open_idx = collecting.end() - 1
+        args = split_top_level(expr[open_idx + 1:matching_paren(expr, open_idx)])
+        return expand(args[0], src, in_parallel, depth + 1)
+
+    # Runtime departures are reanchored to actual position after an early pickup exit.
+    # The first argument names the corresponding complete nominal route for review.
+    following = re.match(r"(?:this\.)?followFromCurrent\(", expr)
+    if following:
+        open_idx = following.end() - 1
+        args = split_top_level(expr[open_idx + 1:matching_paren(expr, open_idx)])
+        return [Variant([], [Event("path", args[0].strip())])]
 
     coordinated = re.match(r"autonomousShots\.shoot\(", expr)
     if coordinated:

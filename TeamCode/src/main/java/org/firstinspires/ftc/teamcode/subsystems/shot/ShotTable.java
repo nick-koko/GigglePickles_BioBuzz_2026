@@ -2,14 +2,15 @@ package org.firstinspires.ftc.teamcode.subsystems.shot;
 
 import com.bylazar.configurables.annotations.Configurable;
 
-/** TeleOp calibration: robot X selects aim X; nominal goal distance selects RPM and feed powers. */
+/** Shared calibration: robot X selects aim X; nominal goal distance selects RPM and feed powers. */
 @Configurable
 public final class ShotTable {
     private ShotTable() {}
 
     // Operator-selected captures from Downloads/shot_tuning2026, 2026-12-03.
-    // Excluded volleys 27, 24 and 152 per team review. TeleOp only.
+    // Excluded volleys 27, 24 and 152 per team review.
     // Aim rows are sorted by robot X; shot rows by nominal distance (field inches).
+    // TeleOp enable. Autonomous selects this same data independently with USE_SHOT_MAP.
     public static boolean ENABLED = true;
     public static AimPoint[] AIM_POINTS = {
             new AimPoint(17.315748319851135, 61.0), // 20261203_194657_143_66876fd4, volley 41
@@ -146,7 +147,7 @@ public final class ShotTable {
     /** Validate selected settings at Init; lookups also validate edits made during a run. */
     public static void validateConfiguration() {
         if (ENABLED) {
-            shotSnapshot(); aimSnapshot();
+            validateMapConfiguration();
             requireFinite(SINGLE_BALL_FEEDER_POWER, "SINGLE_BALL_FEEDER_POWER");
             if (SINGLE_BALL_FEEDER_POWER < 0 || SINGLE_BALL_FEEDER_POWER > 1)
                 throw new IllegalArgumentException("SINGLE_BALL_FEEDER_POWER must be between zero and one");
@@ -156,6 +157,12 @@ public final class ShotTable {
             validateShot(new Shot(0, TUNING_FLYWHEEL_RPM, TUNING_INTAKE_POWER,
                     TUNING_TRANSFER_POWER, TUNING_FEEDER_POWER), "Tuning override");
         }
+    }
+
+    /** Autonomous shares calibration rows, without inheriting TeleOp's enable/tuning switches. */
+    public static void validateMapConfiguration() {
+        shotSnapshot();
+        aimSnapshot();
     }
 
     private static Shot[] shotSnapshot() {

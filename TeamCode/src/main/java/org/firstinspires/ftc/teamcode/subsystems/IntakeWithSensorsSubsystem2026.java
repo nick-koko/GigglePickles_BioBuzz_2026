@@ -9,6 +9,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.Range;
 
 import dev.nextftc.core.subsystems.Subsystem;
+import dev.nextftc.core.commands.Command;
 import dev.nextftc.ftc.ActiveOpMode;
 
 /**
@@ -193,6 +194,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         if (simulatedUpperStorageFull) {
             shooterPositionOccupied = false;
             middleHighPositionOccupied = false;
+
             simulatedUpperStorageFull = false;
         }
     }
@@ -794,6 +796,53 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
 
     public boolean isIntakeEntryPositionOccupied() {
         return intakeEntryPositionOccupied;
+    }
+
+    /**
+     * Autonomous pickup only: cancel the whole approach/wait/retry when four balls are counted.
+     * The callback must also break any Pedro path left running by an earlier timed-out child.
+     * Check before advancing the child so a newly full robot cannot start the next retry leg.
+     */
+    public Command collectUntilFull(Command collection, Runnable onFull) {
+        return new Command() {
+            private boolean done, childStarted;
+            {
+                addRequirements(collection.getRequirements());
+                setInterruptible(collection.getInterruptible());
+            }
+
+            @Override public void start() {
+                done = childStarted = false;
+                if (getBallCount() >= 4) {
+                    finish(true, true);
+                } else {
+                    childStarted = true;
+                    collection.start();
+                }
+            }
+
+            @Override public void update() {
+                if (done) return;
+                if (getBallCount() >= 4) {
+                    finish(true, true);
+                    return;
+                }
+                collection.update();
+                if (getBallCount() >= 4) finish(true, true);
+                else if (collection.isDone()) finish(false, false);
+            }
+
+            private void finish(boolean interrupted, boolean full) {
+                if (done) return;
+                done = true;
+                if (childStarted) collection.stop(interrupted);
+                childStarted = false;
+                if (full) onFull.run();
+            }
+
+            @Override public boolean isDone() { return done; }
+            @Override public void stop(boolean interrupted) { finish(interrupted, false); }
+        }.named("Autonomous collect until full");
     }
 
     public int getBallCount() {

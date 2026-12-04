@@ -13,6 +13,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.GlobalRobotData;
+import org.firstinspires.ftc.teamcode.util.AutonomousHandoff2026;
 
 /**
  * Competition fallback autonomous that does not use Pedro to control motion.
@@ -87,7 +88,7 @@ public class EmergencyForwardAuto extends LinearOpMode {
             return;
         }
 
-        boolean autonomousStarted = true;
+        AutonomousHandoff2026 autonHandoff = new AutonomousHandoff2026();
         ElapsedTime driveTimer = new ElapsedTime();
 
         try {
@@ -97,6 +98,7 @@ public class EmergencyForwardAuto extends LinearOpMode {
                     && driveTimer.seconds() < positiveDriveSeconds()) {
                 setAllDrivePower(negativePower());
                 follower.updatePose();
+                autonHandoff.capture(follower.getPose(), -1, null);
 
                 telemetry.addLine("DRIVING WITH DIRECT MOTOR POWER");
                 telemetry.addData(
@@ -112,15 +114,7 @@ public class EmergencyForwardAuto extends LinearOpMode {
         } finally {
             stopDriveMotors();
 
-            if (autonomousStarted) {
-                follower.updatePose();
-                GlobalRobotData.endAutonPose = follower.getPose().copy();
-                GlobalRobotData.endAutonBallCount = -1;
-                GlobalRobotData.endAutonTurretAngleDegrees = Double.NaN;
-                GlobalRobotData.endAutonTurretServoCommandAngleDegrees = Double.NaN;
-                GlobalRobotData.endAutonTurretServoOffsetDegrees = Double.NaN;
-                GlobalRobotData.hasAutonRun = true;
-            }
+            autonHandoff.publish();
         }
     }
 
