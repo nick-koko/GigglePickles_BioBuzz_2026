@@ -37,7 +37,7 @@ try {
     $profileChecks = @('ShooterConfiguration2026Test', 'Logging2026Test',
         'TurretShotSequence2026Test', 'IntakeLedFeedback2026Test', 'IntakeCounting2026Test', 'ShotExperiment2026Test',
         'AutonomousStartup2026Test', 'AutonomousDeparture2026Test', 'HiveVision2026Test', 'HiveFaceHistory2026Test',
-        'HiveVisionBenchStats2026Test')
+        'HiveVisionBenchStats2026Test', 'ShotTable2026Test', 'TurretPrediction2026Test')
     $profileSources = @($profileChecks | ForEach-Object { Join-Path $profileRepo "scripts/tests/$_.java" })
     & javac -cp $profileClasspath -d $profileClasses @profileSources
     if ($LASTEXITCODE -ne 0) { throw 'Desktop test compilation failed.' }

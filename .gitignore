@@ -89,3 +89,6 @@ __pycache__/
 scripts/.tmp/
 scripts/tmp/
 scripts/temp/
+
+# Local Codex skills
+/.agents/skills/

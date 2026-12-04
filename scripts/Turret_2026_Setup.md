@@ -229,3 +229,11 @@ standalone TRACKING recovery after Play; autonomous-to-teleop transition with
 no Init movement; and transition while the turret is still settling. Software
 tests do not verify encoder wiring, servo programming, actual gear phase, or
 hub/SDK output behavior on the assembled robot.
+
+## Gentle predictive aim
+
+`TurretSubsystem2026.ENABLE_PREDICTIVE_AIM` is enabled for TeleOp. Translation lookahead is 0.06 seconds, capped at 2 inches. Rotation lookahead is zero. The total predictive correction is capped at 3 degrees, changes at up to 30 degrees/second, and uses time-based velocity (0.06-second time constant) and correction (0.04-second time constant) filtering with a soft 2 in/s translation deadband. Only the prediction correction is smoothed; ordinary aiming remains responsive.
+
+Invalid velocity or a gap over 0.25 seconds clears prediction. If ordinary or predicted aim is outside travel, the adapter clears the correction and uses ordinary aim. Unreachable endpoint selection has a 5-degree switching hysteresis to avoid full sweeps from small blind-arc fluctuations. These do not add a firing interlock.
+
+For a stationary comparison, set ENABLE_PREDICTIVE_AIM false in Panels; then compare slow lateral motion with it true. Check the reported prediction correction, mechanical motion, and scored shots. Desktop checks verify bounds and recovery, not physical accuracy. Current TeleOp aim X and RPM come from ShotTable; field-half target Y, driver RPM trim, and map-based moving RPM compensation remain active.

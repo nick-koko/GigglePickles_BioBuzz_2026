@@ -1,11 +1,13 @@
 package org.firstinspires.ftc.teamcode.pedroPathing;
 
+import android.os.Environment;
 import com.bylazar.configurables.annotations.Configurable;
 import com.pedropathing.geometry.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.GlobalRobotData;
 import org.firstinspires.ftc.teamcode.logging.RobotLogging2026;
+import org.firstinspires.ftc.teamcode.logging.ShotTuningRecorder2026;
 import org.firstinspires.ftc.teamcode.subsystems.FlowerIntakeSubsystem2026;
 import org.firstinspires.ftc.teamcode.subsystems.IntakeWithSensorsSubsystem2026;
 import org.firstinspires.ftc.teamcode.subsystems.LEDControlSubsystem2026;
@@ -13,9 +15,12 @@ import org.firstinspires.ftc.teamcode.subsystems.ShotSequenceController2026;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem2026;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem2026;
 import org.firstinspires.ftc.teamcode.subsystems.shot.ShotCalibrationTable2026;
+import org.firstinspires.ftc.teamcode.subsystems.shot.ShotTable;
 import org.firstinspires.ftc.teamcode.util.HeadingTurnController2026;
 
 import java.util.Vector;
+import java.util.Locale;
+import java.io.File;
 
 import dev.nextftc.core.components.SubsystemComponent;
 import dev.nextftc.extensions.pedro.PedroComponent;
@@ -43,6 +48,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     public static double SHOOTER_RPM_STEP = 25.0;
     // GP2 D-pad adjusts this additive trim in either regression or table mode.
     public static double SHOOTER_RPM_TRIM = 0.0;
+    // Legacy RPM/Y-offset calibration. The unified ShotTable takes precedence when populated/enabled.
     public static boolean USE_SHOT_TABLE = false;
     public static double REGRESSION_RPM_PER_INCH = 16.45; //16.5? -> Change to if we start missing low.
     public static double REGRESSION_RPM_INTERCEPT = 2160; //2415
@@ -71,11 +77,13 @@ public class Pickles2026Teleop extends NextFTCOpMode {
 
     // TODO: enter the measured limits. Zero disables that bound; units are inches
     // from the robot's Pedro pose to the currently selected shooting target.
-    public static double MIN_SHOOT_DISTANCE_INCHES = 32;
-    public static double MAX_SHOOT_DISTANCE_INCHES = 70.0;
+    public static double MIN_SHOOT_DISTANCE_INCHES = 30.0;
+    public static double MAX_SHOOT_DISTANCE_INCHES = 80.0;
     public static boolean SHOOT_RANGE_WARNINGS_ENABLED = true;
     // Keeps ball-count LEDs visible while collecting. False warns anywhere out of range.
     public static boolean SHOOT_RANGE_WARNING_ONLY_WHILE_AIMING_OR_FIRING = true;
+    // TeleOp feeding permission, separate from the tighter white alignment LED.
+    public static double SHOOT_AIM_TOLERANCE_DEGREES = 8.0;
     public static double LED_AIM_TOLERANCE_DEGREES = 2.0;
     public static double LED_AIM_MAX_YAW_DEGREES_PER_SECOND = 10.0;
     public static double LED_AIM_HOLD_SECONDS = 0.15;
@@ -121,6 +129,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     private final ShotSequenceController2026 shotSequence =
             new ShotSequenceController2026();
     private final RobotLogging2026 logging = new RobotLogging2026();
+    private ShotTuningRecorder2026 tuningRecorder;
 
     public Pickles2026Teleop() {
         addComponents(
@@ -139,6 +148,8 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     @Override
     public void onInit() {
         validateShootingFeedbackSettings();
+        ShotTable.validateConfiguration();
+        logging.registerConfigurationClass(ShotTable.class);
         // Restore the turret reference before consuming the autonomous handoff.
         // This only reads sensors; even a missing reference cannot move the turret in Init.
         TurretSubsystem2026.INSTANCE.prepareTeleop();
@@ -192,6 +203,15 @@ public class Pickles2026Teleop extends NextFTCOpMode {
             }
         }
 
+        if (SHOT_TUNING_TELEMETRY_ONLY || ShotTable.TUNING_MODE) {
+            telemetry.addLine("INIT: displayed pose is the selected starting pose");
+            telemetry.addData("Alliance (X blue / B red)", GlobalRobotData.allianceSide);
+            addShotTuningTelemetry(startingPose, calculateShotSettings(startingPose), 0.0,
+                    "WAITING FOR PLAY", false);
+            telemetry.update();
+            return;
+        }
+
         telemetry.addLine("Hello Pickle of the robot");
         telemetry.addLine("This is an Mr. Todone Speaking,");
         telemetry.addLine("----------------------------------------------");
@@ -235,7 +255,8 @@ public class Pickles2026Teleop extends NextFTCOpMode {
                 beamState(intake.isIntakeEntryBeamBroken())
         );
         telemetry.addData("Shooter gate", "%.3f", intake.getGatePosition());
-        telemetry.addData("Shot RPM selection", USE_SHOT_TABLE ? "TABLE (regression if empty)" : "REGRESSION");
+        telemetry.addData("Shot RPM selection", ShotTable.ENABLED ? "SHOT MAP (existing settings if empty)"
+                : USE_SHOT_TABLE ? "LEGACY TABLE (regression if empty)" : "REGRESSION");
         TurretSubsystem2026.INSTANCE.addTelemetry(telemetry);
         telemetry.update();
     }
@@ -243,6 +264,9 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     @Override
     public void onStartButtonPressed() {
         logging.start(getClass().getSimpleName(), "TELEOP", shotSequence, true);
+        tuningRecorder = ShotTuningRecorder2026.newSession(
+                new File(Environment.getExternalStorageDirectory(), "FIRST/shot_tuning2026"));
+        tuningRecorder.resetCaptureInputs(gamepad2.y, ShotTable.CAPTURE_REQUEST_ID);
         TurretSubsystem2026.INSTANCE.startTeleop();
         PedroComponent.follower().setStartingPose(startingPose);
         PedroComponent.follower().startTeleopDrive();
@@ -264,10 +288,10 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         LEDControlSubsystem2026 leds = LEDControlSubsystem2026.INSTANCE;
         TurretSubsystem2026 turret = TurretSubsystem2026.INSTANCE;
 
-        if (gamepad2.dpadUpWasPressed()) {
+        if (!ShotTable.TUNING_MODE && gamepad2.dpadUpWasPressed()) {
             SHOOTER_RPM_TRIM += Math.abs(SHOOTER_RPM_STEP);
         }
-        if (gamepad2.dpadDownWasPressed()) {
+        if (!ShotTable.TUNING_MODE && gamepad2.dpadDownWasPressed()) {
             SHOOTER_RPM_TRIM -= Math.abs(SHOOTER_RPM_STEP);
         }
         if (gamepad2.left_bumper) {
@@ -322,7 +346,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         } else if (chassisAimActive) {
             if (!automaticTurnWasActive || previousUsePedroAimPidf != USE_PEDRO_AIM_PIDF
                     || shot.nominalX != previousAimTargetX || shot.nominalY != previousAimTargetY
-                    || (shot.table != null) != previousTableSolutionActive) {
+                    || shot.hasCalibration() != previousTableSolutionActive) {
                 headingTurnController.reset();
             }
             commandedHeadingRadians = targetHeadingRadians - turret.getChassisAimOffsetRadians();
@@ -373,7 +397,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         // Smoothly changing table offsets must not re-prime Pedro's PIDF every loop.
         previousAimTargetX = shot.nominalX;
         previousAimTargetY = shot.nominalY;
-        previousTableSolutionActive = shot.table != null;
+        previousTableSolutionActive = shot.hasCalibration();
 
         PedroComponent.follower().setTeleOpDrive(
                 drive,
@@ -394,10 +418,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
 //        updateShooter(shot.rpm, aimRequested, gamepad1.rightBumperWasPressed());
         double movingRpmCompensation =
                 calculateMovingRpmCompensation(
-                        pose.getX(),
-                        pose.getY(),
-                        targetX,
-                        targetY,
+                        pose, shot,
                         PedroComponent.follower()
                                 .getVelocity().getXComponent(),
                         PedroComponent.follower()
@@ -415,18 +436,6 @@ public class Pickles2026Teleop extends NextFTCOpMode {
                 gamepad1.rightBumperWasPressed()
         );
 
-        telemetry.addData(
-                "Moving RPM compensation",
-                "%+.1f",
-                movingRpmCompensation
-        );
-
-        telemetry.addData(
-                "Compensated RPM",
-                "%.1f",
-                compensatedRpm
-        );
-
         // Calculate shooting range before processing trigger inputs.
         boolean limitsValid = Double.isFinite(MIN_SHOOT_DISTANCE_INCHES)
                 && Double.isFinite(MAX_SHOOT_DISTANCE_INCHES)
@@ -438,10 +447,17 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         boolean tooFar = limitsValid && MAX_SHOOT_DISTANCE_INCHES > 0
                 && targetDistanceInches > MAX_SHOOT_DISTANCE_INCHES;
 
-        // The flywheel may remain spinning, but no balls may feed outside the range.
-        // Also preserve the turret's existing firing interlock.
+        double shooterHeadingError = normalizeRadians(targetHeadingRadians
+                - turret.getChassisAimOffsetRadians() - pose.getHeading());
+        double shootingAimError = trackingTurret ? turret.getAimErrorDegrees()
+                : Math.toDegrees(shooterHeadingError);
+        boolean aimAllowsFeed = shootingAimAllowsFeed(
+                !trackingTurret || turret.isTargetReachable(), shootingAimError);
+        telemetry.addData("Shooting aim gate", "%s / error %.1f deg / limit %.1f deg",
+                aimAllowsFeed ? "ALLOWED" : "BLOCKED", shootingAimError, SHOOT_AIM_TOLERANCE_DEGREES);
+        // Feeding requires current target alignment; flywheel spin-up remains independent.
         boolean distanceValid = limitsValid && Double.isFinite(targetDistanceInches);
-        boolean canFire = distanceValid && !tooClose && !tooFar && turret.canShoot()
+        boolean canFire = distanceValid && !tooClose && !tooFar && turret.canShoot() && aimAllowsFeed
                 && !stopFeedWasPressed && !intake.isJamReversing();
         if (!canFire) {
             shotSequence.cancel();
@@ -450,7 +466,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
                 canFire && shotSequence.isTriggerPressed(
                         gamepad1.right_trigger,
                         gamepad2.right_trigger
-                )
+                ), selectedFeedPowers(shot)
         );
 
         boolean firingRequested = shotSequence.isTriggerPressed(
@@ -460,8 +476,6 @@ public class Pickles2026Teleop extends NextFTCOpMode {
                 || aimRequested || firingRequested || shotSequence.isActive());
         // Always calculate manual chassis alignment too; a default heading error of zero
         // does not mean the robot is pointing at the goal.
-        double shooterHeadingError = normalizeRadians(targetHeadingRadians
-                - turret.getChassisAimOffsetRadians() - pose.getHeading());
         boolean aligned = turret.canShoot() && (trackingTurret ? turret.isAimAligned()
                 : Math.abs(Math.toDegrees(shooterHeadingError)) <= LED_AIM_TOLERANCE_DEGREES
                 && Math.abs(Math.toDegrees(angularVelocityRadiansPerSecond))
@@ -483,27 +497,42 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         logging.setShotContext(targetX, targetY, aimRequested,
                 shotSequence.isTriggerPressed(gamepad1.right_trigger, gamepad2.right_trigger), canFire);
         logging.update(pose, PedroComponent.follower(), "TELEOP", turnMode, shot.source);
-        logging.addTelemetry(telemetry);
-
-        if (SHOT_TUNING_TELEMETRY_ONLY) {
-            addShotSettingsTelemetry(shot);
-            addShootingRangeTelemetry(shootingRangeStatus);
-            turret.addTelemetry(telemetry);
-            double shooterTargetRpm = shooter.getTargetFlywheelRpm() > 0.0
-                    ? shooter.getTargetFlywheelRpm()
-                    : shot.rpm;
-            telemetry.addData("Robot X", "%.1f in", pose.getX());
-            telemetry.addData("Robot Y", "%.1f in", pose.getY());
-            telemetry.addData("Robot angle", "%.1f deg", Math.toDegrees(pose.getHeading()));
-            telemetry.addData("Target X", "%.1f in", targetX);
-            telemetry.addData("Target Y", "%.1f in", targetY);
-            telemetry.addData("Distance to nominal target", "%.1f in", targetDistanceInches);
-            telemetry.addData("Shooter target RPM", "%.0f", shooterTargetRpm);
-            telemetry.addData("Flywheel measured RPM", "%.0f", shooter.getMeasuredFlywheelRpm());
+        if (shotSequence.startedThisUpdate()) {
+            IntakeWithSensorsSubsystem2026.ShotFeedPowers feed = selectedFeedPowers(shot);
+            logging.event("SHOT_SETTINGS", String.format(Locale.US,
+                    "robot_x=%.3f robot_y=%.3f distance_in=%.3f target_x=%.3f target_y=%.3f "
+                            + "base_rpm=%.1f requested_rpm=%.1f intake_power=%.3f transfer_power=%.3f feeder_power=%.3f source=%s",
+                    pose.getX(), pose.getY(), shot.distanceInches, shot.aimX, shot.aimY,
+                    shot.baseRpm, compensatedRpm, feed.intake, feed.transfer, feed.feeder, shot.source));
+            if (shot.tuning) {
+                tuningRecorder.stage(new ShotTuningRecorder2026.Sample(
+                        shotSequence.getSequenceCount(), System.currentTimeMillis(), pose.getX(), pose.getY(),
+                        Math.toDegrees(pose.getHeading()), shot.distanceInches, shot.aimX, shot.aimY,
+                        compensatedRpm, feed.intake, feed.transfer, feed.feeder,
+                        shooter.getMeasuredFlywheelRpm(), shooter.getBatteryVoltageFiltered(),
+                        shotSequence.getStartBallCount(), shotSequence.getActiveFeedSeconds(),
+                        shotSequence.getActiveGateOpenDelaySeconds()));
+            } else {
+                tuningRecorder.discardPending();
+            }
+        }
+        tuningRecorder.observeSettings(shot.tuning, compensatedRpm, shot.aimX, shot.aimY);
+        if (!shotSequence.isActive()) tuningRecorder.finishVolley(
+                shotSequence.getSequenceCount(), shotSequence.getEndReason());
+        if (tuningRecorder.captureRequested(shot.tuning, gamepad2.y, ShotTable.CAPTURE_REQUEST_ID)) {
+            ShotTuningRecorder2026.Sample kept = tuningRecorder.keepLastCompleted();
+            if (kept != null) logging.event("SHOT_MAP_KEEP", kept.logNote());
+        }
+        if (SHOT_TUNING_TELEMETRY_ONLY || ShotTable.TUNING_MODE) {
+            addShotTuningTelemetry(pose, shot, movingRpmCompensation,
+                    shootingRangeStatus, canFire);
             telemetry.update();
             return;
         }
 
+        logging.addTelemetry(telemetry);
+        telemetry.addData("Moving RPM compensation", "%+.1f", movingRpmCompensation);
+        telemetry.addData("Compensated RPM", "%.1f", compensatedRpm);
         telemetry.addData("Pose X", "%.1f in", pose.getX());
         addShotSettingsTelemetry(shot);
         addShootingRangeTelemetry(shootingRangeStatus);
@@ -675,6 +704,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
 
     @Override
     public void onStop() {
+        if (tuningRecorder != null) tuningRecorder.close();
         logging.stop();
         LEDControlSubsystem2026.INSTANCE.setShootingFeedback(false, false);
         TurretSubsystem2026.INSTANCE.stop();
@@ -737,7 +767,17 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         );
     }
 
+    static boolean shootingAimAllowsFeed(boolean reachable, double errorDegrees) {
+        return reachable && Double.isFinite(errorDegrees)
+                && Double.isFinite(SHOOT_AIM_TOLERANCE_DEGREES)
+                && SHOOT_AIM_TOLERANCE_DEGREES > 0 && SHOOT_AIM_TOLERANCE_DEGREES <= 180
+                && Math.abs(errorDegrees) <= SHOOT_AIM_TOLERANCE_DEGREES;
+    }
+
     private static void validateShootingFeedbackSettings() {
+        if (!Double.isFinite(SHOOT_AIM_TOLERANCE_DEGREES)
+                || SHOOT_AIM_TOLERANCE_DEGREES <= 0 || SHOOT_AIM_TOLERANCE_DEGREES > 180)
+            throw new IllegalArgumentException("SHOOT_AIM_TOLERANCE_DEGREES must be finite and in (0, 180]");
         if (!Double.isFinite(MIN_SHOOT_DISTANCE_INCHES) || MIN_SHOOT_DISTANCE_INCHES < 0
                 || !Double.isFinite(MAX_SHOOT_DISTANCE_INCHES) || MAX_SHOOT_DISTANCE_INCHES < 0
                 || (MIN_SHOOT_DISTANCE_INCHES > 0 && MAX_SHOOT_DISTANCE_INCHES > 0
@@ -771,6 +811,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     }
 
     static ShotSettings calculateShotSettings(Pose pose) {
+        ShotTable.validateConfiguration();
         // Choose aim points using independent robot-position thresholds.
         double nominalX = pose.getX() > SHOOT_TARGET_X_SPLIT
                 ? SHOOT_TARGET_X_AFTER
@@ -780,22 +821,46 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         double distance = regressionDistanceInches(pose.getX(), pose.getY());
         ShotCalibrationTable2026.Solution table = USE_SHOT_TABLE
                 ? ShotCalibrationTable2026.lookup(pose.getX(), pose.getY()) : null;
-        double baseRpm = table == null ? calculateShooterRpmForDistance(distance) : table.flywheelRpm;
-        String source = table != null ? "TABLE"
+        ShotTable.Solution map = ShotTable.ENABLED ? ShotTable.lookupDistance(distance) : null;
+        ShotTable.AimSolution aimMap = ShotTable.ENABLED ? ShotTable.lookupAimX(pose.getX()) : null;
+        double baseRpm = map != null ? map.flywheelRpm
+                : table == null ? calculateShooterRpmForDistance(distance) : table.flywheelRpm;
+        String source = map != null ? "SHOT MAP" : table != null ? "TABLE"
                 : USE_SHOT_TABLE ? "REGRESSION (no valid table rows)" : "REGRESSION";
+        IntakeWithSensorsSubsystem2026.ShotFeedPowers feedPowers = map == null ? null
+                : new IntakeWithSensorsSubsystem2026.ShotFeedPowers(
+                        map.intakePower, map.transferPower, map.feederPower);
+        double aimX = aimMap == null ? nominalX : aimMap.targetX;
+        if (map != null) table = null; // Never mix legacy Y calibration into the new shot profile.
+        if (ShotTable.TUNING_MODE) {
+            baseRpm = ShotTable.TUNING_FLYWHEEL_RPM;
+            aimX = ShotTable.TUNING_TARGET_X;
+            feedPowers = new IntakeWithSensorsSubsystem2026.ShotFeedPowers(
+                    ShotTable.TUNING_INTAKE_POWER, ShotTable.TUNING_TRANSFER_POWER,
+                    ShotTable.TUNING_FEEDER_POWER);
+            table = null;
+            map = null;
+            aimMap = null;
+            source = "TUNING OVERRIDE";
+        } else if (ShotTable.ENABLED) {
+            if (map == null) source += " (distance map empty/unavailable)";
+            if (aimMap != null) source += " + X MAP";
+        }
         if (!Double.isFinite(baseRpm) || baseRpm <= 0) {
             baseRpm = Double.isFinite(SHOOTER_FALLBACK_RPM) ? Math.max(0, SHOOTER_FALLBACK_RPM) : 0;
             table = null;
             source = "FIXED FALLBACK (invalid calculation)";
         }
-        double trim = Double.isFinite(SHOOTER_RPM_TRIM) ? SHOOTER_RPM_TRIM : 0;
+        double trim = ShotTable.TUNING_MODE ? 0
+                : Double.isFinite(SHOOTER_RPM_TRIM) ? SHOOTER_RPM_TRIM : 0;
         return new ShotSettings(nominalX, nominalY, distance, baseRpm,
-                Math.max(0, baseRpm + trim), table, source);
+                Math.max(0, baseRpm + trim), table, source,
+                aimX, map, aimMap, feedPowers, trim, ShotTable.TUNING_MODE);
     }
 
     private void addShotSettingsTelemetry(ShotSettings shot) {
         telemetry.addData("Shot RPM source", shot.source);
-        telemetry.addData("Calculated RPM / trim", "%.0f / %+.0f", shot.baseRpm, SHOOTER_RPM_TRIM);
+        telemetry.addData("Calculated RPM / trim", "%.0f / %+.0f", shot.baseRpm, shot.trimRpm);
         telemetry.addData("Nominal shooting target", "(%.1f, %.1f)", shot.nominalX, shot.nominalY);
         telemetry.addData("Aim delta X / Y", "%+.2f / %+.2f in",
                 shot.aimX - shot.nominalX, shot.aimY - shot.nominalY);
@@ -805,23 +870,117 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         }
     }
 
+    /** Compact tuning page; detailed diagnostics remain in the logs and normal page. */
+    private void addShotTuningTelemetry(Pose pose, ShotSettings shot, double movingRpm,
+                                       String rangeStatus, boolean canFire) {
+        ShooterSubsystem2026 shooter = ShooterSubsystem2026.INSTANCE;
+        IntakeWithSensorsSubsystem2026 intake = IntakeWithSensorsSubsystem2026.INSTANCE;
+        telemetry.addLine("SHOT TUNING | GP2 Y keeps last completed tuning volley");
+        telemetry.addData("Shot source", shot.source);
+        telemetry.addData("Robot X / Y / heading", "%.1f / %.1f in / %.1f deg",
+                pose.getX(), pose.getY(), Math.toDegrees(pose.getHeading()));
+        telemetry.addData("Distance / target X / Y", "%.1f / %.2f / %.2f in",
+                shot.distanceInches, shot.aimX, shot.aimY);
+        telemetry.addData("Flywheel target / measured RPM", "%.0f / %.0f (%s)",
+                shooter.getTargetFlywheelRpm(), shooter.getMeasuredFlywheelRpm(),
+                shooter.isEnabled() ? "ON" : "OFF");
+        telemetry.addData("Base / trim / motion RPM", "%.0f / %+.0f / %+.0f",
+                shot.baseRpm, shot.trimRpm, movingRpm);
+        IntakeWithSensorsSubsystem2026.ShotFeedPowers feed = selectedFeedPowers(shot);
+        telemetry.addData(shotSequence.isActive() ? "Volley feed I / T / F" : "Next feed I / T / F", "%.3f / %.3f / %.3f",
+                feed.intake, feed.transfer, feed.feeder);
+        if (shot.map != null) telemetry.addData("Distance rows / endpoint hold", "%.1f..%.1f in / %s",
+                shot.map.lowerDistanceInches, shot.map.upperDistanceInches, shot.map.clamped);
+        if (shot.aimMap != null) telemetry.addData("Robot X rows / endpoint hold", "%.1f..%.1f in / %s",
+                shot.aimMap.lowerRobotX, shot.aimMap.upperRobotX, shot.aimMap.clamped);
+        telemetry.addData("Feed phase / elapsed", "%s / %.2f s",
+                shotSequence.isWaitingForGate() ? "GATE WAIT"
+                        : shotSequence.isActive() ? "FEEDING" : "IDLE",
+                shotSequence.getElapsedSeconds());
+        telemetry.addData("Feed duration / gate position", "%.2f s / %.3f",
+                shotSequence.isActive() ? shotSequence.getActiveFeedSeconds()
+                        : ShotSequenceController2026.FEED_SECONDS,
+                intake.getGatePosition());
+        telemetry.addData("Range / feed permitted", "%s / %s", rangeStatus, canFire);
+        telemetry.addData("Turret state / aligned", "%s / %s",
+                TurretSubsystem2026.INSTANCE.getLoggingController().getState(),
+                TurretSubsystem2026.INSTANCE.isAimAligned());
+        telemetry.addData("Tracked balls / battery", "%d / %.2f V",
+                intake.getBallCount(), shooter.getBatteryVoltageFiltered());
+        if (tuningRecorder != null) {
+            telemetry.addData("Points kept / exported", "%d / %d",
+                    tuningRecorder.getKeptCount(), tuningRecorder.getExportedCount());
+            telemetry.addData("Capture status", tuningRecorder.getStatus());
+            if (tuningRecorder.getKeptCount() > 0)
+                telemetry.addData("Export folder", "FIRST/shot_tuning2026/%s",
+                        tuningRecorder.getDirectory().getName());
+        }
+    }
+
     static final class ShotSettings {
         final double nominalX, nominalY, aimX, aimY, distanceInches, baseRpm, rpm;
         final ShotCalibrationTable2026.Solution table;
         final String source;
+        final ShotTable.Solution map;
+        final ShotTable.AimSolution aimMap;
+        final IntakeWithSensorsSubsystem2026.ShotFeedPowers feedPowers;
+        final double trimRpm;
+        final boolean tuning;
 
         ShotSettings(double nominalX, double nominalY, double distance, double baseRpm, double rpm,
-                     ShotCalibrationTable2026.Solution table, String source) {
+                     ShotCalibrationTable2026.Solution table, String source, double aimX,
+                     ShotTable.Solution map, ShotTable.AimSolution aimMap,
+                     IntakeWithSensorsSubsystem2026.ShotFeedPowers feedPowers,
+                     double trimRpm, boolean tuning) {
             this.nominalX = nominalX;
             this.nominalY = nominalY;
-            aimX = nominalX; // Keep the selected X aim even when shot-table calibration is enabled.
+            this.aimX = aimX;
             aimY = nominalY + (table == null ? 0 : table.deltaAimY);
             distanceInches = distance;
             this.baseRpm = baseRpm;
             this.rpm = rpm;
             this.table = table;
             this.source = source;
+            this.map = map;
+            this.aimMap = aimMap;
+            this.feedPowers = feedPowers;
+            this.trimRpm = trimRpm;
+            this.tuning = tuning;
         }
+
+        boolean hasCalibration() { return table != null || map != null || aimMap != null || tuning; }
+    }
+
+    private IntakeWithSensorsSubsystem2026.ShotFeedPowers selectedFeedPowers(ShotSettings shot) {
+        if (shotSequence.isActive() && shotSequence.getActiveFeedPowers() != null)
+            return shotSequence.getActiveFeedPowers();
+        if (shot.feedPowers != null) {
+            // Capture at volley start, before feeding clears tracked occupancy. Keep manual
+            // tuning exact and never infer a last ball from a count that was cleared for feeding.
+            if (shot.map != null && IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount() == 1)
+                return new IntakeWithSensorsSubsystem2026.ShotFeedPowers(
+                        shot.feedPowers.intake, shot.feedPowers.transfer, ShotTable.SINGLE_BALL_FEEDER_POWER);
+            return shot.feedPowers;
+        }
+        return new IntakeWithSensorsSubsystem2026.ShotFeedPowers(
+                IntakeWithSensorsSubsystem2026.SHOOT_INTAKE_POWER,
+                IntakeWithSensorsSubsystem2026.SHOOT_TRANSFER_POWER,
+                IntakeWithSensorsSubsystem2026.SHOOT_FEEDER_POWER);
+    }
+
+    private static double calculateMovingRpmCompensation(Pose pose, ShotSettings shot,
+                                                        double velocityX, double velocityY) {
+        if (shot.tuning || !ENABLE_MOVING_SHOT_COMPENSATION
+                || !Double.isFinite(velocityX) || !Double.isFinite(velocityY)) return 0;
+        if (shot.map == null) return calculateMovingRpmCompensation(
+                pose.getX(), pose.getY(), shot.aimX, shot.aimY, velocityX, velocityY);
+        double predictedDistance = regressionDistanceInches(
+                pose.getX() + velocityX * SHOOTER_LOOKAHEAD_SECONDS,
+                pose.getY() + velocityY * SHOOTER_LOOKAHEAD_SECONDS);
+        ShotTable.Solution predicted = ShotTable.lookupDistance(predictedDistance);
+        if (predicted == null) return 0;
+        return Math.max(-MAX_MOVING_RPM_COMPENSATION,
+                Math.min(MAX_MOVING_RPM_COMPENSATION, predicted.flywheelRpm - shot.baseRpm));
     }
 
     private static double calculateShooterRpmForDistance(double distanceInches) {

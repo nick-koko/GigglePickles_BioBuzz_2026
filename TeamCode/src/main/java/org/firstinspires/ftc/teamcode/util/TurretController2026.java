@@ -50,6 +50,7 @@ public final class TurretController2026 {
         public boolean benchControlsEnabled = false;
         public double encoderDisagreementDegrees = 8.0;
         public double encoderDisagreementSeconds = 0.25;
+        public double unreachableSwitchHysteresis = 5.0;
 
         public double countsPerDegree() { return encoderCpr * encoderRatio / 360.0; }
 
@@ -67,7 +68,7 @@ public final class TurretController2026 {
                     servoZeroOffset, differential, frontOffset, robotRelativeSign, centerAngle,
                     settleSeconds, timeoutSeconds, maxCenterError, handoffTolerance, readyTolerance,
                     readySpeed, rateLimit, outerKp, maxTrim, fixedAngle, autonomousAngle,
-                    encoderDisagreementDegrees, encoderDisagreementSeconds};
+                    encoderDisagreementDegrees, encoderDisagreementSeconds, unreachableSwitchHysteresis};
             for (double value : values) if (!Double.isFinite(value)) return false;
             return encoderCpr > 0 && encoderRatio > 0 && servoTravel > 0 && absoluteMaxVoltage > 0
                     && Math.abs(quadSign) == 1 && Math.abs(absoluteSign) == 1
@@ -77,7 +78,8 @@ public final class TurretController2026 {
                     && settleSeconds >= 0 && timeoutSeconds > settleSeconds && maxCenterError >= 0
                     && handoffTolerance >= 0 && readyTolerance >= 0 && readySpeed >= 0
                     && readyLoops > 0 && rateLimit > 0 && maxTrim >= 0
-                    && encoderDisagreementDegrees > 0 && encoderDisagreementSeconds > 0;
+                    && encoderDisagreementDegrees > 0 && encoderDisagreementSeconds > 0
+                    && unreachableSwitchHysteresis >= 0;
         }
     }
 
@@ -294,7 +296,8 @@ public final class TurretController2026 {
         if (!Double.isFinite(config.rateLimit) || config.rateLimit <= 0
                 || !Double.isFinite(config.outerKp) || config.outerKp < 0
                 || !Double.isFinite(config.maxTrim) || config.maxTrim < 0
-                || !Double.isFinite(config.fixedAngle)) {
+                || !Double.isFinite(config.fixedAngle)
+                || !Double.isFinite(config.unreachableSwitchHysteresis) || config.unreachableSwitchHysteresis < 0) {
             fail("Invalid live turret control settings");
             return;
         }
@@ -430,17 +433,32 @@ public final class TurretController2026 {
     /** Aim using the chassis pose, while leaving all chassis stick inputs untouched. */
     public void aim(double fieldBearingDegrees, double robotHeadingDegrees) {
         if (mode != Mode.TRACKING || (!calibrated && !servoOnlyFallback && !benchServoOnly)
-                || !outputsAllowed || state != State.READY) return;
+                || !outputsAllowed || state != State.READY
+                || !Double.isFinite(fieldBearingDegrees) || !Double.isFinite(robotHeadingDegrees)) return;
         double base = config.robotRelativeSign * wrap180(fieldBearingDegrees - robotHeadingDegrees)
                 + config.frontOffset;
         double candidate = nearestEquivalent(base, target, config.minAngle, config.maxAngle, 360);
         if (Double.isFinite(candidate)) {
             setTarget(candidate);
         } else {
-            target = Math.abs(wrap180(base - config.minAngle))
-                    <= Math.abs(wrap180(base - config.maxAngle)) ? config.minAngle : config.maxAngle;
+            // Prefer the endpoint nearest the previous target until the other is clearly better.
+            // Tiny bearing changes at the back of the blind arc must not request a full sweep.
+            double preferred = Math.abs(target - config.minAngle) <= Math.abs(target - config.maxAngle)
+                    ? config.minAngle : config.maxAngle;
+            double other = preferred == config.minAngle ? config.maxAngle : config.minAngle;
+            double preferredError = Math.abs(wrap180(base - preferred));
+            double otherError = Math.abs(wrap180(base - other));
+            target = otherError + config.unreachableSwitchHysteresis < preferredError ? other : preferred;
             targetReachable = false;
         }
+    }
+
+    /** Geometry-only query: never changes target, readiness, sensors or servo outputs. */
+    public boolean isBearingReachable(double fieldBearingDegrees, double robotHeadingDegrees) {
+        if (!Double.isFinite(fieldBearingDegrees) || !Double.isFinite(robotHeadingDegrees)) return false;
+        double base = config.robotRelativeSign * wrap180(fieldBearingDegrees - robotHeadingDegrees)
+                + config.frontOffset;
+        return Double.isFinite(nearestEquivalent(base, target, config.minAngle, config.maxAngle, 360));
     }
 
     /** Reads a fresh counter/phase pair; does not move the mechanism. */
