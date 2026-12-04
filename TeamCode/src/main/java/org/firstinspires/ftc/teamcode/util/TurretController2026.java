@@ -73,12 +73,8 @@ public final class TurretController2026 {
                     servoZeroOffset, differential, frontOffset, robotRelativeSign, centerAngle,
                     settleSeconds, timeoutSeconds, maxCenterError, handoffTolerance, readyTolerance,
                     readySpeed, rateLimit, outerKp, maxTrim, fixedAngle, autonomousAngle,
-<<<<<<< HEAD
-                    encoderDisagreementDegrees, encoderDisagreementSeconds, unreachableSwitchHysteresis};
-=======
-                    encoderDisagreementDegrees, encoderDisagreementSeconds,
+                    encoderDisagreementDegrees, encoderDisagreementSeconds, unreachableSwitchHysteresis,
                     startupAnalogStableSeconds, startupAnalogTolerance, handoffConfirmSeconds};
->>>>>>> c8116c73ae1dd4874fe22b88a423ffc1bb41051f
             for (double value : values) if (!Double.isFinite(value)) return false;
             return encoderCpr > 0 && encoderRatio > 0 && servoTravel > 0 && absoluteMaxVoltage > 0
                     && Math.abs(quadSign) == 1 && Math.abs(absoluteSign) == 1
@@ -577,6 +573,27 @@ public final class TurretController2026 {
         double base = config.robotRelativeSign * wrap180(fieldBearingDegrees - robotHeadingDegrees)
                 + config.frontOffset;
         return Double.isFinite(nearestEquivalent(base, target, config.minAngle, config.maxAngle, 360));
+    }
+
+    /** Geometry only: smallest practical chassis turn that brings the goal inside turret travel. */
+    public double nearestReachableChassisHeading(double fieldBearingDegrees, double robotHeadingDegrees,
+                                                 double marginDegrees) {
+        if (!Double.isFinite(marginDegrees) || marginDegrees < 0
+                || 2 * marginDegrees >= config.maxAngle - config.minAngle)
+            throw new IllegalArgumentException("Turret chassis-assist margin must leave a nonempty travel interval");
+        if (!Double.isFinite(fieldBearingDegrees) || !Double.isFinite(robotHeadingDegrees)) return Double.NaN;
+        double min = config.minAngle + marginDegrees, max = config.maxAngle - marginDegrees;
+        double base = config.robotRelativeSign * wrap180(fieldBearingDegrees - robotHeadingDegrees)
+                + config.frontOffset;
+        if (Double.isFinite(nearestEquivalent(base, target, min, max, 360))) return robotHeadingDegrees;
+        double preferred = Math.abs(target - min) <= Math.abs(target - max) ? min : max;
+        double other = preferred == min ? max : min;
+        double preferredTurn = config.robotRelativeSign * wrap180(base - preferred);
+        double otherTurn = config.robotRelativeSign * wrap180(base - other);
+        // Match endpoint continuity: tiny noise at the blind-arc midpoint must not reverse the turn.
+        double turn = Math.abs(otherTurn) + config.unreachableSwitchHysteresis < Math.abs(preferredTurn)
+                ? otherTurn : preferredTurn;
+        return wrap180(robotHeadingDegrees + turn);
     }
 
     /** Reads a fresh counter/phase pair; does not move the mechanism. */

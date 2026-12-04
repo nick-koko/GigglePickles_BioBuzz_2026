@@ -29,6 +29,7 @@ public final class ShotTable2026Test {
         feedSnapshotAndIsolation();
         singleBallTeleopFeeding();
         aimingPermission();
+        chassisAssistControls();
         System.out.println("Passed " + checks + " unified shot-table and feed integration checks.");
     }
 
@@ -275,6 +276,30 @@ public final class ShotTable2026Test {
         sequence.update((boolean) gate.invoke(null, true, 1), feed);
         check("held trigger resumes after alignment returns", sequence.isActive() && sequence.getSequenceCount() == 2);
         sequence.cancel(); intake.stopAll();
+    }
+
+    private static void chassisAssistControls() throws Exception {
+        Method request = Pickles2026Teleop.class.getDeclaredMethod("chassisAimRequested", boolean.class,
+                boolean.class, boolean.class, boolean.class, boolean.class);
+        request.setAccessible(true);
+        check("held fire assists tracking turret", (boolean) request.invoke(null, true, false, true, false, false));
+        check("bumper pre-aim works without firing", (boolean) request.invoke(null, true, true, false, false, false));
+        check("release restores manual rotation", !(boolean) request.invoke(null, true, false, false, false, false));
+        check("stop suppresses RT assistance", !(boolean) request.invoke(null, true, false, true, true, false));
+        check("reverse suppresses RT assistance", !(boolean) request.invoke(null, true, false, true, false, true));
+        check("non-turret trigger behavior unchanged", !(boolean) request.invoke(null, false, false, true, false, false));
+        check("non-turret bumper still aims chassis", (boolean) request.invoke(null, false, true, false, false, false));
+        Method validate = Pickles2026Teleop.class.getDeclaredMethod("validateShootingFeedbackSettings");
+        validate.setAccessible(true);
+        double margin = Pickles2026Teleop.TURRET_CHASSIS_ASSIST_MARGIN_DEGREES;
+        Pickles2026Teleop.TURRET_CHASSIS_ASSIST_MARGIN_DEGREES = Double.NaN;
+        boolean rejected = false;
+        try { validate.invoke(null); }
+        catch (java.lang.reflect.InvocationTargetException expected) {
+            rejected = expected.getCause() instanceof IllegalArgumentException;
+        }
+        Pickles2026Teleop.TURRET_CHASSIS_ASSIST_MARGIN_DEGREES = margin;
+        check("invalid chassis assist settings fail Init", rejected);
     }
 
     private static void setTrackedCount(int count) throws Exception {

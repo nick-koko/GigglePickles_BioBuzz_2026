@@ -84,6 +84,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     public static boolean SHOOT_RANGE_WARNING_ONLY_WHILE_AIMING_OR_FIRING = true;
     // TeleOp feeding permission, separate from the tighter white alignment LED.
     public static double SHOOT_AIM_TOLERANCE_DEGREES = 8.0;
+    public static double TURRET_CHASSIS_ASSIST_MARGIN_DEGREES = 5.0;
     public static double LED_AIM_TOLERANCE_DEGREES = 2.0;
     public static double LED_AIM_MAX_YAW_DEGREES_PER_SECOND = 10.0;
     public static double LED_AIM_HOLD_SECONDS = 0.15;
@@ -229,7 +230,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         telemetry.addLine("Pickles 2026 ready");
         telemetry.addLine("GP1: left stick drive/strafe, right stick turn");
         if (TurretSubsystem2026.INSTANCE.usesTurretAim()) {
-            telemetry.addLine("Turret tracks the goal automatically after startup");
+            telemetry.addLine("Turret tracks automatically; hold RT or GP1 LB / GP2 RB for chassis reach assist");
         } else {
             telemetry.addLine("GP1: hold LB to aim chassis at shooting target");
         }
@@ -330,7 +331,9 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         // controls the optional shooter spin-up and range warning behavior.
         boolean aimRequested = gamepad1.left_bumper || gamepad2.right_bumper;
         boolean trackingTurret = turret.usesTurretAim();
-        boolean chassisAimActive = aimRequested && !trackingTurret;
+        boolean firingRequested = shotSequence.isTriggerPressed(gamepad1.right_trigger, gamepad2.right_trigger);
+        boolean chassisAimActive = chassisAimRequested(trackingTurret, aimRequested, firingRequested,
+                gamepad1.x || gamepad2.x, gamepad1.b || gamepad2.b || intake.isJamReversing());
         if (trackingTurret) {
             //turret.aimAt(targetX, targetY, pose.getX(), pose.getY(), pose.getHeading());
             turret.aimAtPredictive(
@@ -344,22 +347,27 @@ public class Pickles2026Teleop extends NextFTCOpMode {
                     angularVelocityRadiansPerSecond
             );
             turnMode = "TURRET TARGET / MANUAL CHASSIS";
-        } else if (chassisAimActive) {
+        }
+        if (chassisAimActive) {
             if (!automaticTurnWasActive || previousUsePedroAimPidf != USE_PEDRO_AIM_PIDF
                     || shot.nominalX != previousAimTargetX || shot.nominalY != previousAimTargetY
                     || shot.hasCalibration() != previousTableSolutionActive) {
                 headingTurnController.reset();
             }
-            commandedHeadingRadians = targetHeadingRadians - turret.getChassisAimOffsetRadians();
+            commandedHeadingRadians = trackingTurret
+                    ? turret.nearestReachableChassisHeadingRadians(targetHeadingRadians, pose.getHeading(),
+                            TURRET_CHASSIS_ASSIST_MARGIN_DEGREES)
+                    : targetHeadingRadians - turret.getChassisAimOffsetRadians();
             headingErrorRadians = normalizeRadians(commandedHeadingRadians - pose.getHeading());
-            turn = calculateAutomaticTurn(
-                    pose,
-                    commandedHeadingRadians,
-                    headingErrorRadians,
-                    angularVelocityRadiansPerSecond,
-                    AIM_TURN_KP_PER_DEGREE
-            );
-            turnMode = "SHOOT TARGET";
+            if (Double.isFinite(commandedHeadingRadians) && Double.isFinite(angularVelocityRadiansPerSecond)) {
+                turn = calculateAutomaticTurn(
+                        pose, commandedHeadingRadians, headingErrorRadians,
+                        angularVelocityRadiansPerSecond, AIM_TURN_KP_PER_DEGREE);
+                turnMode = trackingTurret ? "TURRET REACH ASSIST" : "SHOOT TARGET";
+            } else {
+                chassisAimActive = false;
+                turnMode = "MANUAL / INVALID AIM";
+            }
         } /* else if (ENABLE_DPAD_TURNING) {
             if (gamepad1.dpad_up) {
                 commandedHeadingRadians =
@@ -393,6 +401,8 @@ public class Pickles2026Teleop extends NextFTCOpMode {
             }
         } */
 
+        telemetry.addData("Chassis aim assist", "%s / heading %.1f deg",
+                turnMode, Math.toDegrees(commandedHeadingRadians));
         automaticTurnWasActive = chassisAimActive;
         previousUsePedroAimPidf = USE_PEDRO_AIM_PIDF;
         // Smoothly changing table offsets must not re-prime Pedro's PIDF every loop.
@@ -470,8 +480,6 @@ public class Pickles2026Teleop extends NextFTCOpMode {
                 ), selectedFeedPowers(shot)
         );
 
-        boolean firingRequested = shotSequence.isTriggerPressed(
-                gamepad1.right_trigger, gamepad2.right_trigger);
         boolean rangeWarning = SHOOT_RANGE_WARNINGS_ENABLED && (!distanceValid || tooClose || tooFar)
                 && (!SHOOT_RANGE_WARNING_ONLY_WHILE_AIMING_OR_FIRING
                 || aimRequested || firingRequested || shotSequence.isActive());
@@ -769,6 +777,11 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         );
     }
 
+    static boolean chassisAimRequested(boolean trackingTurret, boolean aimBumper, boolean fireTrigger,
+                                        boolean stopHeld, boolean reverseHeld) {
+        return aimBumper || (trackingTurret && fireTrigger && !stopHeld && !reverseHeld);
+    }
+
     static boolean shootingAimAllowsFeed(boolean reachable, double errorDegrees) {
         return reachable && Double.isFinite(errorDegrees)
                 && Double.isFinite(SHOOT_AIM_TOLERANCE_DEGREES)
@@ -777,6 +790,12 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     }
 
     private static void validateShootingFeedbackSettings() {
+        if (!Double.isFinite(TURRET_CHASSIS_ASSIST_MARGIN_DEGREES)
+                || TURRET_CHASSIS_ASSIST_MARGIN_DEGREES < 0
+                || (TurretSubsystem2026.MODE == org.firstinspires.ftc.teamcode.util.TurretController2026.Mode.TRACKING
+                && 2 * TURRET_CHASSIS_ASSIST_MARGIN_DEGREES >= TurretSubsystem2026.MAX_ANGLE_DEGREES
+                - TurretSubsystem2026.MIN_ANGLE_DEGREES))
+            throw new IllegalArgumentException("TURRET_CHASSIS_ASSIST_MARGIN_DEGREES must leave usable turret travel");
         if (!Double.isFinite(SHOOT_AIM_TOLERANCE_DEGREES)
                 || SHOOT_AIM_TOLERANCE_DEGREES <= 0 || SHOOT_AIM_TOLERANCE_DEGREES > 180)
             throw new IllegalArgumentException("SHOOT_AIM_TOLERANCE_DEGREES must be finite and in (0, 180]");

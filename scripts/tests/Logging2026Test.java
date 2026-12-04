@@ -154,7 +154,8 @@ public final class Logging2026Test {
         configField.setAccessible(true);controllerField.setAccessible(true);
         Object originalConfig=configField.get(turret),originalController=controllerField.get(turret);
         boolean enabled=TurretSubsystem2026.ENABLE_PREDICTIVE_AIM;
-        double va=TurretSubsystem2026.PREDICTIVE_VELOCITY_ALPHA,ra=TurretSubsystem2026.PREDICTIVE_ROTATION_ALPHA;
+        double va=TurretSubsystem2026.PREDICTIVE_VELOCITY_TAU_SECONDS,ra=TurretSubsystem2026.PREDICTIVE_ROTATION_TAU_SECONDS;
+        double ca=TurretSubsystem2026.PREDICTIVE_CORRECTION_TAU_SECONDS;
         double tl=TurretSubsystem2026.TRANSLATION_LOOKAHEAD_SECONDS,rl=TurretSubsystem2026.ROTATION_LOOKAHEAD_SECONDS;
         try {
             configField.set(turret,c);controllerField.set(turret,controller);
@@ -163,13 +164,25 @@ public final class Logging2026Test {
             check("disabled prediction logs instantaneous aim",turret.getInstantAimDegrees()==-90
                     && turret.getPredictedAimDegrees()==-90 && !turret.wasPredictiveAimApplied());
             TurretSubsystem2026.ENABLE_PREDICTIVE_AIM=true;
-            TurretSubsystem2026.PREDICTIVE_VELOCITY_ALPHA=TurretSubsystem2026.PREDICTIVE_ROTATION_ALPHA=1;
-            TurretSubsystem2026.TRANSLATION_LOOKAHEAD_SECONDS=.5;TurretSubsystem2026.ROTATION_LOOKAHEAD_SECONDS=.2;
-            turret.aimAtPredictive(0,100,0,0,0,10,0,.1);
-            check("cached lead reflects actual calculation",turret.getTranslationLeadX()==5 && turret.getTranslationLeadY()==0
-                    && Math.abs(turret.getRotationLeadDegrees()-Math.toDegrees(.02))<1e-9);
+            TurretSubsystem2026.PREDICTIVE_VELOCITY_TAU_SECONDS=TurretSubsystem2026.PREDICTIVE_ROTATION_TAU_SECONDS=0;
+            TurretSubsystem2026.PREDICTIVE_CORRECTION_TAU_SECONDS=0;
+            TurretSubsystem2026.TRANSLATION_LOOKAHEAD_SECONDS=.06;TurretSubsystem2026.ROTATION_LOOKAHEAD_SECONDS=0;
+            Method sample=turret.getClass().getDeclaredMethod("aimAtPredictive",double.class,double.class,
+                    double.class,double.class,double.class,double.class,double.class,double.class,double.class);
+            sample.setAccessible(true);
+            sample.invoke(turret,0.,100.,0.,0.,0.,10.,0.,.1,1.);
+            sample.invoke(turret,0.,100.,0.,0.,0.,10.,0.,.1,1.02);
+            check("cached lead reflects gentle soft-deadband calculation",Math.abs(turret.getTranslationLeadX()-.48)<1e-9
+                    && turret.getTranslationLeadY()==0 && turret.getRotationLeadDegrees()==0);
             check("logged predictive target matches actual controller target",turret.wasPredictiveAimApplied()
                     && Math.abs(turret.getPredictedAimDegrees()-controller.getTarget())<1e-9);
+            sample.invoke(turret,0.,100.,0.,0.,0.,-10.,0.,.1,1.04);
+            check("lead cannot push ordinary reachable aim outside travel", !turret.wasPredictiveAimApplied()
+                    && controller.isTargetReachable() && Math.abs(controller.getTarget()+90)<1e-9
+                    && turret.getTranslationLeadX()==0);
+            sample.invoke(turret,100.,0.,0.,0.,0.,0.,10.,.1,1.06);
+            check("ordinary unreachable aim receives no prediction", !turret.wasPredictiveAimApplied()
+                    && !controller.isTargetReachable() && turret.getTranslationLeadY()==0);
             TurretSubsystem2026.ENABLE_PREDICTIVE_AIM=false;
             turret.aimAtPredictive(0,100,0,0,0,10,0,.1);
             check("disabled prediction clears stale lead",turret.getTranslationLeadX()==0 && turret.getRotationLeadDegrees()==0
@@ -178,7 +191,8 @@ public final class Logging2026Test {
         } finally {
             configField.set(turret,originalConfig);controllerField.set(turret,originalController);
             TurretSubsystem2026.ENABLE_PREDICTIVE_AIM=enabled;
-            TurretSubsystem2026.PREDICTIVE_VELOCITY_ALPHA=va;TurretSubsystem2026.PREDICTIVE_ROTATION_ALPHA=ra;
+            TurretSubsystem2026.PREDICTIVE_VELOCITY_TAU_SECONDS=va;TurretSubsystem2026.PREDICTIVE_ROTATION_TAU_SECONDS=ra;
+            TurretSubsystem2026.PREDICTIVE_CORRECTION_TAU_SECONDS=ca;
             TurretSubsystem2026.TRANSLATION_LOOKAHEAD_SECONDS=tl;TurretSubsystem2026.ROTATION_LOOKAHEAD_SECONDS=rl;
         }
     }

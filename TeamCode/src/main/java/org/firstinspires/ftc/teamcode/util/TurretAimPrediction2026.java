@@ -33,10 +33,11 @@ public final class TurretAimPrediction2026 {
 
     private double lastTime = Double.NaN;
     private double vx, vy, omega, correction;
+    private double translationLeadX, translationLeadY, rotationLeadDegrees;
 
-    public void reset() { lastTime = Double.NaN; vx = vy = omega = correction = 0; }
+    public void reset() { lastTime = Double.NaN; vx = vy = omega = 0; clearCorrection(); }
     /** Keep velocity observations, but don't retain a correction rejected by turret travel limits. */
-    public void clearCorrection() { correction = 0; }
+    public void clearCorrection() { correction = translationLeadX = translationLeadY = rotationLeadDegrees = 0; }
 
     public Aim calculate(double now, double targetX, double targetY, double robotX, double robotY,
                          double headingRadians, double velocityX, double velocityY, double angularVelocity,
@@ -95,9 +96,14 @@ public final class TurretAimPrediction2026 {
         double maxStep = settings.correctionRateDegreesPerSecond * dt;
         correction += clip(smoothed - correction, -maxStep, maxStep);
         correction = clip(correction, -settings.maxCorrectionDegrees, settings.maxCorrectionDegrees);
+        translationLeadX = leadX; translationLeadY = leadY; rotationLeadDegrees = headingLead;
         return new Aim(bearing, heading, correction);
     }
 
+    // Cached geometric lookahead before angular correction smoothing; no extra sensor reads.
+    public double getTranslationLeadX() { return translationLeadX; }
+    public double getTranslationLeadY() { return translationLeadY; }
+    public double getRotationLeadDegrees() { return rotationLeadDegrees; }
     public double getFilteredVelocityX() { return vx; }
     public double getFilteredVelocityY() { return vy; }
     public double getFilteredAngularVelocity() { return omega; }

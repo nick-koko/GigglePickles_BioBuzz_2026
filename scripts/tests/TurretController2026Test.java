@@ -16,6 +16,7 @@ public final class TurretController2026Test {
         invalidHandoffs();
         initResetAndStop();
         aimingAndLimits();
+        chassisReachAssistance();
         calibrationFailures();
         encoderFallback();
         benchCalibrationFallback();
@@ -216,6 +217,57 @@ public final class TurretController2026Test {
         TurretController2026 fixedRear = new TurretController2026(Mode.FIXED, rear, hr, 0);
         close("rear fixed chassis aim offset", -180, fixedRear.getFixedRobotRelativeHeading());
     }
+
+    private static void chassisReachAssistance() {
+        Config rear = new Config(); rear.frontOffset = 180; rear.minAngle = -90; rear.maxAngle = 90;
+        FakeHardware hardware = new FakeHardware(rear);
+        TurretController2026 turret = calibrated(rear, hardware);
+        close("reachable rear target needs no chassis turn", 0, turret.nearestReachableChassisHeading(180, 0, 5));
+        close("front target needs 95 degrees rather than a full reversal", -95,
+                turret.nearestReachableChassisHeading(0, 0, 5));
+        close("travel edge receives five-degree interior margin", -5,
+                turret.nearestReachableChassisHeading(90, 0, 5));
+        int writes = hardware.writes;
+        double originalTarget = turret.getTarget();
+        hardware.encodersForbidden = true;
+        for (double sign : new double[]{-1, 1}) {
+            rear.robotRelativeSign = sign;
+            for (double offset : new double[]{0, 180}) {
+                rear.frontOffset = offset;
+                for (double heading = -179; heading < 180; heading += 30) {
+                    for (double bearing = -180; bearing < 180; bearing += 15) {
+                        double next = turret.nearestReachableChassisHeading(bearing, heading, 5);
+                        double mechanical = sign * wrapped(bearing - next) + offset;
+                        boolean inside = false;
+                        for (int k = -2; k <= 2; k++)
+                            inside |= mechanical + 360 * k >= -85 - 1e-8 && mechanical + 360 * k <= 85 + 1e-8;
+                        check("assisted heading leaves target inside margin", inside);
+                        check("assisted heading remains geometrically reachable", turret.isBearingReachable(bearing, next));
+                        double currentMechanical = sign * wrapped(bearing - heading) + offset;
+                        boolean currentlyInside = false;
+                        for (int k = -2; k <= 2; k++)
+                            currentlyInside |= currentMechanical + 360 * k >= -85 && currentMechanical + 360 * k <= 85;
+                        if (currentlyInside) close("already reachable does not recenter chassis", heading, next);
+                        else {
+                            double shortest = Math.min(Math.abs(wrapped(currentMechanical + 85)),
+                                    Math.abs(wrapped(currentMechanical - 85)));
+                            check("turn is shortest except endpoint hysteresis", Math.abs(wrapped(next - heading))
+                                    <= shortest + rear.unreachableSwitchHysteresis + 1e-8);
+                        }
+                    }
+                }
+            }
+        }
+        check("geometry assist performs no servo writes", writes == hardware.writes);
+        close("geometry assist never changes turret target", originalTarget, turret.getTarget());
+        check("invalid pose has no chassis goal", Double.isNaN(turret.nearestReachableChassisHeading(Double.NaN, 0, 5)));
+        boolean rejected = false;
+        try { turret.nearestReachableChassisHeading(0, 0, 90); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        check("invalid margin rejected", rejected);
+    }
+
+    private static double wrapped(double degrees) { return ((degrees + 180) % 360 + 360) % 360 - 180; }
 
     private static void calibrationFailures() {
         Config c = new Config();
