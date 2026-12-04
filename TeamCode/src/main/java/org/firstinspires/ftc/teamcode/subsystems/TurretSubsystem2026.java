@@ -240,7 +240,7 @@ public final class TurretSubsystem2026 implements Subsystem {
                 ? controller.getFixedRobotRelativeHeading() : CHASSIS_ONLY_SHOOTER_HEADING_DEGREES);
     }
 
-    /** Save before stopping; this samples current counts, not the last loop's measured angle. */
+    /** Publishes the last coherent loop sample without reading hardware during Stop. */
     public void saveAutonomousHandoff() {
         GlobalRobotData.endAutonTurret2026 = controller.snapshot();
     }

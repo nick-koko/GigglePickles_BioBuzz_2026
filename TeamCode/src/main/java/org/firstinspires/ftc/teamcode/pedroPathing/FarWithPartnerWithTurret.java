@@ -1,0 +1,1169 @@
+package org.firstinspires.ftc.teamcode.pedroPathing;
+
+import com.bylazar.configurables.annotations.Configurable;
+import com.pedropathing.geometry.BezierCurve;
+import com.pedropathing.geometry.BezierLine;
+import com.pedropathing.geometry.Pose;
+import com.pedropathing.paths.HeadingInterpolator;
+import com.pedropathing.paths.Path;
+import com.pedropathing.paths.PathChain;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+
+import org.firstinspires.ftc.teamcode.GlobalRobotData;
+import org.firstinspires.ftc.teamcode.subsystems.shot.ShotTable;
+import org.firstinspires.ftc.teamcode.util.AutonomousHandoff2026;
+import org.firstinspires.ftc.teamcode.util.HiveUpWait2026;
+import org.firstinspires.ftc.teamcode.util.HiveFaceHistory2026.Face;
+import org.firstinspires.ftc.teamcode.logging.RobotLogging2026;
+import org.firstinspires.ftc.teamcode.subsystems.AutonomousShooterRpm2026;
+import org.firstinspires.ftc.teamcode.subsystems.AutonomousShotCoordinator2026;
+import org.firstinspires.ftc.teamcode.subsystems.AutonomousShooterStartup2026;
+import org.firstinspires.ftc.teamcode.subsystems.FlowerIntakeSubsystem2026;
+import org.firstinspires.ftc.teamcode.subsystems.HiveVisionSubsystem2026;
+import org.firstinspires.ftc.teamcode.subsystems.IntakeWithSensorsSubsystem2026;
+import org.firstinspires.ftc.teamcode.subsystems.LEDControlSubsystem2026;
+import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem2026;
+import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem2026;
+import org.firstinspires.ftc.teamcode.subsystems.ShotSequenceController2026;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+
+import dev.nextftc.core.commands.Command;
+import dev.nextftc.core.commands.conditionals.IfElseCommand;
+import dev.nextftc.core.commands.delays.Delay;
+import dev.nextftc.core.commands.delays.WaitUntil;
+import dev.nextftc.core.commands.groups.ParallelGroup;
+import dev.nextftc.core.commands.groups.SequentialGroup;
+import dev.nextftc.core.commands.utility.InstantCommand;
+import dev.nextftc.core.components.SubsystemComponent;
+import dev.nextftc.extensions.pedro.FollowPath;
+import dev.nextftc.extensions.pedro.PedroComponent;
+import dev.nextftc.ftc.NextFTCOpMode;
+import dev.nextftc.ftc.components.BulkReadComponent;
+
+/**
+ * Far-side partner strategies with a rear-zero tracking turret.
+ * Owner: BioBuzz autonomous/pathing. File guide: doc/file-guides/FarWithPartnerWithTurret.md.
+ *
+ * <p>Init selection on gamepad 1:</p>
+ * <ul>
+ *     <li>Dpad down (default): far shot after the delay, far flower, far shot,
+ *     park.</li>
+ *     <li>Dpad up: partner only shoots preloads and parks. After the two far
+ *     shots, drive through the middle to the garden, close shot, near flower,
+ *     close shot (skipped if it is too late), park.</li>
+ *     <li>Dpad left/right: first-shot delay after Start, 1 second per press.
+ *     The far goal only opens after the hive tips, so the far shots wait.</li>
+ * </ul>
+ */
+@Configurable
+@Autonomous(name = "Start Far With Partner With Turret", group = "Comp")
+public class FarWithPartnerWithTurret extends NextFTCOpMode {
+    private final AutonomousHandoff2026 autonHandoff = new AutonomousHandoff2026();
+
+    // False preserves the tested fixed targets. True follows TeleOp's live regression/targets.
+    public static boolean USE_DISTANCE_BASED_RPM = false;
+    // Shared TeleOp RPM/feed map takes priority over regression; independent of ShotTable.ENABLED.
+    public static boolean USE_SHOT_MAP = true;
+
+    public static double SHOOTER_PRELOAD_RPM = AutonomousShooterRpm2026.DEFAULT_FAR_RPM;
+    public static boolean USE_FIRST_SHOT_LOW_RPM_OVERRIDE = false;
+    // Fixed targets for later volleys, selected by the shooting waypoint.
+    public static double SHOOTER_FLYWHEEL_RPM_CLOSE = AutonomousShooterRpm2026.DEFAULT_CLOSE_RPM;
+    public static double SHOOTER_FLYWHEEL_RPM_FAR = AutonomousShooterRpm2026.DEFAULT_FAR_RPM;
+    // Optional minimum wait from shooter start, alongside RPM readiness.
+    public static double SHOOTER_SPINUP_SECONDS = 0.0;
+    public static double FLOWERY_WAIT_SECONDS = 1.0;
+    // Maximum time for the full approach, including throughHive; collection wait follows.
+    public static double GARDEN_APPROACH_TIMEOUT_SECONDS = 4.5;
+    public static double GARDEN_SLOW_START = 0.75;
+    public static double GARDEN_SLOW_POWER = 0.40;
+
+    public static double GARDEN_INTAKE_WAIT_SECONDS = 1.0;
+    public static double GARDEN_RETRY_WAIT_SECONDS = 0.5;
+    public static double GARDEN_BACKUP_POWER = 0.5;
+    public static double GARDEN_BACKUP_TIMEOUT_SECONDS = 1.0;
+    public static double GARDEN_RETURN_TIMEOUT_SECONDS = 1.5;
+
+    public static double DEFAULT_FIRST_SHOT_DELAY_SECONDS = 10.0;
+    public static double FIRST_SHOT_DELAY_STEP_SECONDS = 1.0;
+    public static double MAX_FIRST_SHOT_DELAY_SECONDS = 25.0;
+    // These apply only if waitForHiveUpOrPartnerTimeout() replaces the opening timer below.
+    public static boolean USE_HIVE_VISION_WAIT = true;
+    public static double HIVE_UP_SETTLE_SECONDS = 0.30;
+
+    // After the near flower pickup, the final close shot is only attempted if
+    // fewer than this many seconds have passed since Start. Otherwise park.
+    public static double LATEST_FINAL_CLOSE_SHOT_START_SECONDS = 21.0;
+
+    public static double TURRET_AIM_MAX_WAIT_SECONDS = 0.75;
+    public static double AUTON_DURATION_SECONDS = 30.0;
+    public static double PARK_TIME_REMAINING_SECONDS = 3.0;
+    public static double FLOWER_RETREAT_INCHES = 6.0;
+    public static double FLOWER_RAISE_CLEARANCE_INCHES = 4.0;
+
+    private static final int FULL_BALL_COUNT = 4;
+
+    // -------------------------------------------------------------------------
+    // PEDRO VISUALIZER POSES
+    // -------------------------------------------------------------------------
+    private final PoseFactory poseFactory = PoseFactory.degrees();
+
+    private final Pose start = poseFactory.of(63, 134, 90);
+    private final Pose farShootingFromStart = poseFactory.of(35, 120, 125);
+    private final Pose farShootingFromStartControl1 = poseFactory.of(61.42, 112, 0);
+    private final Pose farShootingFromStartControl2 = poseFactory.of(45, 112, 0);
+    private final Pose flowerfar = poseFactory.of(46.72, 128.8, 90);
+    private final Pose flowerfarControl1 = poseFactory.of(46.3382, 101.403, 0);
+    private final Pose flowerfarSegment1Start = poseFactory.of(46.72, 128.8, 125);
+    private final Pose flowerfarSegment1End = poseFactory.of(46.72, 128.8, 90);
+    private final Pose flowerfarSegment2Start = poseFactory.of(46.72, 128.8, 90);
+    private final Pose flowerfarSegment2End = poseFactory.of(46.72, 128.8, 90);
+    private final Pose flowerRetreat = poseFactory.of(46.72, 122.8, 90);
+    private final Pose throughHive = poseFactory.of(59.3063, 35.3987, -90);
+    private final Pose throughHiveControl1 = poseFactory.of(68.3998, 120.9034, 0);
+    private final Pose throughHiveControl2 = poseFactory.of(58.2524, 48.7004, 0);
+    private final Pose gardenFromHive = poseFactory.of(7.5, 6.33, 270);
+    private final Pose gardenFromHiveControl1 = poseFactory.of(31.5941, 24.4275, 0);
+    private final Pose gardenFromHiveControl2 = poseFactory.of(9.9048, 21.8446, 0);
+    private final Pose gardenBackup = poseFactory.of(7.5532, 13.3203, 270);
+    private final Pose gardenReturn = poseFactory.of(7.5, 6.33, 270);
+    private final Pose closeShoot2Start = poseFactory.of(7.5, 6.33, 270);
+    private final Pose closeShoot2 = poseFactory.of(42.924, 14.3419, 247);
+    private final Pose closeShoot2Control1 = poseFactory.of(11.0166, 33.287, 0);
+    private final Pose flowerNearFromClose = poseFactory.of(14, 45.633, 180);
+    private final Pose flowerNearFromCloseControl1 = poseFactory.of(48.1286, 20.3037, 0);
+    private final Pose flowerNearFromCloseControl2 = poseFactory.of(36.8512, 49.0427, 0);
+    private final Pose flowerNearFromCloseSegment1Start = poseFactory.of(14, 45.633, 247);
+    private final Pose flowerNearFromCloseSegment1End = poseFactory.of(14, 45.633, 180);
+    private final Pose flowerNearFromCloseSegment2Start = poseFactory.of(14, 45.633, 180);
+    private final Pose flowerNearFromCloseSegment2End = poseFactory.of(14, 45.633, 180);
+    private final Pose flowerNearFromCloseSegment3Heading = poseFactory.of(14, 45.633, 180);
+    private final Pose closeShoot3FromFlowerNearStart = poseFactory.of(14, 45.633, 180);
+    private final Pose closeShoot3FromFlowerNear = poseFactory.of(42.924, 14.3419, 247);
+    private final Pose closeShoot3FromFlowerNearControl1 = poseFactory.of(36.8512, 30, 0);
+    // The partner parks in the rear of the box (around 13, 95), so parking from
+    // the close side loops out around it and comes in from above.
+    private final Pose farParkingFromClose = poseFactory.of(13, 119, 360);
+    private final Pose farParkingFromCloseControl1 = poseFactory.of(16.5461, 62.3115, 0);
+    private final Pose farParkingFromCloseControl2 = poseFactory.of(55.3972, 129.1871, 0);
+    private final Pose flowerNearClear = poseFactory.of(20, 45.633, 180);
+    private final Pose farParkingFromFlowerNear = poseFactory.of(13, 119, 0);
+    private final Pose farParkingFromFlowerNearControl1 = poseFactory.of(32, 55, 0);
+    private final Pose farParkingFromFlowerNearControl2 = poseFactory.of(55.3972, 129.1871, 0);
+    private final Pose farParkingFromFlowerNearSegment2Start = poseFactory.of(13, 119, 90);
+    private final Pose farParkingFromFlowerNearSegment2End = poseFactory.of(13, 119, 0);
+    private final Pose farParking = poseFactory.of(13, 119, 0);
+
+    private final Pose throughHiveSegment1Start = poseFactory.of(59.3063, 35.3987, 90);
+    private final Pose throughHiveSegment1End = poseFactory.of(59.3063, 35.3987, 290);
+    private final Pose throughHiveSegment3Heading = poseFactory.of(59.3063, 35.3987, 270);
+    private final Pose farParkingFromCloseSegment1Start = poseFactory.of(13, 119, 247);
+    private final Pose farParkingFromCloseSegment1End = poseFactory.of(13, 119, 0);
+
+    public Path farShootingFromStart() {
+        return Paths.curve(start, farShootingFromStartControl1, farShootingFromStartControl2, farShootingFromStart).linear(start, farShootingFromStart);
+    }
+
+    public Path flowerfar() {
+        return Paths.curve(farShootingFromStart, flowerfarControl1, flowerfar).heading(Interpolator.piecewise().until(0.5, Interpolator.linear(flowerfarSegment1Start, flowerfarSegment1End)).until(1, Interpolator.linear(flowerfarSegment2Start, flowerfarSegment2End)));
+    }
+
+    public Path flowerRetreat() {
+        return Paths.line(flowerfar, flowerRetreat).constant(flowerRetreat);
+    }
+
+    public Path throughHive() {
+        return Paths.curve(flowerRetreat, throughHiveControl1, throughHiveControl2, throughHive).heading(Interpolator.piecewise().until(0.1673, Interpolator.linear(throughHiveSegment1Start, throughHiveSegment1End)).until(0.9674, Interpolator.tangent).until(1, Interpolator.constant(throughHiveSegment3Heading)));
+    }
+
+    public Path gardenFromHive() {
+        return Paths.curve(throughHive, gardenFromHiveControl1, gardenFromHiveControl2, gardenFromHive).constant(gardenFromHive);
+    }
+
+    public Path gardenBackup() {
+        return Paths.line(gardenFromHive, gardenBackup).constant(gardenBackup);
+    }
+
+    public Path gardenReturn() {
+        return Paths.line(gardenBackup, gardenReturn).constant(gardenReturn);
+    }
+
+    public Path closeShoot2() {
+        return Paths.curve(closeShoot2Start, closeShoot2Control1, closeShoot2).linear(closeShoot2Start, closeShoot2);
+    }
+
+    public Path flowerNearFromClose() {
+        return Paths.curve(closeShoot2, flowerNearFromCloseControl1, flowerNearFromCloseControl2, flowerNearFromClose).heading(Interpolator.piecewise().until(0.2095, Interpolator.linear(flowerNearFromCloseSegment1Start, flowerNearFromCloseSegment1End)).until(0.7896, Interpolator.linear(flowerNearFromCloseSegment2Start, flowerNearFromCloseSegment2End)).until(1, Interpolator.constant(flowerNearFromCloseSegment3Heading)));
+    }
+
+    public Path closeShoot3FromFlowerNear() {
+        return Paths.curve(closeShoot3FromFlowerNearStart, closeShoot3FromFlowerNearControl1, closeShoot3FromFlowerNear).linear(closeShoot3FromFlowerNearStart, closeShoot3FromFlowerNear);
+    }
+
+    public Path farParkingFromClose() {
+        return Paths.curve(closeShoot3FromFlowerNear, farParkingFromCloseControl1, farParkingFromCloseControl2, farParkingFromClose).heading(Interpolator.piecewise().until(1, Interpolator.linear(farParkingFromCloseSegment1Start, farParkingFromCloseSegment1End)));
+    }
+
+    public Path flowerNearRetreat() {
+        return Paths.line(flowerNearFromClose, flowerNearClear).constant(flowerNearClear);
+    }
+
+    public Path farParkingFromFlowerNear() {
+        return Paths.curve(flowerNearClear, farParkingFromFlowerNearControl1, farParkingFromFlowerNearControl2, farParkingFromFlowerNear).heading(Interpolator.piecewise().until(0.5, Interpolator.tangent).until(1, Interpolator.linear(farParkingFromFlowerNearSegment2Start, farParkingFromFlowerNearSegment2End)));
+    }
+
+    public Path farParking() {
+        return Paths.line(flowerRetreat, farParking).linear(flowerRetreat, farParking);
+    }
+
+    // -------------------------------------------------------------------------
+    // PEDRO VISUALIZER PATH FIELDS
+    // -------------------------------------------------------------------------
+    private PathChain farShootingFromStartPath;
+    private PathChain flowerfarPath;
+    private PathChain gardenThroughHivePath;
+    private PathChain gardenBackupPath;
+    private PathChain gardenReturnPath;
+    private PathChain closeshoot2Path;
+    private PathChain flowerNearFromClosePath;
+    private PathChain closeShoot3FromFlowerNearPath;
+    private PathChain farParkingPath;
+    private PathChain farParkingFromClosePath;
+    private PathChain farParkingFromFlowerNearPath;
+
+    private boolean autonStarted;
+    private int loggedHiveStateChanges;
+    private boolean partnerOnlyShootsPreloads;
+    private double firstShotDelaySeconds;
+    private boolean previousDpadLeft;
+    private boolean previousDpadRight;
+    private long startPressedNanos;
+    private long turretAimWaitStartedNanos;
+    private Command runningAutonomous;
+
+    private enum AutonStage {
+        READY,
+        SPIN_UP,
+        WAIT_FOR_PARTNER,
+        SHOOT_PRELOADS,
+        DRIVE_TO_FLOWER,
+        COLLECT,
+        DRIVE_TO_GARDEN,
+        GARDEN_RETRY,
+        DRIVE_TO_SHOOT,
+        SHOOT,
+        PARK,
+        DONE
+    }
+
+    private AutonStage autonStage = AutonStage.READY;
+    private long stageStartNanos;
+    private final ShotSequenceController2026 shotSequence =
+            new ShotSequenceController2026();
+    private final AutonomousShooterRpm2026 shooterRpm = new AutonomousShooterRpm2026();
+    private final AutonomousShooterStartup2026 startupReady = new AutonomousShooterStartup2026();
+    private final HiveUpWait2026 farHiveWait = new HiveUpWait2026();
+    private final RobotLogging2026 logging = new RobotLogging2026();
+    private final AutonomousShotCoordinator2026 autonomousShots =
+            new AutonomousShotCoordinator2026(shotSequence, shooterRpm, logging);
+
+    public FarWithPartnerWithTurret() {
+        addComponents(
+                new PedroComponent(Constants::createFollower),
+                new SubsystemComponent(
+                        ShooterSubsystem2026.INSTANCE,
+                        IntakeWithSensorsSubsystem2026.INSTANCE,
+                        LEDControlSubsystem2026.INSTANCE,
+                        FlowerIntakeSubsystem2026.INSTANCE,
+                        TurretSubsystem2026.INSTANCE,
+                        HiveVisionSubsystem2026.INSTANCE
+                ),
+                BulkReadComponent.INSTANCE
+        );
+    }
+
+    @Override
+    public void onInit() {
+        autonHandoff.reset();
+        if (!TurretSubsystem2026.INSTANCE.usesTurretAim()) {
+            throw new IllegalArgumentException("FarWithPartnerWithTurret requires turret MODE=TRACKING");
+        }
+        validateTimingConfiguration();
+        flowerRaisePending = false;
+        runningAutonomous = null;
+        AutonomousShooterRpm2026.validateConfiguration(USE_SHOT_MAP);
+        logging.registerConfigurationClass(ShotTable.class);
+        HiveVisionSubsystem2026.INSTANCE.setRobotYSupplier(() -> PedroComponent.follower().getPose().getY());
+        AutonomousShooterStartup2026.validateConfiguration(SHOOTER_SPINUP_SECONDS);
+        startupReady.reset();
+        logging.registerConfigurationClass(AutonomousShooterStartup2026.class);
+        shooterRpm.reset(SHOOTER_PRELOAD_RPM, USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
+        TurretSubsystem2026.INSTANCE.prepareAutonomous();
+        autonStarted = false;
+        partnerOnlyShootsPreloads = false;
+        firstShotDelaySeconds = DEFAULT_FIRST_SHOT_DELAY_SECONDS;
+        HiveUpWait2026.validateSettings(firstShotDelaySeconds, HIVE_UP_SETTLE_SECONDS);
+        farHiveWait.reset();
+        previousDpadLeft = false;
+        previousDpadRight = false;
+        startPressedNanos = 0L;
+        autonStage = AutonStage.READY;
+        stageStartNanos = 0L;
+        LEDControlSubsystem2026.INSTANCE.clearStagePulse();
+        GlobalRobotData.allianceSide = GlobalRobotData.COLOR.RED;
+
+        // Clear any handoff left from an earlier run. This autonomous publishes
+        // a fresh final pose only after Play has actually been pressed.
+        GlobalRobotData.hasAutonRun = false;
+        GlobalRobotData.endAutonPose = null;
+        GlobalRobotData.endAutonBallCount = -1;
+
+        ShooterSubsystem2026.INSTANCE.stop();
+        IntakeWithSensorsSubsystem2026.INSTANCE.stopAll();
+        FlowerIntakeSubsystem2026.INSTANCE.moveUp();
+        shotSequence.reset();
+
+        PedroComponent.follower().setStartingPose(start);
+        buildPaths();
+    }
+
+    private void buildPaths() {
+        farShootingFromStartPath = PedroComponent.follower().pathBuilder()
+                .addPath(farShootingFromStart())
+                .build();
+
+        flowerfarPath = PedroComponent.follower().pathBuilder()
+                .addPath(flowerfar())
+                .build();
+
+        gardenThroughHivePath = PedroComponent.follower().pathBuilder()
+                .addPath(flowerRetreat())
+                .addPath(throughHive())
+                .addPath(gardenFromHive())
+                .addParametricCallback(GARDEN_SLOW_START, () ->
+                        PedroComponent.follower().setMaxPowerScaling(GARDEN_SLOW_POWER))
+                .build();
+
+        gardenBackupPath = PedroComponent.follower().pathBuilder()
+                .addPath(gardenBackup())
+                .build();
+
+        gardenReturnPath = PedroComponent.follower().pathBuilder()
+                .addPath(gardenReturn())
+                .build();
+
+        closeshoot2Path = PedroComponent.follower().pathBuilder()
+                .addPath(closeShoot2())
+                .build();
+
+        flowerNearFromClosePath = PedroComponent.follower().pathBuilder()
+                .addPath(flowerNearFromClose())
+                .build();
+
+        closeShoot3FromFlowerNearPath = PedroComponent.follower().pathBuilder()
+                .addPath(closeShoot3FromFlowerNear())
+                .build();
+
+        farParkingPath = PedroComponent.follower().pathBuilder()
+                .addPath(flowerRetreat())
+                .addPath(farParking())
+                .build();
+
+        farParkingFromClosePath = PedroComponent.follower().pathBuilder()
+                .addPath(farParkingFromClose())
+                .build();
+
+        farParkingFromFlowerNearPath = PedroComponent.follower().pathBuilder()
+                .addPath(flowerNearRetreat())
+                .addPath(farParkingFromFlowerNear())
+                .build();
+    }
+
+    /**
+     * Temporary Pedro 2 compatibility shim for pose declarations exported by
+     * the Pedro 3 visualizer. When this project moves to Pedro 3, delete this
+     * nested class and import com.pedropathing.api.PoseFactory instead.
+     */
+    private static final class PoseFactory {
+        private static PoseFactory degrees() {
+            return new PoseFactory();
+        }
+
+        private Pose of(double x, double y, double headingDegrees) {
+            return new Pose(x, y, Math.toRadians(headingDegrees));
+        }
+
+        private Pose of(double x, double y) {
+            return new Pose(x, y);
+        }
+    }
+
+    /**
+     * Temporary Pedro 2 compatibility wrapper for path methods exported by the
+     * Pedro 3 visualizer. Delete this class and curve()/line() when upgrading.
+     */
+    private static final class CompatiblePath extends Path {
+        private CompatiblePath(BezierCurve curve) {
+            super(curve);
+        }
+
+        private CompatiblePath(BezierLine line) {
+            super(line);
+        }
+
+        private CompatiblePath linear(Pose startPose, Pose endPose) {
+            setLinearHeadingInterpolation(
+                    startPose.getHeading(),
+                    endPose.getHeading()
+            );
+            return this;
+        }
+
+        private CompatiblePath reverseTangent() {
+            setTangentHeadingInterpolation();
+            reverseHeadingInterpolation();
+            return this;
+        }
+
+        private CompatiblePath tangent() {
+            setTangentHeadingInterpolation();
+            return this;
+        }
+
+        private CompatiblePath constant(Pose headingPose) {
+            setConstantHeadingInterpolation(headingPose.getHeading());
+            return this;
+        }
+
+        private CompatiblePath heading(HeadingInterpolator interpolator) {
+            setHeadingInterpolation(interpolator);
+            return this;
+        }
+
+        private CompatiblePath heading(Interpolator.Piecewise piecewise) {
+            return heading(piecewise.build());
+        }
+    }
+
+    /**
+     * Temporary Pedro 2 compatibility wrapper for the visualizer's Pedro 3
+     * heading syntax. Each piecewise segment runs from the previous until()
+     * value to its own, and its interpolator spans that segment's 0-1 range.
+     * Delete this class when upgrading to Pedro 3.
+     */
+    private static final class Interpolator {
+        // The visualizer writes both Interpolator.tangent and Interpolator.tangent().
+        private static final HeadingInterpolator tangent = HeadingInterpolator.tangent;
+
+        private static HeadingInterpolator linear(Pose startPose, Pose endPose) {
+            return HeadingInterpolator.linear(
+                    startPose.getHeading(),
+                    endPose.getHeading()
+            );
+        }
+
+        private static HeadingInterpolator constant(Pose headingPose) {
+            return HeadingInterpolator.constant(headingPose.getHeading());
+        }
+
+        private static HeadingInterpolator tangent() {
+            return HeadingInterpolator.tangent;
+        }
+
+        private static Piecewise piecewise() {
+            return new Piecewise();
+        }
+
+        private static final class Piecewise {
+            private final List<HeadingInterpolator.PiecewiseNode> nodes =
+                    new ArrayList<>();
+            private double segmentStartT = 0.0;
+
+            private Piecewise until(double segmentEndT, HeadingInterpolator interpolator) {
+                nodes.add(new HeadingInterpolator.PiecewiseNode(
+                        segmentStartT,
+                        segmentEndT,
+                        interpolator
+                ));
+                segmentStartT = segmentEndT;
+                return this;
+            }
+
+            private HeadingInterpolator build() {
+                return HeadingInterpolator.piecewise(
+                        nodes.toArray(new HeadingInterpolator.PiecewiseNode[0])
+                );
+            }
+        }
+    }
+
+    /** Lets visualizer exports that call Paths.curve()/Paths.line() paste in unchanged. */
+    private static final class Paths {
+        private static CompatiblePath curve(Pose... controlPoints) {
+            return new CompatiblePath(new BezierCurve(controlPoints));
+        }
+
+        private static CompatiblePath line(Pose startPose, Pose endPose) {
+            return new CompatiblePath(new BezierLine(startPose, endPose));
+        }
+    }
+
+    private static CompatiblePath curve(Pose... controlPoints) {
+        return Paths.curve(controlPoints);
+    }
+
+    private static CompatiblePath line(Pose startPose, Pose endPose) {
+        return Paths.line(startPose, endPose);
+    }
+
+    private Command waitForOpeningShooter() {
+        return new SequentialGroup(
+                new WaitUntil(startupReady::isFinished),
+                new InstantCommand(() -> {
+                    startupReady.complete();
+                    logging.event("SHOOTER_STARTUP_GATE",
+                            startupReady.getResult() + " elapsed_s="
+                                    + startupReady.getElapsedSeconds(System.nanoTime()));
+                })
+        );
+    }
+
+    private Command autonomousSequence() {
+        return new SequentialGroup(
+                shootPreloadsAfterDelay(),
+                farFlowerAndShoot(),
+                partnerOnlyShootsPreloads
+                        ? gardenCloseShotAndNearFlower()
+                        : parkFrom(farParkingPath)
+        );
+    }
+
+    private Command parkFrom(PathChain parkingPath) {
+        return new SequentialGroup(
+                enterStage(AutonStage.PARK),
+                new ParallelGroup(
+                        followFromCurrent(parkingPath, () -> new PathChain(normalParkingPathsFrom(
+                                parkingPath, PedroComponent.follower().getPose(), flowerIsDown()))),
+                        raiseFlowerWhenClear()),
+                new WaitUntil(() -> !shotSequence.isActive()),
+                new InstantCommand(() -> ShooterSubsystem2026.INSTANCE.stop()),
+                new InstantCommand(() -> IntakeWithSensorsSubsystem2026.INSTANCE.stopIntake()),
+                enterStage(AutonStage.DONE)
+        );
+    }
+
+    private Command shootPreloadsAfterDelay() {
+        return new SequentialGroup(
+                enterStage(AutonStage.SPIN_UP),
+                new InstantCommand(() -> {
+                    startupReady.start(System.nanoTime(), SHOOTER_SPINUP_SECONDS);
+                    shooterRpm.start(SHOOTER_PRELOAD_RPM, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP,
+                            PedroComponent.follower().getPose(), USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
+                }),
+                new FollowPath(farShootingFromStartPath),
+                enterStage(AutonStage.WAIT_FOR_PARTNER),
+                // Optional: replace this timer-only WaitUntil with waitForHiveUpOrPartnerTimeout().
+                new WaitUntil(() -> secondsSinceStart() >= firstShotDelaySeconds),
+                waitForOpeningShooter(),
+                enterStage(AutonStage.SHOOT_PRELOADS),
+                shoot(0.8, () -> {
+                    shooterRpm.finishFirstVolley();
+                    startShooter(SHOOTER_FLYWHEEL_RPM_FAR);
+                })
+        );
+    }
+
+    private Command farFlowerAndShoot() {
+        return new SequentialGroup(
+                enterStage(AutonStage.DRIVE_TO_FLOWER),
+                collectUntilFull(new SequentialGroup(
+                    new ParallelGroup(
+                            // Far-flower approach already has a 2.5-second timeout.
+                            new FollowPath(flowerfarPath).endAfter(2.5),
+                            new InstantCommand(() ->
+                                    IntakeWithSensorsSubsystem2026.INSTANCE.intakeForward()),
+                            new InstantCommand(() ->
+                                    FlowerIntakeSubsystem2026.INSTANCE.moveDown())
+                    ),
+                    enterStage(AutonStage.COLLECT),
+                    new Delay(FLOWERY_WAIT_SECONDS)
+                )),
+                enterStage(AutonStage.DRIVE_TO_SHOOT),
+                // Shoot at the pickup position; keep the flower mechanism down through this volley.
+                enterStage(AutonStage.SHOOT),
+                shoot(0.8)
+        );
+    }
+
+    private Command gardenCloseShotAndNearFlower() {
+        return new SequentialGroup(
+                collectFromGarden(gardenThroughHivePath),
+                enterStage(AutonStage.DRIVE_TO_SHOOT),
+                new InstantCommand(() -> startShooter(SHOOTER_FLYWHEEL_RPM_CLOSE)),
+                new ParallelGroup(
+                        followFromCurrent(closeshoot2Path, () -> new PathChain(closeShotPathsFrom(
+                                PedroComponent.follower().getPose(), flowerIsDown()))),
+                        raiseFlowerWhenClear()),
+                new Delay(0.75),
+                enterStage(AutonStage.SHOOT),
+                shoot(0.8),
+
+                enterStage(AutonStage.DRIVE_TO_FLOWER),
+                collectUntilFull(new SequentialGroup(
+                    new ParallelGroup(
+                            // TODO: Add a timeout for the near-flower approach from the close shooting spot.
+                            new FollowPath(flowerNearFromClosePath),
+                            new InstantCommand(() ->
+                                    IntakeWithSensorsSubsystem2026.INSTANCE.intakeForward()),
+                            new InstantCommand(() ->
+                                    FlowerIntakeSubsystem2026.INSTANCE.moveDown())
+                    ),
+                    enterStage(AutonStage.COLLECT),
+                    new Delay(FLOWERY_WAIT_SECONDS)
+                )),
+                new IfElseCommand(
+                        this::hasTimeForFinalCloseShot,
+                        new SequentialGroup(
+                                enterStage(AutonStage.DRIVE_TO_SHOOT),
+                                new InstantCommand(() -> startShooter(SHOOTER_FLYWHEEL_RPM_CLOSE)),
+                                new ParallelGroup(
+                                        new FollowPath(closeShoot3FromFlowerNearPath),
+                                        new SequentialGroup(
+                                                new Delay(0.5),
+                                                new InstantCommand(() ->
+                                                        FlowerIntakeSubsystem2026.INSTANCE.moveUp())
+                                        )
+                                ),
+                                new Delay(0.75),
+                                enterStage(AutonStage.SHOOT),
+                                shoot(0.8),
+                                parkFrom(farParkingFromClosePath)
+                        ),
+                        parkFrom(farParkingFromFlowerNearPath)
+                )
+        );
+    }
+
+    private boolean hasTimeForFinalCloseShot() {
+        return secondsSinceStart() < LATEST_FINAL_CLOSE_SHOT_START_SECONDS;
+    }
+
+    /**
+     * Drives into the garden corner while intaking. If the robot is not full
+     * after the wait, it backs up and drives back in once more.
+     */
+    private Command collectFromGarden(PathChain approachPath) {
+        return collectUntilFull(new SequentialGroup(
+                enterStage(AutonStage.DRIVE_TO_GARDEN),
+                new ParallelGroup(
+                        // Keep trying during the collection wait if the corner is blocked.
+                        followFromCurrent(approachPath, this::gardenApproachFromCurrent)
+                                .endAfter(GARDEN_APPROACH_TIMEOUT_SECONDS),
+                        new InstantCommand(() ->
+                                IntakeWithSensorsSubsystem2026.INSTANCE.intakeForward()),
+                        raiseFlowerWhenClear()
+                ),
+                enterStage(AutonStage.COLLECT),
+                new Delay(GARDEN_INTAKE_WAIT_SECONDS),
+                new IfElseCommand(
+                        () -> IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount()
+                                < FULL_BALL_COUNT,
+                        new SequentialGroup(
+                                enterStage(AutonStage.GARDEN_RETRY),
+                                // Short moves into the wall may never reach the
+                                // path end, so each one is time limited.
+                                new FollowPath(gardenBackupPath, true, GARDEN_BACKUP_POWER)
+                                        .endAfter(GARDEN_BACKUP_TIMEOUT_SECONDS),
+                                new FollowPath(gardenReturnPath, true, GARDEN_SLOW_POWER)
+                                        .endAfter(GARDEN_RETURN_TIMEOUT_SECONDS),
+                                new Delay(GARDEN_RETRY_WAIT_SECONDS)
+                        )
+                )
+        ));
+    }
+
+    /** Leave pickup immediately when full, including during a garden retry or post-path wait. */
+    private Command collectUntilFull(Command collection) {
+        return IntakeWithSensorsSubsystem2026.INSTANCE.collectUntilFull(collection, () -> {
+            // A timed-out FollowPath may still be active while its subsequent Delay runs.
+            PedroComponent.follower().breakFollowing();
+            logging.event("COLLECTION_FULL_EXIT", "stage=" + autonStage + " balls=4");
+        });
+    }
+
+    // Each sequence call supplies seconds from feed start before the next path can begin.
+    private Command shoot(double departureDelayFromFeedStartSeconds) {
+        return new SequentialGroup(waitForTurretAim(), autonomousShots.shoot(departureDelayFromFeedStartSeconds));
+    }
+
+    private Command shoot(double departureDelayFromFeedStartSeconds, Runnable afterFeed) {
+        return new SequentialGroup(waitForTurretAim(), autonomousShots.shoot(departureDelayFromFeedStartSeconds, afterFeed));
+    }
+
+    private Command waitForTurretAim() {
+        return new SequentialGroup(
+                new InstantCommand(() -> turretAimWaitStartedNanos = System.nanoTime()),
+                new WaitUntil(() -> TurretSubsystem2026.INSTANCE.canShoot()
+                        && (TurretSubsystem2026.INSTANCE.isAimAligned()
+                        || (System.nanoTime() - turretAimWaitStartedNanos) / 1e9 >= TURRET_AIM_MAX_WAIT_SECONDS)),
+                new InstantCommand(() -> logging.event("AUTON_TURRET_AIM",
+                        TurretSubsystem2026.INSTANCE.isAimAligned() ? "ALIGNED" : "TIMEOUT_FEED_ANYWAY")));
+    }
+
+    private void updateTurretAim(Pose pose) {
+        // Map mode shares calibrated rows, but never inherits TeleOp's manual tuning override.
+        double aimX, aimY;
+        if (USE_SHOT_MAP) {
+            aimX = AutonomousShooterRpm2026.shotMapAimX(pose);
+            aimY = AutonomousShooterRpm2026.shotMapAimY(pose);
+        } else {
+            Pickles2026Teleop.ShotSettings shot = Pickles2026Teleop.calculateShotSettings(pose);
+            aimX = shot.aimX;
+            aimY = shot.aimY;
+        }
+        if (autonStarted) TurretSubsystem2026.INSTANCE.aimAt(
+                aimX, aimY, pose.getX(), pose.getY(), pose.getHeading());
+        logging.setShotContext(aimX, aimY, autonStarted, shotSequence.isActive(),
+                TurretSubsystem2026.INSTANCE.isAimAligned());
+    }
+
+    /** Optional opening FAR-face wait; its fallback deadline is measured from Play. */
+    private Command waitForHiveUpOrPartnerTimeout() {
+        return HiveVisionSubsystem2026.INSTANCE.waitForUpOrTimeout(
+                "FAR_PARTNER_TIP_2", farHiveWait, Face.FAR,
+                () -> startPressedNanos, () -> firstShotDelaySeconds,
+                () -> HIVE_UP_SETTLE_SECONDS, () -> USE_HIVE_VISION_WAIT,
+                logging::event);
+    }
+
+    private double secondsSinceStart() {
+        return startPressedNanos == 0L
+                ? 0.0 : (System.nanoTime() - startPressedNanos) / 1e9;
+    }
+
+    private void startShooter(double fixedRpm) {
+        shooterRpm.start(fixedRpm, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, PedroComponent.follower().getPose());
+    }
+
+    private Pose flowerRaiseOrigin;
+    private boolean flowerRaisePending;
+
+    private static void validateTimingConfiguration() {
+        if (!Double.isFinite(AUTON_DURATION_SECONDS) || AUTON_DURATION_SECONDS <= 0
+                || !Double.isFinite(PARK_TIME_REMAINING_SECONDS) || PARK_TIME_REMAINING_SECONDS <= 0
+                || PARK_TIME_REMAINING_SECONDS >= AUTON_DURATION_SECONDS
+                || !Double.isFinite(TURRET_AIM_MAX_WAIT_SECONDS) || TURRET_AIM_MAX_WAIT_SECONDS < 0
+                || !Double.isFinite(FLOWER_RETREAT_INCHES) || FLOWER_RETREAT_INCHES <= 0
+                || !Double.isFinite(FLOWER_RAISE_CLEARANCE_INCHES) || FLOWER_RAISE_CLEARANCE_INCHES <= 0
+                || FLOWER_RAISE_CLEARANCE_INCHES > FLOWER_RETREAT_INCHES) {
+            throw new IllegalArgumentException("Invalid far-turret timing or flower-clearance settings");
+        }
+    }
+
+    static boolean shouldStartDeadlinePark(double elapsedSeconds, boolean alreadyParkingOrDone) {
+        return !alreadyParkingOrDone
+                && elapsedSeconds >= AUTON_DURATION_SECONDS - PARK_TIME_REMAINING_SECONDS;
+    }
+
+    private boolean flowerIsDown() {
+        return FlowerIntakeSubsystem2026.INSTANCE.getPosition() == FlowerIntakeSubsystem2026.Position.DOWN;
+    }
+
+    /** Arm a measured-distance raise without blocking a path timeout or a garden retry. */
+    private Command raiseFlowerWhenClear() {
+        return new InstantCommand(() -> {
+            flowerRaiseOrigin = copyPose(PedroComponent.follower().getPose());
+            flowerRaisePending = flowerIsDown();
+        });
+    }
+
+    private void updateFlowerClearance(Pose pose) {
+        if (!flowerRaisePending || !flowerIsDown()) return;
+        if (Math.hypot(pose.getX() - flowerRaiseOrigin.getX(), pose.getY() - flowerRaiseOrigin.getY())
+                < FLOWER_RAISE_CLEARANCE_INCHES) return;
+        FlowerIntakeSubsystem2026.INSTANCE.moveUp();
+        flowerRaisePending = false;
+        logging.event("FLOWER_RAISED_AFTER_CLEARANCE", "distance_in=" + Math.hypot(
+                pose.getX() - flowerRaiseOrigin.getX(), pose.getY() - flowerRaiseOrigin.getY()));
+    }
+
+    private static Pose copyPose(Pose pose) {
+        return new Pose(pose.getX(), pose.getY(), pose.getHeading());
+    }
+
+    /** No in-place rotation against a flower: back away along the intake axis first. */
+    private static Pose addFlowerRetreat(List<Path> paths, Pose pose, boolean flowerDown) {
+        Pose current = copyPose(pose);
+        if (!flowerDown) return current;
+        Pose clear = new Pose(current.getX() - FLOWER_RETREAT_INCHES * Math.cos(current.getHeading()),
+                current.getY() - FLOWER_RETREAT_INCHES * Math.sin(current.getHeading()), current.getHeading());
+        paths.add(Paths.line(current, clear).constant(current));
+        return clear;
+    }
+
+    /** Use the visualizer's heading schedule on the actual-pose transit too. */
+    public Path[] gardenApproachPathsFrom(Pose pose, boolean flowerDown) {
+        List<Path> paths = new ArrayList<>();
+        Pose current = addFlowerRetreat(paths, pose, flowerDown);
+        Path transit = Paths.curve(current, throughHiveControl1, throughHiveControl2, throughHive);
+        transit.setHeadingInterpolation(throughHive().getHeadingInterpolator());
+        paths.add(transit);
+        paths.add(gardenFromHive());
+        return paths.toArray(new Path[0]);
+    }
+
+    private PathChain gardenApproachFromCurrent() {
+        com.pedropathing.paths.PathBuilder builder = PedroComponent.follower().pathBuilder();
+        for (Path path : gardenApproachPathsFrom(PedroComponent.follower().getPose(), flowerIsDown()))
+            builder.addPath(path);
+        return builder.addParametricCallback(GARDEN_SLOW_START, () ->
+                PedroComponent.follower().setMaxPowerScaling(GARDEN_SLOW_POWER)).build();
+    }
+
+    /** Preserve each normal parking curve, reanchoring only its departure to the current pose. */
+    public Path[] normalParkingPathsFrom(PathChain nominal, Pose pose, boolean flowerDown) {
+        List<Path> paths = new ArrayList<>();
+        Pose current = addFlowerRetreat(paths, pose, flowerDown);
+        // Nominal far/near-flower chains already include a retreat; replace it with the actual one.
+        int first = nominal.size() > 1 ? 1 : 0;
+        for (int i = first; i < nominal.size(); i++) {
+            Path original = nominal.getPath(i);
+            List<Pose> controls = new ArrayList<>(original.getControlPoints());
+            controls.set(0, current);
+            Path path = controls.size() == 2
+                    ? Paths.line(controls.get(0), controls.get(1))
+                    : Paths.curve(controls.toArray(new Pose[0]));
+            path.setHeadingInterpolation(original.getHeadingInterpolator());
+            paths.add(path);
+            current = original.endPose();
+        }
+        return paths.toArray(new Path[0]);
+    }
+
+    /** Actual-pose departure after four balls: never return to the garden endpoint first. */
+    public Path[] closeShotPathsFrom(Pose pose, boolean flowerDown) {
+        List<Path> paths = new ArrayList<>();
+        Pose current = addFlowerRetreat(paths, pose, flowerDown);
+        if (current.getY() > throughHive.getY()) {
+            Pose corridorControl1 = new Pose(throughHiveControl1.getX(), current.getY());
+            Pose corridorControl2 = new Pose(throughHiveControl2.getX(),
+                    Math.min(current.getY(), throughHiveControl2.getY()));
+            paths.add(Paths.curve(current, corridorControl1, corridorControl2, throughHive)
+                    .linear(current, throughHive));
+            current = throughHive;
+        }
+        if (current.getX() < 20 && current.getY() < 25) {
+            paths.add(Paths.curve(current, closeShoot2Control1, closeShoot2).linear(current, closeShoot2));
+        } else {
+            paths.add(Paths.line(current, closeShoot2).linear(current, closeShoot2));
+        }
+        return paths.toArray(new Path[0]);
+    }
+
+    /** Escape from the actual location; cross to the parking box above the hive. */
+    public Path[] parkingPathsFrom(Pose pose, boolean flowerDown) {
+        List<Path> paths = new ArrayList<>();
+        Pose current = addFlowerRetreat(paths, pose, flowerDown);
+        if (current.getY() < 110) {
+            // Stay on the corridor already in use instead of cutting across the hive.
+            double corridorX = current.getX() > 45 && current.getY() > 35 ? 68.3998 : 32.0;
+            Pose aboveHive = new Pose(corridorX, 110, current.getHeading());
+            paths.add(Paths.line(current, aboveHive).constant(current));
+            current = aboveHive;
+        }
+        paths.add(Paths.line(current, farParking).linear(current, farParking));
+        return paths.toArray(new Path[0]);
+    }
+
+    /** The nominal chain is for visualizer export; runtime geometry starts at the actual pose. */
+    private Command followFromCurrent(PathChain nominalPath, Supplier<PathChain> actualPath) {
+        return new Command() {
+            private Command following;
+            @Override public void start() {
+                following = new FollowPath(actualPath.get());
+                following.start();
+            }
+            @Override public void update() { following.update(); }
+            @Override public boolean isDone() { return following != null && following.isDone(); }
+            @Override public void stop(boolean interrupted) {
+                if (following != null) following.stop(interrupted);
+            }
+        };
+    }
+
+    private void abortForParking() {
+        logging.event("AUTON_PARK_DEADLINE", "elapsed_s=" + secondsSinceStart() + " stage=" + autonStage
+                + " balls=" + IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount());
+        PedroComponent.follower().breakFollowing();
+        autonomousShots.cancel(); // Close gate, clear boost and suppress after-feed callbacks.
+        ShooterSubsystem2026.INSTANCE.stop();
+        IntakeWithSensorsSubsystem2026.INSTANCE.stopAll();
+        flowerRaisePending = false;
+    }
+
+    private Command deadlinePark() {
+        return new SequentialGroup(
+                enterStage(AutonStage.PARK),
+                new ParallelGroup(
+                        followFromCurrent(farParkingPath, () -> new PathChain(parkingPathsFrom(
+                                PedroComponent.follower().getPose(), flowerIsDown()))),
+                        raiseFlowerWhenClear()),
+                enterStage(AutonStage.DONE));
+    }
+
+    /** Tests use fake children/clock; the production predicate watches every autonomous stage. */
+    static final class ParkDeadlineCommand extends Command {
+        private final Command routine;
+        private final Supplier<Command> parking;
+        private final BooleanSupplier deadline;
+        private final Runnable abort;
+        private Command active;
+        private boolean switched, done;
+
+        ParkDeadlineCommand(Command routine, Supplier<Command> parking, BooleanSupplier deadline, Runnable abort) {
+            this.routine = routine;
+            this.parking = parking;
+            this.deadline = deadline;
+            this.abort = abort;
+            addRequirements(routine.getRequirements());
+            setInterruptible(routine.getInterruptible());
+        }
+
+        @Override public void start() {
+            done = switched = false;
+            active = null;
+            if (!switchIfDue()) {
+                active = routine;
+                active.start();
+            }
+        }
+
+        private boolean switchIfDue() {
+            if (switched || !deadline.getAsBoolean()) return false;
+            switched = true;
+            if (active != null) active.stop(true);
+            abort.run();
+            active = parking.get(); // Capture actual pose only after cancelling the old follower.
+            active.start();
+            return true;
+        }
+
+        @Override public void update() {
+            if (done) return;
+            // Check before advancing: the timed-out routine cannot start one last shot/path.
+            switchIfDue();
+            active.update();
+            if (active.isDone()) {
+                active.stop(false);
+                active = null;
+                done = true;
+            }
+        }
+
+        @Override public boolean isDone() { return done; }
+        @Override public void stop(boolean interrupted) {
+            if (done) return;
+            done = true;
+            if (active != null) active.stop(interrupted);
+            active = null;
+        }
+    }
+
+
+    private Command enterStage(AutonStage stage) {
+        return new InstantCommand(() -> {
+            // This indicates command progression, not verified physical arrival.
+            autonStage = stage;
+            stageStartNanos = System.nanoTime();
+            LEDControlSubsystem2026.INSTANCE.signalStageChange();
+        });
+    }
+
+    private void addStageTelemetry() {
+        telemetry.addData("Auton stage", "%d / %d: %s",
+                autonStage.ordinal(), AutonStage.DONE.ordinal(), autonStage.name());
+        double elapsedSeconds = stageStartNanos == 0L
+                ? 0.0 : (System.nanoTime() - stageStartNanos) / 1e9;
+        telemetry.addData("Time in stage", "%.2f sec", elapsedSeconds);
+        telemetry.addData("Stage LED pulse", LEDControlSubsystem2026.INSTANCE.isStagePulseActive());
+    }
+
+    private void addPlanTelemetry() {
+        telemetry.addData(
+                "Plan",
+                partnerOnlyShootsPreloads
+                        ? "PARTNER PRELOADS ONLY (dpad up): far shot -> far flower + shot -> garden -> close shot -> near flower -> close shot -> park"
+                        : "DEFAULT (dpad down): far shot -> far flower + shot -> park"
+        );
+        telemetry.addData(
+                "First shot delay (dpad L/R)",
+                "%.0f sec after Start",
+                firstShotDelaySeconds
+        );
+        if (partnerOnlyShootsPreloads) {
+            telemetry.addData(
+                    "Final close shot",
+                    "only if near flower done before %.1f sec",
+                    LATEST_FINAL_CLOSE_SHOT_START_SECONDS
+            );
+        }
+    }
+
+    private void logHiveStateChange() {
+        HiveVisionSubsystem2026 hive = HiveVisionSubsystem2026.INSTANCE;
+        if (hive.getStateChangeCount() == loggedHiveStateChanges) return;
+        loggedHiveStateChanges = hive.getStateChangeCount();
+        logging.event("HIVE_STATE", hive.describe());
+    }
+
+    @Override
+    public void onWaitForStart() {
+        if (gamepad1.x) {
+            GlobalRobotData.allianceSide = GlobalRobotData.COLOR.BLUE;
+        } else if (gamepad1.b) {
+            GlobalRobotData.allianceSide = GlobalRobotData.COLOR.RED;
+        }
+        telemetry.addData("Alliance (X = BLUE, B = RED)", GlobalRobotData.allianceSide);
+        HiveVisionSubsystem2026.INSTANCE.addTelemetry(telemetry);
+
+        if (gamepad1.dpad_up) {
+            partnerOnlyShootsPreloads = true;
+        } else if (gamepad1.dpad_down) {
+            partnerOnlyShootsPreloads = false;
+        }
+
+        boolean dpadLeft = gamepad1.dpad_left;
+        boolean dpadRight = gamepad1.dpad_right;
+        if (dpadLeft && !previousDpadLeft) {
+            firstShotDelaySeconds = Math.max(
+                    0.0, firstShotDelaySeconds - FIRST_SHOT_DELAY_STEP_SECONDS);
+        }
+        if (dpadRight && !previousDpadRight) {
+            firstShotDelaySeconds = Math.min(
+                    MAX_FIRST_SHOT_DELAY_SECONDS,
+                    firstShotDelaySeconds + FIRST_SHOT_DELAY_STEP_SECONDS);
+        }
+        previousDpadLeft = dpadLeft;
+        previousDpadRight = dpadRight;
+
+        TurretSubsystem2026.INSTANCE.addTelemetry(telemetry);
+        Pose pose = PedroComponent.follower().getPose();
+        shooterRpm.addTelemetry(telemetry, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose);
+        addPlanTelemetry();
+        addStageTelemetry();
+        telemetry.addData("Minimum spin-up wait", "%.2f sec", SHOOTER_SPINUP_SECONDS);
+        telemetry.addData("Fixed preload / close / far RPM", "%.0f / %.0f / %.0f RPM",
+                SHOOTER_PRELOAD_RPM, SHOOTER_FLYWHEEL_RPM_CLOSE, SHOOTER_FLYWHEEL_RPM_FAR);
+        telemetry.addData(
+                "Flower intake",
+                FlowerIntakeSubsystem2026.INSTANCE.getPosition()
+        );
+        telemetry.addData(
+                "Starting pose",
+                "(%.2f, %.2f, %.1f deg)",
+                pose.getX(),
+                pose.getY(),
+                Math.toDegrees(pose.getHeading())
+        );
+        telemetry.update();
+    }
+
+    @Override
+    public void onStartButtonPressed() {
+        logging.start(getClass().getSimpleName(), "AUTO", shotSequence, true);
+        autonStarted = true;
+        loggedHiveStateChanges = -1;
+        startPressedNanos = System.nanoTime();
+        runningAutonomous = new ParkDeadlineCommand(
+                new SequentialGroup(new WaitUntil(TurretSubsystem2026.INSTANCE::canShoot), autonomousSequence()),
+                this::deadlinePark,
+                () -> shouldStartDeadlinePark(secondsSinceStart(), autonStage == AutonStage.PARK
+                        || autonStage == AutonStage.DONE),
+                this::abortForParking);
+        runningAutonomous.schedule();
+    }
+
+    @Override
+    public void onUpdate() {
+        TurretSubsystem2026.INSTANCE.addTelemetry(telemetry);
+        // The shared controller owns feed timing and the timed shooter boost.
+        Pose pose = PedroComponent.follower().getPose();
+        updateTurretAim(pose);
+        updateFlowerClearance(pose);
+        autonHandoff.capture(pose, IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount(),
+                TurretSubsystem2026.INSTANCE.getLoggingController().snapshot());
+        shooterRpm.update(USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose);
+        ShooterSubsystem2026 shooter = ShooterSubsystem2026.INSTANCE;
+        startupReady.update(System.nanoTime(), shooter.getControlSampleNanos(),
+                shooter.getMeasuredFlywheelRpm(), shooter.getTargetFlywheelRpm(), shooter.isEnabled());
+        shotSequence.update();
+        autonomousShots.update();
+        telemetry.addData("Opening shooter readiness", startupReady.getResult());
+        logging.update(pose, PedroComponent.follower(), autonStage.name(),
+                (partnerOnlyShootsPreloads ? "EXTENDED" : "TWO_FAR_SHOTS_PARK")
+                        + ";first_delay_s=" + firstShotDelaySeconds,
+                shooterRpm.getMode(USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose));
+        logHiveStateChange();
+        logging.addTelemetry(telemetry);
+        shooterRpm.addTelemetry(telemetry, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose);
+        HiveVisionSubsystem2026.INSTANCE.addTelemetry(telemetry);
+
+        addPlanTelemetry();
+        addStageTelemetry();
+        telemetry.addData("Time since Start", "%.1f sec", secondsSinceStart());
+        if (farHiveWait.getResult() != HiveUpWait2026.Result.IDLE) {
+            telemetry.addData("Hive wait result / observation", "%s / %s",
+                    farHiveWait.getResult(), farHiveWait.getLastObservation());
+            telemetry.addData("Hive confirmed UP / settle", "%.2f / %.2f s",
+                    farHiveWait.getContinuousUpSeconds(), HIVE_UP_SETTLE_SECONDS);
+        }
+        telemetry.addData("Forced park at", "%.1f sec after Play",
+                AUTON_DURATION_SECONDS - PARK_TIME_REMAINING_SECONDS);
+        telemetry.addData(
+                "First shot wait remaining",
+                "%.1f sec",
+                Math.max(0.0, firstShotDelaySeconds - secondsSinceStart())
+        );
+        telemetry.addData("Ball count",
+                IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount());
+        telemetry.addData("Follower busy", PedroComponent.follower().isBusy());
+        telemetry.addData("X", "%.2f in", pose.getX());
+        telemetry.addData("Y", "%.2f in", pose.getY());
+        telemetry.addData("Heading", "%.1f deg", Math.toDegrees(pose.getHeading()));
+        telemetry.addData("Shot sequence active", shotSequence.isActive());
+        telemetry.addData(
+                "Shooter flywheel RPM",
+                "target %.0f / measured %.0f",
+                ShooterSubsystem2026.INSTANCE.getTargetFlywheelRpm(),
+                ShooterSubsystem2026.INSTANCE.getMeasuredFlywheelRpm()
+        );
+        telemetry.update();
+    }
+
+    @Override
+    public void onStop() {
+        if (runningAutonomous != null) runningAutonomous.cancel();
+        if (farHiveWait.isWaiting()) {
+            farHiveWait.cancel(System.nanoTime());
+            logging.event("HIVE_WAIT_CANCELLED", farHiveWait.describe());
+        }
+        if (autonStarted) {
+            autonHandoff.publish();
+            logging.event("AUTON_HANDOFF", autonHandoff.describe());
+        }
+        logging.stop();
+        autonomousShots.cancel();
+        ShooterSubsystem2026.INSTANCE.stop();
+        IntakeWithSensorsSubsystem2026.INSTANCE.stopIntake();
+        LEDControlSubsystem2026.INSTANCE.clearStagePulse();
+
+
+        TurretSubsystem2026.INSTANCE.stop();
+        HiveVisionSubsystem2026.INSTANCE.stop();
+        super.onStop();
+    }
+}

@@ -8,8 +8,11 @@ import com.pedropathing.paths.HeadingInterpolator;
 import com.pedropathing.paths.Path;
 import com.pedropathing.paths.PathChain;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 
 import org.firstinspires.ftc.teamcode.GlobalRobotData;
+import org.firstinspires.ftc.teamcode.subsystems.shot.ShotTable;
+import org.firstinspires.ftc.teamcode.util.AutonomousHandoff2026;
 import org.firstinspires.ftc.teamcode.logging.RobotLogging2026;
 import org.firstinspires.ftc.teamcode.subsystems.AutonomousShooterRpm2026;
 import org.firstinspires.ftc.teamcode.subsystems.AutonomousShotCoordinator2026;
@@ -51,12 +54,16 @@ import dev.nextftc.ftc.components.BulkReadComponent;
  *     <li>Dpad left/right: partner delay, 1 second per press.</li>
  * </ul>
  */
+@Disabled
 @Configurable
 @Autonomous(name = "Start Close With Partner", group = "Comp")
 public class CloseWithPartner extends NextFTCOpMode {
+    private final AutonomousHandoff2026 autonHandoff = new AutonomousHandoff2026();
 
     // False preserves the tested fixed targets. True follows TeleOp's live regression/targets.
     public static boolean USE_DISTANCE_BASED_RPM = false;
+    // Shared TeleOp RPM/feed map takes priority over regression; independent of ShotTable.ENABLED.
+    public static boolean USE_SHOT_MAP = false;
     // Hold Low RPM through preload spin-up and the full first volley, even in regression mode.
     public static boolean USE_FIRST_SHOT_LOW_RPM_OVERRIDE = true;
 
@@ -264,6 +271,9 @@ public class CloseWithPartner extends NextFTCOpMode {
 
     @Override
     public void onInit() {
+        autonHandoff.reset();
+        AutonomousShooterRpm2026.validateConfiguration(USE_SHOT_MAP);
+        logging.registerConfigurationClass(ShotTable.class);
         HiveVisionSubsystem2026.INSTANCE.setRobotYSupplier(() -> PedroComponent.follower().getPose().getY());
         AutonomousShooterStartup2026.validateConfiguration(SHOOTER_SPINUP_SECONDS);
         startupReady.reset();
@@ -527,7 +537,7 @@ public class CloseWithPartner extends NextFTCOpMode {
                     startupReady.start(System.nanoTime(), SHOOTER_SPINUP_SECONDS);
                     shooterRpm.start(
                             SHOOTER_FLYWHEEL_RPM_Low,
-                            USE_DISTANCE_BASED_RPM,
+                            USE_DISTANCE_BASED_RPM, USE_SHOT_MAP,
                             PedroComponent.follower().getPose(),
                             USE_FIRST_SHOT_LOW_RPM_OVERRIDE
                     );
@@ -547,15 +557,18 @@ public class CloseWithPartner extends NextFTCOpMode {
     private Command helpShootFarSequence() {
         return new SequentialGroup(
                 enterStage(AutonStage.DRIVE_TO_FLOWER),
-                new ParallelGroup(
-                        new FollowPath(flowerNearPath),
-                        new InstantCommand(() ->
-                                IntakeWithSensorsSubsystem2026.INSTANCE.intakeForward()),
-                        new InstantCommand(() ->
-                                FlowerIntakeSubsystem2026.INSTANCE.moveDown())
-                ),
-                enterStage(AutonStage.COLLECT),
-                new Delay(FLOWERY_WAIT_SECONDS),
+                collectUntilFull(new SequentialGroup(
+                    new ParallelGroup(
+                            // TODO: Add a timeout for this near-flower approach.
+                            new FollowPath(flowerNearPath),
+                            new InstantCommand(() ->
+                                    IntakeWithSensorsSubsystem2026.INSTANCE.intakeForward()),
+                            new InstantCommand(() ->
+                                    FlowerIntakeSubsystem2026.INSTANCE.moveDown())
+                    ),
+                    enterStage(AutonStage.COLLECT),
+                    new Delay(FLOWERY_WAIT_SECONDS)
+                )),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
                 new ParallelGroup(
                         new FollowPath(farShootingPath),
@@ -593,15 +606,18 @@ public class CloseWithPartner extends NextFTCOpMode {
                 shoot(0.8),
 
                 enterStage(AutonStage.DRIVE_TO_FLOWER),
-                new ParallelGroup(
-                        new FollowPath(flowerNearFromClosePath),
-                        new InstantCommand(() ->
-                                IntakeWithSensorsSubsystem2026.INSTANCE.intakeForward()),
-                        new InstantCommand(() ->
-                                FlowerIntakeSubsystem2026.INSTANCE.moveDown())
-                ),
-                enterStage(AutonStage.COLLECT),
-                new Delay(FLOWERY_WAIT_SECONDS),
+                collectUntilFull(new SequentialGroup(
+                    new ParallelGroup(
+                            // TODO: Add a timeout for the near-flower approach from the close shooting spot.
+                            new FollowPath(flowerNearFromClosePath),
+                            new InstantCommand(() ->
+                                    IntakeWithSensorsSubsystem2026.INSTANCE.intakeForward()),
+                            new InstantCommand(() ->
+                                    FlowerIntakeSubsystem2026.INSTANCE.moveDown())
+                    ),
+                    enterStage(AutonStage.COLLECT),
+                    new Delay(FLOWERY_WAIT_SECONDS)
+                )),
                 new IfElseCommand(
                         this::hasTimeForFinalCloseShot,
                         new SequentialGroup(
@@ -634,7 +650,7 @@ public class CloseWithPartner extends NextFTCOpMode {
      * after the wait, it backs up and drives back in once more.
      */
     private Command collectFromGarden(PathChain approachPath) {
-        return new SequentialGroup(
+        return collectUntilFull(new SequentialGroup(
                 enterStage(AutonStage.DRIVE_TO_GARDEN),
                 new ParallelGroup(
                         // Keep trying during the collection wait if the corner is blocked.
@@ -658,7 +674,16 @@ public class CloseWithPartner extends NextFTCOpMode {
                                 new Delay(GARDEN_RETRY_WAIT_SECONDS)
                         )
                 )
-        );
+        ));
+    }
+
+    /** Leave pickup immediately when full, including during a garden retry or post-path wait. */
+    private Command collectUntilFull(Command collection) {
+        return IntakeWithSensorsSubsystem2026.INSTANCE.collectUntilFull(collection, () -> {
+            // A timed-out FollowPath may still be active while its subsequent Delay runs.
+            PedroComponent.follower().breakFollowing();
+            logging.event("COLLECTION_FULL_EXIT", "stage=" + autonStage + " balls=4");
+        });
     }
 
     // Each sequence call supplies seconds from feed start before the next path can begin.
@@ -681,7 +706,7 @@ public class CloseWithPartner extends NextFTCOpMode {
     }
 
     private void startShooter(double fixedRpm) {
-        shooterRpm.start(fixedRpm, USE_DISTANCE_BASED_RPM, PedroComponent.follower().getPose());
+        shooterRpm.start(fixedRpm, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, PedroComponent.follower().getPose());
     }
 
     private Command enterStage(AutonStage stage) {
@@ -764,7 +789,7 @@ public class CloseWithPartner extends NextFTCOpMode {
 
         TurretSubsystem2026.INSTANCE.addTelemetry(telemetry);
         Pose pose = PedroComponent.follower().getPose();
-        shooterRpm.addTelemetry(telemetry, USE_DISTANCE_BASED_RPM, pose);
+        shooterRpm.addTelemetry(telemetry, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose);
         addPlanTelemetry();
         addStageTelemetry();
         telemetry.addData("Minimum spin-up wait", "%.2f sec", SHOOTER_SPINUP_SECONDS);
@@ -801,7 +826,9 @@ public class CloseWithPartner extends NextFTCOpMode {
         TurretSubsystem2026.INSTANCE.addTelemetry(telemetry);
         // The shared controller owns feed timing and the timed shooter boost.
         Pose pose = PedroComponent.follower().getPose();
-        shooterRpm.update(USE_DISTANCE_BASED_RPM, pose);
+        autonHandoff.capture(pose, IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount(),
+                TurretSubsystem2026.INSTANCE.getLoggingController().snapshot());
+        shooterRpm.update(USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose);
         ShooterSubsystem2026 shooter = ShooterSubsystem2026.INSTANCE;
         startupReady.update(System.nanoTime(), shooter.getControlSampleNanos(),
                 shooter.getMeasuredFlywheelRpm(), shooter.getTargetFlywheelRpm(), shooter.isEnabled());
@@ -810,10 +837,10 @@ public class CloseWithPartner extends NextFTCOpMode {
         telemetry.addData("Opening shooter readiness", startupReady.getResult());
         logging.update(pose, PedroComponent.follower(), autonStage.name(),
                 (helpShootFar ? "HELP_FAR" : "TRUST_PARTNER") + ";partner_delay_s=" + partnerDelaySeconds,
-                shooterRpm.getMode(USE_DISTANCE_BASED_RPM, pose));
+                shooterRpm.getMode(USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose));
         logHiveStateChange();
         logging.addTelemetry(telemetry);
-        shooterRpm.addTelemetry(telemetry, USE_DISTANCE_BASED_RPM, pose);
+        shooterRpm.addTelemetry(telemetry, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose);
         HiveVisionSubsystem2026.INSTANCE.addTelemetry(telemetry);
 
         addPlanTelemetry();
@@ -844,24 +871,16 @@ public class CloseWithPartner extends NextFTCOpMode {
 
     @Override
     public void onStop() {
+        if (autonStarted) {
+            autonHandoff.publish();
+            logging.event("AUTON_HANDOFF", autonHandoff.describe());
+        }
         logging.stop();
-        int finalBallCount =
-                IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount();
         autonomousShots.cancel();
         ShooterSubsystem2026.INSTANCE.stop();
         IntakeWithSensorsSubsystem2026.INSTANCE.stopIntake();
         LEDControlSubsystem2026.INSTANCE.clearStagePulse();
 
-        if (autonStarted) {
-            Pose finalPose = PedroComponent.follower().getPose();
-            GlobalRobotData.endAutonPose = finalPose.copy();
-            GlobalRobotData.endAutonBallCount = finalBallCount;
-            GlobalRobotData.endAutonTurretAngleDegrees = Double.NaN;
-            GlobalRobotData.endAutonTurretServoCommandAngleDegrees = Double.NaN;
-            GlobalRobotData.endAutonTurretServoOffsetDegrees = Double.NaN;
-            TurretSubsystem2026.INSTANCE.saveAutonomousHandoff();
-            GlobalRobotData.hasAutonRun = true;
-        }
 
         TurretSubsystem2026.INSTANCE.stop();
         HiveVisionSubsystem2026.INSTANCE.stop();

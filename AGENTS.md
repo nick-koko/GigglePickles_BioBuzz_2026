@@ -12,3 +12,9 @@
 - Default to active 2026 code. Older DECODE subsystems and disabled opmodes are references unless explicitly requested. Working source and current user instructions override dated guides.
 - Preserve the approved held-RT behavior: a held trigger may start or restart shooting when firing permission returns. Do not introduce a mandatory release/repress interlock without a requested behavior change.
 - Keep these skills in this repository only. For skill maintenance, use the orchestrator's validation guide and integrity checker; new team Java files need an owner and file guide.
+
+## File ownership and guides
+
+- `CloseWithPartnerWithTurret.java`: BioBuzz autonomous/pathing. Read its [file guide](doc/file-guides/CloseWithPartnerWithTurret.md) before changing the turret partner routes or strategy timing.
+- `FarWithPartnerWithTurret.java`: BioBuzz autonomous/pathing. Read its [file guide](doc/file-guides/FarWithPartnerWithTurret.md) before changing flower departures, garden interruption, or the global parking deadline.
+- `HiveUpWait2026.java` and its `HiveVisionSubsystem2026` adapter: BioBuzz vision/autonomous. Read the [hive wait guide](doc/file-guides/HiveUpWait2026.md) before changing optional vision gating, timeout clocks, or result-driven branching.

@@ -10,6 +10,7 @@ import org.firstinspires.ftc.teamcode.BuildConfig;
 import org.firstinspires.ftc.teamcode.pedroPathing.Pickles2026Teleop;
 import org.firstinspires.ftc.teamcode.subsystems.*;
 import org.firstinspires.ftc.teamcode.subsystems.shot.ShotCalibrationTable2026;
+import org.firstinspires.ftc.teamcode.subsystems.shot.ShotTable;
 import org.firstinspires.ftc.teamcode.util.TurretController2026;
 import java.io.File;
 import java.lang.reflect.Field;
@@ -500,6 +501,22 @@ public final class RobotLogging2026 {
             values.put("ShotCalibrationTable2026.SAMPLES[" + index + "]", sample == null ? "null"
                     : sample.robotX + "," + sample.robotY + "," + sample.flywheelRpm
                     + "," + sample.deltaAimX + "," + sample.deltaAimY);
+        }
+        // Public scalar reflection above deliberately skips arrays. Keep the actual shared
+        // calibration rows too, so a mapped autonomous volley can be reproduced from its log.
+        ShotTable.Shot[] mappedShots = ShotTable.SHOTS;
+        values.put("ShotTable.SHOTS.length", mappedShots == null ? "null" : String.valueOf(mappedShots.length));
+        if (mappedShots != null) for (int index = 0; index < mappedShots.length; index++) {
+            ShotTable.Shot shot = mappedShots[index];
+            values.put("ShotTable.SHOTS[" + index + "]", shot == null ? "null"
+                    : shot.distanceInches + "," + shot.flywheelRpm + "," + shot.intakePower
+                    + "," + shot.transferPower + "," + shot.feederPower);
+        }
+        ShotTable.AimPoint[] aimPoints = ShotTable.AIM_POINTS;
+        values.put("ShotTable.AIM_POINTS.length", aimPoints == null ? "null" : String.valueOf(aimPoints.length));
+        if (aimPoints != null) for (int index = 0; index < aimPoints.length; index++) {
+            ShotTable.AimPoint aim = aimPoints[index];
+            values.put("ShotTable.AIM_POINTS[" + index + "]", aim == null ? "null" : aim.robotX + "," + aim.targetX);
         }
         StringBuilder result = new StringBuilder();
         for (Map.Entry<String, String> entry : values.entrySet())

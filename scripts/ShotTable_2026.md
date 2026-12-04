@@ -1,4 +1,4 @@
-# TeleOp shot table and focused tuning
+# Shared shot table and TeleOp tuning
 
 ## Two independent calibration inputs
 
@@ -13,7 +13,21 @@ Both field halves use the same rows. TeleOp still selects the appropriate near/f
 
 Between rows, values interpolate linearly. Outside the measured rows, each map holds its nearest endpoint and reports that in the focused telemetry; it does not extrapolate. Existing shooting-range limits still determine feed permission independently. A single row holds one constant setting; use at least two measured rows for a varying map.
 
-`ShotTable.ENABLED` is true with 10 team-selected measured rows in each map; `TUNING_MODE` is false. See the selected-calibration section below for provenance and exclusions. Disabled or empty maps retain the existing regression/aim/feed behavior; one map can be populated before the other. The older optional `ShotCalibrationTable2026` remains as a fallback for existing callers. A populated new distance map takes precedence over it. Autonomous, stationary experiment profiles, and normal collection speeds are not selected by these TeleOp maps.
+`ShotTable.ENABLED` controls TeleOp; `TUNING_MODE` is false by default. See the selected-calibration section below for provenance and exclusions. Disabled or empty maps retain the existing TeleOp regression/aim/feed behavior; one map can be populated before the other. The older optional `ShotCalibrationTable2026` remains as a fallback for existing callers. A populated new distance map takes precedence over it. Autonomous has its own opt-in described below. Stationary experiment profiles and normal collection speeds remain independent.
+
+## Autonomous
+
+`CloseShootingAlone`, `CloseWithPartner`, `FarWithPartner`, `CloseShootingAloneWithTurret`, and `CloseWithPartnerWithTurret` each have `USE_SHOT_MAP`. The current turret versions enable it; the original versions default to **false**. It uses the same `ShotTable.SHOTS` RPM and shooting feed powers as TeleOp; the turret autos also use the shared aim-X rows and near/far aim Y. No second copy of calibration rows is needed. `ShotTable.ENABLED`, manual `TUNING_MODE`, driver RPM trim, and TeleOp moving-RPM compensation do not control autonomous map selection.
+
+| `USE_SHOT_MAP` | `USE_DISTANCE_BASED_RPM` | RPM source |
+| --- | --- | --- |
+| false | false | Existing fixed close/far RPMs |
+| false | true | Existing TeleOp regression |
+| true | either | Shared shot map; if empty/unavailable, use regression when enabled, otherwise fixed RPM |
+
+`USE_FIRST_SHOT_LOW_RPM_OVERRIDE` still overrides the first volley's **RPM** in close autos, including map mode. Set it to **false** to use the map RPM for that first volley too. Mapped feed powers still apply when the RPM override is enabled. RPM and feed powers are held through each autonomous volley, including early path departure; subsequent volleys use the current pose/table. No new readiness gate or delay is added.
+
+For an autonomous calibration location, add its robot X to `AIM_POINTS` and its **nominal goal distance** to `SHOTS`. This map is keyed by X and distance, not an exact X/Y pose pair. Exact inputs select exact rows; small differences in measured odometry still interpolate between nearby rows. Outside the calibrated range, endpoint hold behaves as in TeleOp. Telemetry reports the RPM source, live distance brackets, mapped RPM and feed powers; logs capture the shared configuration and actual per-volley feed requests. Invalid selected calibration fails validation during Init.
 
 ## Tune a stationary sample
 

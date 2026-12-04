@@ -6,7 +6,7 @@
             <goBILDA5202SeriesMotor name="transfer_motor" port="1" />
             <goBILDA5202SeriesMotor name="feeder_motor" port="2" />
             <goBILDA5202SeriesMotor name="shooter_motor1" port="3" />
-            <Servo name="rgb_color_PWM1" port="0" />
+            <Servo name="rgb_color_PWM1 " port="0" />
         </LynxModule>
         <LynxModule name="Control Hub" port="173">
             <goBILDA5202SeriesMotor name="front_right" port="0" />

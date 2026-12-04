@@ -33,7 +33,7 @@ public final class AutonomousShotCoordinator2026 {
                 new InstantCommand(() -> {
                     rpm.holdVolleyRpm();
                     completion = afterFeed;
-                    shots.start();
+                    shots.start(rpm.getVolleyFeedPowers());
                     logging.event("SHOT_DEPARTURE_DELAY",
                             "sequence=" + shots.getSequenceCount()
                                     + " delay_s=" + departureDelayFromFeedStartSeconds);

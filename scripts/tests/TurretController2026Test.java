@@ -111,10 +111,10 @@ public final class TurretController2026Test {
         h.angle = 6;
         TurretController2026 auto = calibrated(c, h);
         h.angle = 40;
-        // Snapshot samples fresh counts even though periodic still thinks the turret is at 6 degrees.
+        // A cached reference remains usable while the turret coasts after the last sampled loop.
         TurretController2026.Snapshot snapshot = auto.snapshot();
         check("valid autonomous snapshot", snapshot != null);
-        near("snapshot uses fresh measurement", 40, snapshot.measuredAngle, .05);
+        near("snapshot preserves last coherent sample", 6, snapshot.measuredAngle, .05);
         h.angle = 45;
         TurretController2026 tele = new TurretController2026(Mode.TRACKING, new Config(), h, 3);
         int before = h.writes;

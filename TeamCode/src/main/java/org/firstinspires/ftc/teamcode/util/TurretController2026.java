@@ -119,6 +119,7 @@ public final class TurretController2026 {
     private boolean startRequested, handoffPending;
     private String status;
     private Snapshot handoff;
+    private Snapshot lastGoodSnapshot;
     private int ticks, previousTicks, stableLoops, readyLoops;
     private double measured = Double.NaN, velocity, quadratureOffset, servoOffset;
     private double target, commanded, leftPosition = Double.NaN, rightPosition = Double.NaN;
@@ -341,6 +342,7 @@ public final class TurretController2026 {
         }
         if (!outputsAllowed) {
             if (startRequested && !handoffPending) beginOutputs(now);
+            cacheSnapshot();
             return;
         }
 
@@ -377,6 +379,7 @@ public final class TurretController2026 {
             } else if (now - centerStarted >= config.timeoutSeconds) {
                 calibrationFailed("Calibration timed out; check encoder and turret motion");
             }
+            cacheSnapshot();
             return;
         }
 
@@ -424,6 +427,7 @@ public final class TurretController2026 {
         readyLoops = mode == Mode.TRACKING && targetReachable
                 && Math.abs(target - measured) <= config.readyTolerance
                 && Math.abs(velocity) <= config.readySpeed ? readyLoops + 1 : 0;
+        cacheSnapshot();
     }
 
     private void clearCenterWindow() {
@@ -596,17 +600,29 @@ public final class TurretController2026 {
         return wrap180(robotHeadingDegrees + turn);
     }
 
-    /** Reads a fresh counter/phase pair; does not move the mechanism. */
+    /**
+     * Last coherent active-loop sample. Never read hardware here: Stop can return dummy zeros.
+     * Continuous quadrature counts still account for motion after this sample during TeleOp restore.
+     */
     public Snapshot snapshot() {
         if (config.benchControlsEnabled || mode != Mode.TRACKING || !calibrated
                 || state != State.READY || servoOnlyFallback) return null;
-        int current = hardware.encoderTicks();
-        double angle = quadAngle(current) - quadratureOffset;
-        double phase = readRaw();
-        if (!Double.isFinite(angle) || !Double.isFinite(phase)
-                || angle < config.minAngle || angle > config.maxAngle) return null;
-        return new Snapshot(config.calibrationKey(), current, angle, quadratureOffset,
-                servoOffset, phase, leftPosition, rightPosition);
+        return lastGoodSnapshot;
+    }
+
+    private void cacheSnapshot() {
+        if (config.benchControlsEnabled || mode != Mode.TRACKING || !calibrated
+                || state != State.READY || servoOnlyFallback) return;
+        double angle = quadAngle(ticks) - quadratureOffset;
+        double phaseError = Math.abs(wrap180(raw - expectedRawPhase(angle))) / config.encoderRatio;
+        // Count zero and analog phase zero can each be legitimate. Validate their relationship,
+        // rather than banning either value; the shutdown pair in the Dec 4 log fails this check.
+        if (!Double.isFinite(angle) || !Double.isFinite(phaseError)
+                || phaseError > config.handoffTolerance
+                || angle < config.minAngle || angle > config.maxAngle
+                || !Double.isFinite(leftPosition) || !Double.isFinite(rightPosition)) return;
+        lastGoodSnapshot = new Snapshot(config.calibrationKey(), ticks, angle, quadratureOffset,
+                servoOffset, raw, leftPosition, rightPosition);
     }
 
     public void stop() { outputsAllowed = startRequested = false; readyLoops = 0; }

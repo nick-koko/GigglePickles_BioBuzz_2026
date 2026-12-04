@@ -119,10 +119,15 @@ public final class ShotSequenceController2026 {
      * Starts one sequence without a gamepad edge. Intended for autonomous.
      */
     public void start() {
+        start(null);
+    }
+
+    /** Autonomous map profile, captured once for gate preparation and the whole feed sequence. */
+    public void start(IntakeWithSensorsSubsystem2026.ShotFeedPowers feedPowers) {
         startedThisUpdate = false;
         completedThisUpdate = false;
         if (!active) {
-            startSequence(null);
+            startSequence(feedPowers);
         }
     }
 

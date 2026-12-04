@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 
 import org.firstinspires.ftc.teamcode.GlobalRobotData;
+import org.firstinspires.ftc.teamcode.util.AutonomousHandoff2026;
 import org.firstinspires.ftc.teamcode.subsystems.FlowerIntakeSubsystem2026;
 import org.firstinspires.ftc.teamcode.subsystems.HiveVisionSubsystem2026;
 import org.firstinspires.ftc.teamcode.subsystems.IntakeWithSensorsSubsystem2026;
@@ -39,6 +40,7 @@ import dev.nextftc.ftc.components.BulkReadComponent;
 @Configurable
 @Autonomous(name = "Red Side Front Of Hive", group = "Comp")
 public class RedSideFrontOfHive extends NextFTCOpMode {
+    private final AutonomousHandoff2026 autonHandoff = new AutonomousHandoff2026();
 
     public static double SHOOTER_FLYWHEEL_RPM = 3200.0;
     public static double SHOOTER_SPINUP_SECONDS = 2.0;
@@ -89,6 +91,7 @@ public class RedSideFrontOfHive extends NextFTCOpMode {
 
     @Override
     public void onInit() {
+        autonHandoff.reset();
         HiveVisionSubsystem2026.INSTANCE.setRobotYSupplier(() -> PedroComponent.follower().getPose().getY());
         TurretSubsystem2026.INSTANCE.prepareAutonomous();
         GlobalRobotData.allianceSide = GlobalRobotData.COLOR.RED;
@@ -271,6 +274,8 @@ public class RedSideFrontOfHive extends NextFTCOpMode {
         shotSequence.update();
 
         Pose pose = PedroComponent.follower().getPose();
+        autonHandoff.capture(pose, IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount(),
+                TurretSubsystem2026.INSTANCE.getLoggingController().snapshot());
 
         telemetry.addData("Path loaded", pastedPath != null);
         telemetry.addData("Follower busy", PedroComponent.follower().isBusy());
@@ -306,22 +311,13 @@ public class RedSideFrontOfHive extends NextFTCOpMode {
 
     @Override
     public void onStop() {
-        int finalBallCount =
-                IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount();
+        if (autonStarted) {
+            autonHandoff.publish();
+        }
         shotSequence.cancel();
         ShooterSubsystem2026.INSTANCE.stop();
         IntakeWithSensorsSubsystem2026.INSTANCE.stopAll();
 
-        if (autonStarted) {
-            Pose finalPose = PedroComponent.follower().getPose();
-            GlobalRobotData.endAutonPose = finalPose.copy();
-            GlobalRobotData.endAutonBallCount = finalBallCount;
-            GlobalRobotData.endAutonTurretAngleDegrees = Double.NaN;
-            GlobalRobotData.endAutonTurretServoCommandAngleDegrees = Double.NaN;
-            GlobalRobotData.endAutonTurretServoOffsetDegrees = Double.NaN;
-            TurretSubsystem2026.INSTANCE.saveAutonomousHandoff();
-            GlobalRobotData.hasAutonRun = true;
-        }
 
         TurretSubsystem2026.INSTANCE.stop();
         HiveVisionSubsystem2026.INSTANCE.stop();

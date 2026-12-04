@@ -16,6 +16,7 @@ import org.firstinspires.ftc.teamcode.testing.shots.*;
 import org.firstinspires.ftc.teamcode.testing.shots.AutonShotSpot2026.Spot;
 import org.firstinspires.ftc.teamcode.util.ShotSpotPoseHandoff2026;
 import org.firstinspires.ftc.teamcode.util.TurretController2026;
+import org.firstinspires.ftc.teamcode.util.AutonomousHandoff2026;
 import dev.nextftc.core.components.SubsystemComponent;
 import dev.nextftc.extensions.pedro.PedroComponent;
 import dev.nextftc.ftc.NextFTCOpMode;
@@ -40,6 +41,8 @@ public final class MoveToShootingTestSpotAuto extends NextFTCOpMode {
     private ShotSpotArrival2026 arrival;
     private final ShotSequenceController2026 noShots=new ShotSequenceController2026();
     private final RobotLogging2026 logging=new RobotLogging2026();
+    private final AutonomousHandoff2026 autonHandoff=new AutonomousHandoff2026();
+    private boolean handoffAtTarget;
 
     public MoveToShootingTestSpotAuto() {
         addComponents(new PedroComponent(Constants::createFollower),
@@ -48,6 +51,7 @@ public final class MoveToShootingTestSpotAuto extends NextFTCOpMode {
                 BulkReadComponent.INSTANCE);
     }
     @Override public void onInit() {
+        autonHandoff.reset();handoffAtTarget=false;
         GlobalRobotData.shotSpotPoseHandoff=null;
         GlobalRobotData.hasAutonRun=false;GlobalRobotData.endAutonPose=null;GlobalRobotData.endAutonBallCount=-1;
         if(!Double.isFinite(DRIVE_MAX_POWER)||DRIVE_MAX_POWER<=0||DRIVE_MAX_POWER>1)
@@ -117,6 +121,12 @@ public final class MoveToShootingTestSpotAuto extends NextFTCOpMode {
         Pose measured=PedroComponent.follower().getPose();
         arrival.update(now,measured,PedroComponent.follower().getVelocity().getMagnitude(),
                 PedroComponent.follower().getAngularVelocity(),ready&&routeLaunched);
+        if(ready&&autonHandoff.capture(measured,IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount(),
+                TurretSubsystem2026.INSTANCE.getLoggingController().snapshot())) {
+            handoffAtTarget=arrival.state()==ShotSpotArrival2026.State.ARRIVED
+                    &&arrival.atTarget(measured,PedroComponent.follower().getVelocity().getMagnitude(),
+                    PedroComponent.follower().getAngularVelocity());
+        }
         ShooterSubsystem2026.INSTANCE.stop();IntakeWithSensorsSubsystem2026.INSTANCE.stopIntake();
         logging.update(measured,PedroComponent.follower(),arrival.state().name(),selected.name(),"POSITIONING ONLY / SHOOTER OFF");
         if(!terminalLogged&&(arrival.state()==ShotSpotArrival2026.State.ARRIVED||arrival.state()==ShotSpotArrival2026.State.TIMED_OUT)) {
@@ -136,20 +146,15 @@ public final class MoveToShootingTestSpotAuto extends NextFTCOpMode {
         logging.addTelemetry(telemetry);telemetry.update();
     }
     @Override public void onStop() {
-        Pose measured=PedroComponent.follower().getPose();
         if(started) {
-            ShotSpotPoseHandoff2026.Result result=arrival.state()==ShotSpotArrival2026.State.ARRIVED
-                    &&localizationReady()&&arrival.atTarget(measured,PedroComponent.follower().getVelocity().getMagnitude(),PedroComponent.follower().getAngularVelocity())
+            Pose valid=autonHandoff.getPose();
+            ShotSpotPoseHandoff2026.Result result=handoffAtTarget
                     ?ShotSpotPoseHandoff2026.Result.ARRIVED:arrival.state()==ShotSpotArrival2026.State.TIMED_OUT
                     ?ShotSpotPoseHandoff2026.Result.TIMED_OUT:ShotSpotPoseHandoff2026.Result.STOPPED_EARLY;
-            Pose valid=localizationReady()?measured:null;
-            TurretController2026.Snapshot reference=TurretSubsystem2026.INSTANCE.getLoggingController().snapshot();
+            TurretController2026.Snapshot reference=autonHandoff.getTurret();
             GlobalRobotData.shotSpotPoseHandoff=new ShotSpotPoseHandoff2026(selected.name(),target,valid,
                     ShotSpotPoseHandoff2026.Source.MOVE_AUTO,result,reference);
-            if(valid!=null) {
-                GlobalRobotData.endAutonPose=valid.copy();GlobalRobotData.endAutonBallCount=IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount();
-                GlobalRobotData.endAutonTurret2026=reference;GlobalRobotData.hasAutonRun=true;
-            }
+            autonHandoff.publish();
             logging.event("SHOT_SPOT_POSE_HANDOFF",result+" target="+target+" measured="+valid);
         }
         PedroComponent.follower().breakFollowing();noShots.cancel();
