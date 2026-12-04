@@ -49,7 +49,7 @@ public final class ShooterConfiguration2026Test {
         check("candidate boost shaping enabled", ShotSequenceController2026.ENABLE_RAMPED_BOOST
                 && ShotSequenceController2026.ENABLE_BOOST_VOLTAGE_SCALING
                 && ShotSequenceController2026.BOOST_START_POWER==.80
-                && ShotSequenceController2026.BOOST_END_POWER==.90
+                && ShotSequenceController2026.BOOST_END_POWER==.82
                 && ShotSequenceController2026.BOOST_NOMINAL_V==12.5
                 && ShotSequenceController2026.BOOST_OVERSPEED_TAPER_RPM==100);
         check("candidate feed/boost timing", ShotSequenceController2026.FEED_SECONDS==1.0

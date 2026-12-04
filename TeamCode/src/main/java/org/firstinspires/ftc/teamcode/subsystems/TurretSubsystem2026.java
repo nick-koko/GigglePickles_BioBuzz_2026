@@ -8,6 +8,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.GlobalRobotData;
 import org.firstinspires.ftc.teamcode.util.TurretController2026;
+import org.firstinspires.ftc.teamcode.util.TurretAimPrediction2026;
 import dev.nextftc.core.subsystems.Subsystem;
 import dev.nextftc.ftc.ActiveOpMode;
 
@@ -70,38 +71,34 @@ public final class TurretSubsystem2026 implements Subsystem {
     public static double FIXED_ANGLE_DEGREES = 0.0;
     // Existing autonomous paths already turn the chassis to shoot. Hold a constant turret angle.
     public static double AUTONOMOUS_HOLD_ANGLE_DEGREES = 0.0;
+    public static double UNREACHABLE_SWITCH_HYSTERESIS_DEGREES = 5.0;
 
-    public static boolean ENABLE_PREDICTIVE_AIM = false;
+    public static boolean ENABLE_PREDICTIVE_AIM = true;
 
-    public static double TRANSLATION_LOOKAHEAD_SECONDS = 0.5;
-    public static double ROTATION_LOOKAHEAD_SECONDS = 0.5;
+    // Gentle starting values: bounded translation prediction, with rotation lead disabled.
+    public static double TRANSLATION_LOOKAHEAD_SECONDS = 0.06;
+    public static double ROTATION_LOOKAHEAD_SECONDS = 0.0;
 
-    public static double MAX_TRANSLATION_LEAD_INCHES = 50.0;
-    public static double MAX_ROTATION_LEAD_DEGREES = 50.0;
+    public static double MAX_TRANSLATION_LEAD_INCHES = 2.0;
+    public static double MAX_ROTATION_LEAD_DEGREES = 2.0;
+    public static double MAX_PREDICTIVE_CORRECTION_DEGREES = 3.0;
+    public static double PREDICTIVE_CORRECTION_RATE_DEGREES_PER_SECOND = 30.0;
 
-    // Low-pass filtering of field-relative velocity before applying lookahead.
-    public static double PREDICTIVE_VELOCITY_ALPHA = 0.20;
-    public static double PREDICTIVE_ROTATION_ALPHA = 0.15;
+    // Time-based smoothing is consistent even when the control-loop period varies.
+    public static double PREDICTIVE_VELOCITY_TAU_SECONDS = 0.06;
+    public static double PREDICTIVE_ROTATION_TAU_SECONDS = 0.06;
+    public static double PREDICTIVE_CORRECTION_TAU_SECONDS = 0.04;
     public static double TRANSLATION_DEADBAND_IPS = 2.0;
     public static double ROTATION_DEADBAND_DEG_PER_SEC = 3.0;
 
-    private double filteredVelocityX;
-    private double filteredVelocityY;
-    private double filteredAngularVelocity;
-    private double lastPredictiveSampleSeconds = Double.NaN;
+    private final TurretAimPrediction2026 prediction = new TurretAimPrediction2026();
     private boolean predictiveAimApplied;
     private double instantAimDegrees = Double.NaN, predictedAimDegrees = Double.NaN;
-    private double translationLeadX, translationLeadY, rotationLeadDegrees;
 
     private void resetPredictiveFilter() {
-        filteredVelocityX = 0.0;
-        filteredVelocityY = 0.0;
-        filteredAngularVelocity = 0.0;
-        lastPredictiveSampleSeconds = Double.NaN;
-    }
-
-    private static double boundedAlpha(double alpha, double fallback) {
-        return Double.isFinite(alpha) ? Math.max(0.0, Math.min(1.0, alpha)) : fallback;
+        prediction.reset();
+        predictiveAimApplied = false;
+        instantAimDegrees = predictedAimDegrees = Double.NaN;
     }
 
     private TurretController2026 controller;
@@ -130,9 +127,8 @@ public final class TurretSubsystem2026 implements Subsystem {
 
     private void initialize(HardwareMap hardwareMap, TurretController2026.Mode selected) {
         resetPredictiveFilter();
-        predictiveAimApplied = false;
-        instantAimDegrees = predictedAimDegrees = Double.NaN;
-        translationLeadX = translationLeadY = rotationLeadDegrees = 0.0;
+        if (ENABLE_PREDICTIVE_AIM && selected == TurretController2026.Mode.TRACKING)
+            predictionSettings().validate();
         config = configuration();
         TurretController2026.Hardware hardware = null;
         if (selected != TurretController2026.Mode.CHASSIS_ONLY) {
@@ -193,6 +189,7 @@ public final class TurretSubsystem2026 implements Subsystem {
         config.outerKp = OUTER_LOOP_KP;
         config.maxTrim = OUTER_LOOP_MAX_TRIM_DEGREES;
         config.fixedAngle = FIXED_ANGLE_DEGREES;
+        config.unreachableSwitchHysteresis = UNREACHABLE_SWITCH_HYSTERESIS_DEGREES;
         controller.update(now());
     }
 
@@ -200,7 +197,7 @@ public final class TurretSubsystem2026 implements Subsystem {
         double bearing = Math.toDegrees(Math.atan2(targetY - robotY, targetX - robotX));
         instantAimDegrees = predictedAimDegrees = relativeAimDegrees(bearing, heading);
         predictiveAimApplied = false;
-        translationLeadX = translationLeadY = rotationLeadDegrees = 0.0;
+        prediction.clearCorrection();
         controller.aim(bearing, Math.toDegrees(heading));
     }
 
@@ -215,17 +212,24 @@ public final class TurretSubsystem2026 implements Subsystem {
     public boolean wasPredictiveAimApplied() { return predictiveAimApplied; }
     public double getInstantAimDegrees() { return instantAimDegrees; }
     public double getPredictedAimDegrees() { return predictedAimDegrees; }
-    public double getTranslationLeadX() { return translationLeadX; }
-    public double getTranslationLeadY() { return translationLeadY; }
-    public double getRotationLeadDegrees() { return rotationLeadDegrees; }
-    public double getFilteredVelocityX() { return filteredVelocityX; }
-    public double getFilteredVelocityY() { return filteredVelocityY; }
-    public double getFilteredRotationDegreesPerSecond() { return Math.toDegrees(filteredAngularVelocity); }
+    public double getTranslationLeadX() { return prediction.getTranslationLeadX(); }
+    public double getTranslationLeadY() { return prediction.getTranslationLeadY(); }
+    public double getRotationLeadDegrees() { return prediction.getRotationLeadDegrees(); }
+    public double getFilteredVelocityX() { return prediction.getFilteredVelocityX(); }
+    public double getFilteredVelocityY() { return prediction.getFilteredVelocityY(); }
+    public double getFilteredRotationDegreesPerSecond() { return Math.toDegrees(prediction.getFilteredAngularVelocity()); }
 
     public boolean usesTurretAim() { return controller.getMode() == TurretController2026.Mode.TRACKING; }
     public void holdCommandedAngle() { controller.setTarget(controller.getCommandedAngle()); }
     public void stepTarget(double degrees) { controller.setTarget(controller.getTarget() + degrees); }
     public boolean canShoot() { return controller.canShoot(now()); }
+    public double getAimErrorDegrees() { return controller.getTarget() - controller.getMeasuredAngle(); }
+    public boolean isTargetReachable() { return controller.isTargetReachable(); }
+    public double nearestReachableChassisHeadingRadians(double goalBearingRadians, double headingRadians,
+                                                        double marginDegrees) {
+        return Math.toRadians(controller.nearestReachableChassisHeading(
+                Math.toDegrees(goalBearingRadians), Math.toDegrees(headingRadians), marginDegrees));
+    }
     public boolean isAimAligned() {
         return canShoot() && controller.isTargetReachable() && controller.isAimReady()
                 && Math.abs(controller.getTarget() - controller.getMeasuredAngle()) <= READY_TOLERANCE_DEGREES
@@ -274,9 +278,11 @@ public final class TurretSubsystem2026 implements Subsystem {
                 controller.isTargetReachable(), controller.isAimReady());
         telemetry.addData("Turret permits shooting", canShoot());
         telemetry.addData("Turret filtered velocity X / Y", "%.2f / %.2f in/s",
-                filteredVelocityX, filteredVelocityY);
+                prediction.getFilteredVelocityX(), prediction.getFilteredVelocityY());
         telemetry.addData("Turret filtered rotation", "%.2f deg/s",
-                Math.toDegrees(filteredAngularVelocity));
+                Math.toDegrees(prediction.getFilteredAngularVelocity()));
+        telemetry.addData("Turret prediction enabled / correction", "%s / %+.2f deg",
+                ENABLE_PREDICTIVE_AIM, prediction.getCorrectionDegrees());
     }
 
     public void aimAtPredictive(
@@ -288,80 +294,54 @@ public final class TurretSubsystem2026 implements Subsystem {
             double velocityX,
             double velocityY,
             double angularVelocity) {
+        aimAtPredictive(targetX, targetY, robotX, robotY, heading,
+                velocityX, velocityY, angularVelocity, now());
+    }
 
-        if (!ENABLE_PREDICTIVE_AIM
-                || !Double.isFinite(velocityX)
-                || !Double.isFinite(velocityY)
-                || !Double.isFinite(angularVelocity)) {
-
+    // Explicit monotonic sample time for deterministic adapter/logging checks.
+    void aimAtPredictive(double targetX, double targetY, double robotX, double robotY,
+                         double heading, double velocityX, double velocityY,
+                         double angularVelocity, double sampleTimeSeconds) {
+        if (!ENABLE_PREDICTIVE_AIM) {
             resetPredictiveFilter();
             aimAt(targetX, targetY, robotX, robotY, heading);
             return;
         }
-
-        double sampleSeconds = now();
-        // Discard stale velocity after predictive aiming has been inactive.
-        if (Double.isFinite(lastPredictiveSampleSeconds)
-                && sampleSeconds - lastPredictiveSampleSeconds > 0.25) {
-            resetPredictiveFilter();
+        TurretAimPrediction2026.Aim aim = prediction.calculate(sampleTimeSeconds, targetX, targetY,
+                robotX, robotY, heading, velocityX, velocityY, angularVelocity, predictionSettings());
+        if (aim == null) {
+            predictiveAimApplied = false;
+            instantAimDegrees = predictedAimDegrees = Double.NaN;
+            return; // Runtime invalid pose: retain the last target, never guess a bearing.
         }
-        lastPredictiveSampleSeconds = sampleSeconds;
-
-        double velocityAlpha = boundedAlpha(PREDICTIVE_VELOCITY_ALPHA, 0.20);
-        double rotationAlpha = boundedAlpha(PREDICTIVE_ROTATION_ALPHA, 0.15);
-        filteredVelocityX += velocityAlpha * (velocityX - filteredVelocityX);
-        filteredVelocityY += velocityAlpha * (velocityY - filteredVelocityY);
-        filteredAngularVelocity += rotationAlpha * (angularVelocity - filteredAngularVelocity);
-
-        double vx = filteredVelocityX;
-        double vy = filteredVelocityY;
-        double omega = filteredAngularVelocity;
-
-        if (Math.hypot(vx, vy) < TRANSLATION_DEADBAND_IPS) {
-            vx = 0.0;
-            vy = 0.0;
-        }
-        if (Math.abs(Math.toDegrees(omega)) < ROTATION_DEADBAND_DEG_PER_SEC) {
-            omega = 0.0;
-        }
-
-        double leadX = vx * TRANSLATION_LOOKAHEAD_SECONDS;
-        double leadY = vy * TRANSLATION_LOOKAHEAD_SECONDS;
-
-        double leadDistance = Math.hypot(leadX, leadY);
-
-        // Prevent excessive compensation.
-        if (leadDistance > MAX_TRANSLATION_LEAD_INCHES) {
-            double scale = MAX_TRANSLATION_LEAD_INCHES / leadDistance;
-
-            leadX *= scale;
-            leadY *= scale;
-        }
-
-        double headingLead = omega
-                * ROTATION_LOOKAHEAD_SECONDS;
-
-        double maxHeadingLead =
-                Math.toRadians(MAX_ROTATION_LEAD_DEGREES);
-
-        headingLead = Math.max(
-                -maxHeadingLead,
-                Math.min(maxHeadingLead, headingLead)
-        );
-
-        double predictedX = robotX + leadX;
-        double predictedY = robotY + leadY;
-        double predictedHeading = heading + headingLead;
-
-        double bearing = Math.toDegrees(Math.atan2(targetY - predictedY, targetX - predictedX));
-        instantAimDegrees = relativeAimDegrees(
-                Math.toDegrees(Math.atan2(targetY - robotY, targetX - robotX)), heading);
-        predictedAimDegrees = relativeAimDegrees(bearing, predictedHeading);
+        instantAimDegrees = relativeAimDegrees(aim.normalBearingDegrees, heading);
         predictiveAimApplied = true;
-        translationLeadX = leadX;
-        translationLeadY = leadY;
-        rotationLeadDegrees = Math.toDegrees(headingLead);
-        controller.aim(bearing, Math.toDegrees(predictedHeading));
+        double correction = aim.correctionDegrees;
+        if (!controller.isBearingReachable(aim.normalBearingDegrees, aim.headingDegrees)
+                || !controller.isBearingReachable(aim.normalBearingDegrees + correction, aim.headingDegrees)) {
+            // Prediction may not push a reachable ordinary aim into the blind arc/travel limit.
+            prediction.clearCorrection();
+            predictiveAimApplied = false;
+            correction = 0;
+        }
+        predictedAimDegrees = relativeAimDegrees(aim.normalBearingDegrees + correction, heading);
+        controller.aim(aim.normalBearingDegrees + correction, aim.headingDegrees);
+    }
+
+    private static TurretAimPrediction2026.Settings predictionSettings() {
+        TurretAimPrediction2026.Settings s = new TurretAimPrediction2026.Settings();
+        s.translationSeconds = TRANSLATION_LOOKAHEAD_SECONDS;
+        s.rotationSeconds = ROTATION_LOOKAHEAD_SECONDS;
+        s.maxTranslationInches = MAX_TRANSLATION_LEAD_INCHES;
+        s.maxRotationDegrees = MAX_ROTATION_LEAD_DEGREES;
+        s.maxCorrectionDegrees = MAX_PREDICTIVE_CORRECTION_DEGREES;
+        s.correctionRateDegreesPerSecond = PREDICTIVE_CORRECTION_RATE_DEGREES_PER_SECOND;
+        s.velocityTauSeconds = PREDICTIVE_VELOCITY_TAU_SECONDS;
+        s.rotationTauSeconds = PREDICTIVE_ROTATION_TAU_SECONDS;
+        s.correctionTauSeconds = PREDICTIVE_CORRECTION_TAU_SECONDS;
+        s.translationDeadbandIps = TRANSLATION_DEADBAND_IPS;
+        s.rotationDeadbandDegreesPerSecond = ROTATION_DEADBAND_DEG_PER_SEC;
+        return s;
     }
 
     private static TurretController2026.Config configuration() {
@@ -403,6 +383,7 @@ public final class TurretSubsystem2026 implements Subsystem {
         c.maxTrim = OUTER_LOOP_MAX_TRIM_DEGREES;
         c.fixedAngle = FIXED_ANGLE_DEGREES;
         c.autonomousAngle = AUTONOMOUS_HOLD_ANGLE_DEGREES;
+        c.unreachableSwitchHysteresis = UNREACHABLE_SWITCH_HYSTERESIS_DEGREES;
         return c;
     }
 

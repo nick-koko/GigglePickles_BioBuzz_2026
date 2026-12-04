@@ -1,0 +1,91 @@
+# TeleOp shot table and focused tuning
+
+## Two independent calibration inputs
+
+`TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems/shot/ShotTable.java` holds both maps:
+
+| Map | Input | Outputs |
+| --- | --- | --- |
+| `AIM_POINTS` | Robot field X, inches | Target field X, inches |
+| `SHOTS` | Existing nominal goal distance, inches | Flywheel RPM, shooting intake/transfer/feeder power fractions |
+
+Both field halves use the same rows. TeleOp still selects the appropriate near/far target Y. Distance retains the existing physical reference (`FLOWER_CENTER_X` and `RPM_REFERENCE_Y_BELOW/ABOVE`) so tuning aim X never changes RPM distance. Confirm symmetric performance on both halves rather than assuming it from the math. A robot at the same X but a different Y can use the same aim X and a different distance/RPM/feed profile.
+
+Between rows, values interpolate linearly. Outside the measured rows, each map holds its nearest endpoint and reports that in the focused telemetry; it does not extrapolate. Existing shooting-range limits still determine feed permission independently. A single row holds one constant setting; use at least two measured rows for a varying map.
+
+`ShotTable.ENABLED` is true with 10 team-selected measured rows in each map; `TUNING_MODE` is false. See the selected-calibration section below for provenance and exclusions. Disabled or empty maps retain the existing regression/aim/feed behavior; one map can be populated before the other. The older optional `ShotCalibrationTable2026` remains as a fallback for existing callers. A populated new distance map takes precedence over it. Autonomous, stationary experiment profiles, and normal collection speeds are not selected by these TeleOp maps.
+
+## Tune a stationary sample
+
+1. Select Pickles 2026 Minimal Teleop with a trustworthy starting pose/localization. During Init, the tuning page labels its displayed pose as the configured starting pose; live robot pose is available after Play.
+2. In Panels, set `ShotTable.TUNING_MODE = true`. This automatically selects the focused telemetry page and uses the five `TUNING_*` values: `TARGET_X`, `FLYWHEEL_RPM`, `INTAKE_POWER`, `TRANSFER_POWER`, `FEEDER_POWER` (each prefixed `TUNING_`). Normal driver controls and feed permission remain active.
+3. Stop at a known shot location. Adjust `TUNING_TARGET_X` and `TUNING_FLYWHEEL_RPM` between volleys until aim and trajectory are repeatable. In manual tuning, GP2 RPM trim and moving-RPM compensation are ignored so the requested flywheel target is the number entered. The page reports the effective trim/motion as zero. Turret prediction settings are independent; use a stationary robot for these samples.
+4. Adjust shooting feed values one at a time, in `[0,1]`. These are the existing `setPower` fractions while intake motors remain in `RUN_USING_ENCODER`, not explicit motor RPM values or measured electrical duty. For example `0.50` requests 50% on this API. Slower feed may improve flywheel recovery/spacing, but the result must be observed; it can also leave balls after the existing feed timer. `ShotSequenceController2026.FEED_SECONDS` remains separately adjustable and is not mapped.
+5. Record robot X, nominal distance, target X, RPM, all three feed values, initial load, and the observed made/short/long/left/right/remaining-ball result. Shoot repeated full-load volleys at representative loaded battery voltages. The software count is not a verified load/score.
+6. Copy successful values into the two arrays in source, in strictly increasing robot-X/distance order. Rebuild/deploy normally when ready. Panels changes do not automatically save Java calibration rows or persist after restart.
+
+Construct aim rows with `new AimPoint(robotX, targetX)` and distance rows with `new Shot(distanceInches, flywheelRpm, intakePower, transferPower, feederPower)`. Use measured numbers; the arrays now contain the team-selected captures from 2026-12-03. Duplicate/descending inputs, null rows, nonfinite values, nonpositive RPM and out-of-range feed powers fail selected configuration validation at Init. Lookups also validate edits during a run.
+
+Tune several distances while holding the aim geometry consistent, then verify several X positions at representative distances. If the best Target X also changes strongly with distance at the same robot X, this separable model will need another input; do not hide that effect in feeder tuning. Calibrate stationary behavior before tuning motion compensation.
+
+## Verify the maps
+
+Set `TUNING_MODE = false`, `ShotTable.ENABLED = true`. Optional `Pickles2026Teleop.SHOT_TUNING_TELEMETRY_ONLY = true` keeps the compact page while using the automatic maps. GP2 RPM trim works normally outside manual tuning. The distance map replaces the regression for RPM and all three shooting feed requests; the X map replaces the abrupt Shoot X/Shoot After X choice when rows exist.
+
+Feeding settings are captured when the volley is requested, before gate preparation. Driving to another distance, changing table rows, or editing a tuning feed value cannot change those three settings halfway through that volley. The next volley captures new settings. RPM and aiming remain continuously calculated so motion compensation can operate. Normal collection continues to use its independent intake/transfer/feeder RPM values. Reverse, X cancellation, capacity behavior and approved held-RT behavior remain active.
+
+For mapped RPM, the existing velocity-lookahead correction evaluates the distance table at predicted nominal distance and subtracts current mapped RPM, bounded by the existing compensation limit. It does not multiply distance change by an unrelated regression slope. Manual tuning suppresses that RPM correction. This is still distance lookahead, not a complete projectile flight model.
+
+The compact page shows source, robot pose, distance/aim, target/measured flywheel RPM, effective trim/motion, the next or captured volley feed settings, interpolation brackets/endpoint holds, feed/gate phase, range permission, turret state/alignment, tracked inventory and battery. General controller/logging diagnostic blocks are omitted from this page, but detailed logging continues.
+
+Each new TeleOp volley adds a `SHOT_SETTINGS` event to the normal match log with robot X/Y, nominal distance, aim X/Y, base/requested RPM and the three selected feed powers. Existing detailed logs retain actual applied commands, measured motor RPM and flywheel traces. Static `shoot_*_setting_power` columns continue to describe the subsystem defaults; mapped commands can differ. Read the event and actual command columns when analyzing a mapped volley. Neither a feed event nor a count drop confirms scoring.
+
+## Software validation
+
+`ShotTable2026Test` exercises interpolation/endpoints, invalid calibration, integrated TeleOp lookup, symmetric field halves, independent aim/distance, map-based RPM lookahead, manual tuning, captured feed through gate wait, normal collection isolation, cancellation/reverse, held RT and the default autonomous feed entry point. It uses synthetic rows and controlled mock hardware, not calibrated shots. Run it through the repository Java check runner or the Windows check script.
+
+## Selected calibration, 2026-12-03
+
+The initial measured maps contain 10 captures from sessions `20261203_194018_557_16dca8d4` and `20261203_194657_143_66876fd4`. Both maps retain volleys 12, 26, 17, 41, 98, 118, 135, 143, 158 and 163. Per team review, volley 41 replaces 27, 143 replaces 24, and 158 replaces 152. Source row comments identify each session and volley. Original downloaded logs are unchanged.
+
+`ENABLED` is true and `TUNING_MODE` is false, so TeleOp selects automatic maps. Gentle predictive turret aim is enabled (see `Turret_2026_Setup.md`). Measured distances span approximately 47.02–69.95 inches; outside this range the table holds its nearest endpoint. These are operator-selected tuning requests, with no recorded score outcomes or per-ball RPM trace. The map is not required to be monotonic in RPM; RPM and aim observations are retained without fitting or averaging. Per team request, all shooting-feed rows now use intake/transfer/feeder `0.4 / 0.5 / 0.3`; their original captured feed values remain in adjacent source comments. Manual tuning feed defaults match that baseline. The shared shot sequence boost end power was reduced from `0.90` to `0.88`, then to `0.87`, with start power and timing unchanged.
+
+## RPM trim to calibration and single-ball feeding
+
+All 10 distance-map RPM values are now 10 RPM above their selected captures (a change to the rows, not a driver trim). Aim points and distance inputs are unchanged. Mapped TeleOp volleys starting with exactly one tracked ball use `ShotTable.SINGLE_BALL_FEEDER_POWER = 0.60`; intake and transfer remain mapped at 0.4 and 0.5. All other starting counts use the mapped feeder 0.3. Selection is captured before gate preparation and retained even when feeding clears occupancy. This does not detect the last ball of a multi-ball volley. Manual tuning, default autonomous feed and normal collection remain independent. `SHOT_SETTINGS` and tuning telemetry report the selected feed profile.
+
+## Close-range revision
+
+Per team selection, the six points at 47.0166–53.3138 inches have been lowered by 15 RPM from their previous values. Since all rows previously received +10 RPM, these six are now 5 RPM below their original captures; the four farther points retain +10 RPM. Normal linear interpolation transitions between the last close point and the next point at 62.4646 inches. Source comments record the previous close RPM values. Boost end power is now 0.85 (previously 0.87); start power 0.80 and timing remain unchanged.
+
+## TeleOp target-alignment feed gate
+
+Per team request, feeding now requires current target alignment within `Pickles2026Teleop.SHOOT_AIM_TOLERANCE_DEGREES` (8 degrees, live in Panels; previously 5). Tracking mode uses measured turret angle versus the current predictive/calibrated target, and rejects unreachable targets or unknown angle. Chassis/fixed modes use normalized chassis heading error including shooter offset. This is separate from tighter LED alignment/settling criteria and imposes no extra speed/hold-time requirement. Invalid tolerance fails Init and blocks live feeding.
+
+Aim loss cancels feed and boost, leaving flywheel spin ownership unchanged. Holding RT can start a new volley when alignment returns, consistent with existing permission-filtered trigger behavior. Telemetry Shooting aim gate reports ALLOWED/BLOCKED and error/limit. This affects TeleOp only; verify physical calibration and feeding behavior on the robot.
+
+## Allowed shooting distance
+
+TeleOp feed permission allows nominal goal distances from 30 to 80 inches (inclusive), per team selection. This does not extend measured calibration: below/above the shot-map domain, lookup holds the nearest measured endpoint. Aim alignment and other existing permissions still apply.
+
+Latest boost adjustment: shared BOOST_END_POWER is 0.82 (previously 0.85), per team request. Start power remains 0.80 and timing is unchanged.
+
+## Three additional captures
+
+Added the three captures from Downloads `samples (3).csv`, matching `ShotTableRows (4).txt`. The other four loose download files duplicate the earlier sessions and were not imported again. Both maps now have 13 sorted rows. Existing hand-edited RPM and aim values were preserved; no prior +10/-15 RPM adjustments were applied to these new measurements.
+
+| Volley | Robot X (in) | Goal distance (in) | Target X (in) | RPM | Intake / transfer / feeder |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 7 | 92.1905 | 54.7844 | 54 | 3100 | 0.4 / 0.5 / 0.3 |
+| 13 | 103.1212 | 61.0860 | 52 | 3125 | 0.4 / 0.5 / 0.3 |
+| 35 | 98.7497 | 64.4052 | 38 | 3270 | 0.4 / 0.5 / 0.3 |
+
+The team explicitly confirmed volley 35 Target X = 38. These points change interpolation in the surrounding X/distance intervals; they are captured settings, not automatic score confirmations. TUNING_MODE remains true for continued tuning; set it false to use the automatic map.
+
+## Team adjustments after interpolation review
+
+Volleys remain identifiable by their original captures, but two requested values now differ from those observations: volley 35 at robot X 98.74968280942421 uses Target X 50 (captured as 38), and the distance row 66.08187408182586 uses 3300 RPM (previous working value 3100). These are team-selected tuning adjustments, not additional measured captures. Neighboring RPM rows at 66.9228 and 69.9525 inches remain 3110 and 3185; interpolation therefore still decreases after 66.0819. TUNING_MODE remains true until disabled for automatic-map testing.
+
+## Latest map selection
+
+Reverted the 66.08187408182586-inch row to 3100 RPM and temporarily excluded the 64.40518410302032-inch, 3270-RPM row (retained as a source comment). The independent aim row at robot X 98.74968280942421 still uses Target X 50. There are now 12 active distance rows and 13 aim rows; tuning mode remains on.

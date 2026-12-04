@@ -24,7 +24,7 @@ public final class ShotSequenceController2026 {
     // Nov 23 candidate: voltage-scaled ramp with an overspeed taper.
     public static boolean ENABLE_RAMPED_BOOST = true;
     public static double BOOST_START_POWER = 0.80;
-    public static double BOOST_END_POWER = 0.90;
+    public static double BOOST_END_POWER = 0.82; // Previously 0.90, 0.88, 0.87, then 0.85; slightly soften the late boost ramp.
     public static boolean ENABLE_BOOST_VOLTAGE_SCALING = true;
     public static double BOOST_NOMINAL_V = 12.5;
     public static double BOOST_OVERSPEED_TAPER_RPM = 100.0;
@@ -56,6 +56,7 @@ public final class ShotSequenceController2026 {
     private boolean activeRampedBoost, activeBoostVoltageScaling;
     private double activeBoostStartPower, activeBoostEndPower, activeBoostNominalV;
     private double activeBoostTaperRpm, requestedBoostFloor;
+    private IntakeWithSensorsSubsystem2026.ShotFeedPowers activeFeedPowers;
 
     public void reset() {
         validateConfiguration();
@@ -73,6 +74,7 @@ public final class ShotSequenceController2026 {
         elapsedSeconds = 0.0;
         startBallCount = startBeamMask = 0;
         endReason = "";
+        activeFeedPowers = null;
         stopSequenceOutputs();
     }
 
@@ -81,6 +83,11 @@ public final class ShotSequenceController2026 {
      * starts only on a rising edge, so holding RT cannot repeatedly fire.
      */
     public void update(boolean shootRequested) {
+        update(shootRequested, null);
+    }
+
+    /** Capture the selected TeleOp feed settings only when a new volley starts. */
+    public void update(boolean shootRequested, IntakeWithSensorsSubsystem2026.ShotFeedPowers feedPowers) {
         startedThisUpdate = false;
         completedThisUpdate = false;
 
@@ -92,7 +99,7 @@ public final class ShotSequenceController2026 {
         previousShootRequest = shootRequested;
 
         if (!active && risingEdge && !requireTriggerRelease) {
-            startSequence();
+            startSequence(feedPowers);
         }
 
         updateActiveSequence(shootRequested);
@@ -105,7 +112,7 @@ public final class ShotSequenceController2026 {
         startedThisUpdate = false;
         completedThisUpdate = false;
         if (!active) {
-            startSequence();
+            startSequence(null);
         }
     }
 
@@ -157,7 +164,7 @@ public final class ShotSequenceController2026 {
             return;
         }
 
-        IntakeWithSensorsSubsystem2026.INSTANCE.setFeedingToShooter(true);
+        IntakeWithSensorsSubsystem2026.INSTANCE.setFeedingToShooter(true, activeFeedPowers);
         ShooterSubsystem2026.INSTANCE.setShotFeeding(true);
 
         double boostEndSeconds =
@@ -193,8 +200,9 @@ public final class ShotSequenceController2026 {
         stopSequenceOutputs();
     }
 
-    private void startSequence() {
+    private void startSequence(IntakeWithSensorsSubsystem2026.ShotFeedPowers feedPowers) {
         validateConfiguration();
+        activeFeedPowers = feedPowers;
         startBallCount = IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount();
         startBeamMask = IntakeWithSensorsSubsystem2026.INSTANCE.getCachedBeamMask();
         endReason = "";
@@ -327,6 +335,9 @@ public final class ShotSequenceController2026 {
     public double getActiveBoostTaperRpm() { return activeBoostTaperRpm; }
     /** Pending OpMode request; the shooter may not consume it until the next controller update. */
     public double getRequestedBoostFloor() { return requestedBoostFloor; }
+
+    /** Null means this volley uses the original subsystem defaults, not a mapped override. */
+    public IntakeWithSensorsSubsystem2026.ShotFeedPowers getActiveFeedPowers() { return activeFeedPowers; }
 
     public static void validateConfiguration() {
         double[] times = {FEED_SECONDS, GATE_OPEN_DELAY_SECONDS, BOOST_DELAY_SECONDS, BOOST_DURATION_SECONDS, BOOST_OVERSPEED_TAPER_RPM};

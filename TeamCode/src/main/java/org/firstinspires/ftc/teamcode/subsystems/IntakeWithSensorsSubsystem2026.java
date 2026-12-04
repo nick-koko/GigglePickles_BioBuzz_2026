@@ -39,6 +39,20 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         INTAKE_REVERSE
     }
 
+    /** Immutable per-volley shooting requests. Collection still uses its independent RPM settings. */
+    public static final class ShotFeedPowers {
+        public final double intake, transfer, feeder;
+        public ShotFeedPowers(double intake, double transfer, double feeder) {
+            for (double power : new double[]{intake, transfer, feeder}) {
+                if (!Double.isFinite(power) || power < 0 || power > 1)
+                    throw new IllegalArgumentException("Shot feed powers must be finite in [0,1]");
+            }
+            this.intake = intake;
+            this.transfer = transfer;
+            this.feeder = feeder;
+        }
+    }
+
     public static double INTAKE_FORWARD_RPM = 4000.0;
     public static double TRANSFER_FORWARD_RPM = 1500.0;//main value 4000 => 1000
     public static double FEEDER_FORWARD_RPM = 1000.0;
@@ -80,6 +94,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
 
     private IntakeMode intakeMode = IntakeMode.STOPPED;
     private boolean feedingToShooter;
+    private ShotFeedPowers shotFeedPowers;
     private boolean preparingShotGate;
     private long shotGateCommandNanos;
     private boolean jamReversing;
@@ -186,6 +201,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         intakeCapacityOverrideHeld = false;
         manualMotorTestMode = ManualMotorTestMode.NONE;
         feedingToShooter = false;
+        shotFeedPowers = null;
         setPreparingShotGate(false);
         jamReversing = false;
         intakeMode = IntakeMode.STOPPED;
@@ -223,12 +239,18 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
      * This intentional feed command bypasses both capacity-based motor stops.
      */
     public void setFeedingToShooter(boolean feeding) {
+        setFeedingToShooter(feeding, null);
+    }
+
+    /** Null retains the existing live defaults used by autonomous and stationary experiments. */
+    public void setFeedingToShooter(boolean feeding, ShotFeedPowers powers) {
         manualMotorTestMode = ManualMotorTestMode.NONE;
         if (feeding) setPreparingShotGate(false);
         if (feeding && !feedingToShooter) {
             clearTrackedBalls();
         }
         feedingToShooter = feeding;
+        shotFeedPowers = feeding ? powers : null;
     }
 
     /** Open the blocker without feeding; all three motors are held at zero. */
@@ -304,6 +326,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         lastRecoveryReason = "";
         intakeMode = IntakeMode.STOPPED;
         feedingToShooter = false;
+        shotFeedPowers = null;
         setPreparingShotGate(false);
         jamReversing = false;
         shooterPositionOccupied = false;
@@ -391,9 +414,9 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
             setMotorVelocities(0.0, 0.0, 0.0);
         } else if (feedingToShooter) {
             appliedControlMode = "POWER";
-            appliedIntakePower = clippedPower(SHOOT_INTAKE_POWER);
-            appliedTransferPower = clippedPower(SHOOT_TRANSFER_POWER);
-            appliedFeederPower = clippedPower(SHOOT_FEEDER_POWER);
+            appliedIntakePower = shotFeedPowers == null ? clippedPower(SHOOT_INTAKE_POWER) : shotFeedPowers.intake;
+            appliedTransferPower = shotFeedPowers == null ? clippedPower(SHOOT_TRANSFER_POWER) : shotFeedPowers.transfer;
+            appliedFeederPower = shotFeedPowers == null ? clippedPower(SHOOT_FEEDER_POWER) : shotFeedPowers.feeder;
             intakeMotor.setPower(appliedIntakePower);
             transferMotor.setPower(appliedTransferPower);
             feederMotor.setPower(appliedFeederPower);
@@ -457,6 +480,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         intakeCapacityOverrideHeld = false;
         intakeMode = IntakeMode.STOPPED;
         feedingToShooter = false;
+        shotFeedPowers = null;
         setPreparingShotGate(false);
         jamReversing = false;
         simulatedUpperStorageFull = false;
