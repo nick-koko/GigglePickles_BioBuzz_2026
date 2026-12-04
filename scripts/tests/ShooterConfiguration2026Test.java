@@ -159,6 +159,9 @@ public final class ShooterConfiguration2026Test {
 
     private static void sequenceSnapshotAndFlatDefault() throws Exception {
         // Explicit legacy settings exercise flat-floor support after candidate adoption.
+        // Gate timing is exercised separately with actual pre-feed state transitions.
+        double gateDelay=ShotSequenceController2026.GATE_OPEN_DELAY_SECONDS;
+        ShotSequenceController2026.GATE_OPEN_DELAY_SECONDS=0;
         ShotSequenceController2026.ENABLE_RAMPED_BOOST=false;
         ShotSequenceController2026.ENABLE_BOOST_VOLTAGE_SCALING=false;
         ShotSequenceController2026.BOOST_DELAY_SECONDS=.18;
@@ -182,6 +185,7 @@ public final class ShooterConfiguration2026Test {
         ShotSequenceController2026.ENABLE_BOOST_VOLTAGE_SCALING=false;
         seq.reset(); seq.start(); setElapsed(seq,2); seq.update();
         check("feed timer remains independent of RPM",!seq.isActive() && seq.getEndReason().equals("FEED_TIMER_COMPLETE"));
+        ShotSequenceController2026.GATE_OPEN_DELAY_SECONDS=gateDelay;
     }
 
     private static void invalidConfiguration() {
@@ -197,7 +201,7 @@ public final class ShooterConfiguration2026Test {
     }
 
     private static void setElapsed(ShotSequenceController2026 seq,double elapsed) throws Exception {
-        Field f=seq.getClass().getDeclaredField("sequenceStartNanos"); f.setAccessible(true);
+        Field f=seq.getClass().getDeclaredField("feedStartNanos"); f.setAccessible(true);
         f.setLong(seq,System.nanoTime()-(long)(elapsed*1e9));
     }
     private static void sample(double rpm,double volts,double dt) throws Exception {

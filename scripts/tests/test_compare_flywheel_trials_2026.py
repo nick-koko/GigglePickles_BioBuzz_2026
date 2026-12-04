@@ -11,6 +11,22 @@ from flywheel_dynamics_2026 import load_model
 
 
 class CompareTrialsTest(unittest.TestCase):
+    def test_actual_feed_elapsed_clock_excludes_gate_preparation_from_load_alignment(self):
+        rows=[]
+        for t,feeding,elapsed in [(1000,False,0),(1040,False,0),(1080,False,0),
+                                  (1140,True,0),(1180,True,.04),(1220,True,.08)]:
+            rows.append(dict(session_id='gated',sequence_id='1',sequence_start_t_ms='1000',
+                match_t_ms=str(t),shooter_sample_age_ms='20',sequence_elapsed_s=str(elapsed),
+                feeding=str(feeding).lower(),test_profile='NEW',test_condition='WARM',test_phase='FEEDING' if feeding else 'GATE',
+                measured_rpm='3100',controller_target_rpm='3100',battery_raw_v='12',applied_power='.53'))
+        plant,load,_=load_model(SCRIPTS/'flywheel_dynamics_2026.json')
+        summary,trace=analyze(rows,'1','COMPLETE',plant,load)
+        self.assertEqual(summary['feed_command_s'],1.14)
+        self.assertEqual(summary['shot_request_s'],1.0)
+        self.assertAlmostEqual(summary['request_to_feed_s'],.14)
+        self.assertEqual(summary['feed_start_basis'],'FEED_ELAPSED_CLOCK')
+        self.assertAlmostEqual(trace[0]['from_feed_s'],-.16)
+
     def test_separates_retry_unloaded_and_feed_using_sample_clock(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'shot_detail.csv'

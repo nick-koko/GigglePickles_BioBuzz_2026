@@ -17,8 +17,33 @@ apply plugin: 'com.android.application'
 apply from: '../build.common.gradle'
 apply from: '../build.dependencies.gradle'
 
+// Embed a source fingerprint so logs identify dirty builds without any work on the Hub.
+def logSources = fileTree('src/main') { include '**/*.java', '**/*.kt' }.files.toList()
+logSources.addAll([file('build.gradle'), rootProject.file('build.common.gradle'),
+                  rootProject.file('build.dependencies.gradle')])
+def logDigest = java.security.MessageDigest.getInstance('SHA-256')
+logSources.sort { rootProject.relativePath(it) }.each { source ->
+    logDigest.update(rootProject.relativePath(source).replace('\\', '/').getBytes('UTF-8'))
+    logDigest.update((byte) 0)
+    logDigest.update(source.getText('UTF-8').replace('\r\n', '\n').getBytes('UTF-8'))
+    logDigest.update((byte) 0)
+}
+def logSourceSha = logDigest.digest().encodeHex().toString()
+def logGitRevision = providers.exec {
+    workingDir rootProject.projectDir
+    commandLine 'git', 'rev-parse', '--short=12', 'HEAD'
+    ignoreExitValue = true
+}.standardOutput.asText.get().trim()
+if (logGitRevision.isEmpty()) logGitRevision = 'unknown'
+
 android {
     namespace = 'org.firstinspires.ftc.teamcode'
+    buildFeatures { buildConfig = true }
+    defaultConfig {
+        buildConfigField 'String', 'LOG_GIT_REVISION', '"' + logGitRevision + '"'
+        buildConfigField 'String', 'LOG_SOURCE_SHA256', '"' + logSourceSha + '"'
+        buildConfigField 'String', 'LOG_BUILD_ID', '"' + logGitRevision + '-' + logSourceSha.substring(0, 12) + '"'
+    }
 
     packagingOptions {
         jniLibs.useLegacyPackaging = true

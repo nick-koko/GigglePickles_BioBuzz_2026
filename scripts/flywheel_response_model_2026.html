@@ -1,0 +1,216 @@
+<section id="flywheel-lab-2026" data-viz-composition>
+  <style>
+    #flywheel-lab-2026{display:flex;flex-direction:column;gap:calc(var(--font-size-base)*1)}
+    #flywheel-lab-2026 .control-stack{display:flex;flex-direction:column;gap:calc(var(--font-size-base)*.25)}
+    #flywheel-lab-2026 .control-title{display:flex;justify-content:space-between;gap:calc(var(--font-size-base)*.5)}
+    #flywheel-lab-2026 .advanced-stack{display:flex;flex-direction:column;gap:calc(var(--font-size-base)*1);margin-top:calc(var(--font-size-base)*.5)}
+    #flywheel-lab-2026 .model-header{padding-right:90px}
+    #flywheel-lab-2026 output{font-variant-numeric:tabular-nums}
+  </style>
+  <div class="model-header"><h3>Flywheel: startup and running transitions</h3><span class="text-small text-muted">Dec 2 feeder evidence · fixed motor model · no scoring prediction</span></div>
+  <div class="viz-controls">
+    <label class="form-label control-stack">Reference controller
+      <select class="form-select" data-key="reference"><option value="current-code">Current code · Dec 3 snapshot</option><option value="last-tested">Last tested · Dec 2</option><option value="historical">Historical · Nov 19</option></select>
+    </label>
+    <label class="form-label control-stack">Candidate controller
+      <select class="form-select" id="fl-preset">
+        <option value="current-code" selected>Current code · Dec 3 snapshot</option>
+        <option value="last-tested">Last tested · Dec 2</option>
+        <option value="historical">Historical · Nov 19</option>
+        <option value="startup-only">Fast startup only; normal running limits</option>
+        <option value="tested-startup">Nov 22 startup with original boost</option>
+        <option value="startup-scaled">Fast startup + voltage-scaled feedforward / boost</option>
+        <option value="down">Faster downward slew everywhere</option>
+        <option value="scaled">Voltage scaling only</option>
+        <option value="combined">Faster running down + voltage scaling</option>
+        <option value="MODEL_CANDIDATE">Quick Screen modeled candidate</option>
+        <option value="earlier-ramp">Earlier ramped boost + RPM taper</option>
+        <option value="custom">Custom comparison</option>
+      </select>
+    </label>
+    <label class="form-label control-stack">Time view
+      <select class="form-select" data-key="view"><option value="sequence">Startup / transition and volley</option><option value="volley">Volley detail</option></select>
+    </label>
+    <label class="form-label control-stack">Flywheel calibration
+      <select class="form-select" data-key="calibration">
+        <option value="startup">November 22 startup and coast</option>
+        <option value="league">November 19 loaded volleys</option>
+      </select>
+    </label>
+  </div>
+  <div class="viz-controls">
+    <label class="form-label control-stack">Reference load<select class="form-select" data-key="referenceLoad" data-load></select></label>
+    <label class="form-label control-stack">Candidate load<select class="form-select" data-key="candidateLoad" data-load></select></label>
+  </div>
+  <div id="fl-evidence" class="text-small" aria-live="polite"></div>
+  <div class="viz-controls">
+    <label class="form-label control-stack">Scenario A<select class="form-select" data-key="aScenario" data-scenario="a"></select></label>
+    <label class="form-label control-stack">Scenario B<select class="form-select" data-key="bScenario" data-scenario="b"></select></label>
+  </div>
+  <details>
+    <summary>Adjust scenario voltages and RPM transitions</summary>
+    <div class="advanced-stack">
+      <div class="viz-controls">
+        <label class="form-label control-stack"><span class="control-title">A: prescribed bus voltage<output data-value="aVoltage"></output></span><input class="form-range" data-key="aVoltage" type="range" min="10.5" max="14" step=".1" value="13.8"></label>
+        <label class="form-label control-stack"><span class="control-title">B: prescribed bus voltage<output data-value="bVoltage"></output></span><input class="form-range" data-key="bVoltage" type="range" min="10.5" max="14" step=".1" value="11.8"></label>
+      </div>
+      <div class="viz-controls">
+        <label class="form-label control-stack"><span class="control-title">A: initial RPM / prior command<output data-value="aInitial"></output></span><input class="form-range" data-key="aInitial" type="range" min="0" max="4000" step="10" value="0"></label>
+        <label class="form-label control-stack"><span class="control-title">B: initial RPM / prior command<output data-value="bInitial"></output></span><input class="form-range" data-key="bInitial" type="range" min="0" max="4000" step="10" value="3150"></label>
+      </div>
+      <div class="viz-controls">
+        <label class="form-label control-stack"><span class="control-title">A: final RPM command<output data-value="aTarget"></output></span><input class="form-range" data-key="aTarget" type="range" min="2400" max="4000" step="1" value="3100"></label>
+        <label class="form-label control-stack"><span class="control-title">B: final RPM command<output data-value="bTarget"></output></span><input class="form-range" data-key="bTarget" type="range" min="2400" max="4000" step="1" value="3350"></label>
+      </div>
+      <div class="viz-controls">
+        <label class="form-label control-stack"><span class="control-title">A: running target ramp (0 = step)<output data-value="aRamp"></output></span><input class="form-range" data-key="aRamp" type="range" min="0" max="2" step=".1" value="0"></label>
+        <label class="form-label control-stack"><span class="control-title">B: running target ramp (0 = step)<output data-value="bRamp"></output></span><input class="form-range" data-key="bRamp" type="range" min="0" max="2" step=".1" value="1"></label>
+      </div>
+      <label class="form-check"><input class="form-check-input" data-key="reverse" type="checkbox"><span class="form-check-label">Reverse running transitions to test downward changes</span></label>
+    </div>
+  </details>
+  <div class="viz-row"><label class="form-check"><input class="form-check-input" data-key="showPower" type="checkbox" checked><span class="form-check-label">Show motor power commands</span></label>
+    <label class="form-check"><input class="form-check-input" data-key="showVariation" type="checkbox"><span class="form-check-label">Show fitted-load P10/P90 variation</span></label></div>
+  <div id="fl-chart" data-viz-container></div>
+  <div class="viz-grid" id="fl-metrics" aria-live="polite"><span id="fl-summary-a"></span><span id="fl-summary-b"></span></div>
+  <div id="fl-power-wrap"><div id="fl-power-chart" data-viz-container></div></div>
+  <div class="viz-controls">
+    <label class="form-check"><input class="form-check-input" data-key="startup" type="checkbox" checked><span class="form-check-label">Separate startup slew rates below 200 initial RPM</span></label>
+    <label class="form-check"><input class="form-check-input" data-key="scaleBoost" type="checkbox" checked><span class="form-check-label">Voltage-scale boost</span></label>
+  </div>
+  <div class="viz-controls">
+    <label class="form-label control-stack"><span class="control-title">Startup upward slew<output data-value="startUp"></output></span><input class="form-range" data-key="startUp" type="range" min="1.5" max="15" step=".5" value="10"></label>
+    <label class="form-label control-stack"><span class="control-title">Startup downward slew<output data-value="startDown"></output></span><input class="form-range" data-key="startDown" type="range" min="1.5" max="15" step=".5" value="6"></label>
+  </div>
+  <div class="viz-controls">
+    <label class="form-label control-stack"><span class="control-title">Running upward slew<output data-value="up"></output></span><input class="form-range" data-key="up" type="range" min=".5" max="8" step=".5" value="1.5"></label>
+    <label class="form-label control-stack"><span class="control-title">Running downward slew<output data-value="down"></output></span><input class="form-range" data-key="down" type="range" min=".5" max="8" step=".5" value="1.5"></label>
+  </div>
+  <details>
+    <summary>Feedforward, boost and load settings</summary>
+    <div class="advanced-stack">
+      <div class="viz-controls">
+        <label class="form-label control-stack"><span class="control-title">Minimum feedforward voltage gain<output data-value="ffMin"></output></span><input class="form-range" data-key="ffMin" type="range" min=".85" max="1" step=".01" value=".9"></label>
+        <label class="form-label control-stack"><span class="control-title">Maximum feedforward voltage gain<output data-value="ffMax"></output></span><input class="form-range" data-key="ffMax" type="range" min="1" max="1.25" step=".01" value="1.05"></label>
+      </div>
+      <div class="viz-controls">
+        <label class="form-label control-stack"><span class="control-title">Boost start floor at 12.5 V<output data-value="boost"></output></span><input class="form-range" data-key="boost" type="range" min="0" max="1" step=".01" value=".75"></label>
+        <label class="form-label control-stack"><span class="control-title">Boost end floor at 12.5 V<output data-value="boostEnd"></output></span><input class="form-range" data-key="boostEnd" type="range" min="0" max="1" step=".01" value=".75"></label>
+      </div>
+      <div class="viz-controls">
+        <label class="form-label control-stack"><span class="control-title">Boost delay after feed<output data-value="delay"></output></span><input class="form-range" data-key="delay" type="range" min="0" max=".3" step=".01" value=".18"></label>
+        <label class="form-label control-stack"><span class="control-title">Boost duration<output data-value="duration"></output></span><input class="form-range" data-key="duration" type="range" min="0" max=".8" step=".01" value=".5"></label>
+      </div>
+      <div class="viz-controls">
+        <label class="form-label control-stack"><span class="control-title">Overspeed boost taper width<output data-value="taper"></output></span><input class="form-range" data-key="taper" type="range" min="0" max="400" step="10" value="0"></label>
+        <label class="form-label control-stack"><span class="control-title">Proportional gain<output data-value="kp"></output></span><input class="form-range" data-key="kp" type="range" min=".0002" max=".0018" step=".00005" value=".0009"></label>
+      </div>
+      <div class="viz-controls">
+        <label class="form-label control-stack"><span class="control-title">Added weights<output data-value="weights"></output></span><input class="form-range" data-key="weights" type="range" min="3" max="6" step="1" value="4"></label>
+        <label class="form-label control-stack"><span class="control-title">Shot requested<output data-value="feed"></output></span><input class="form-range" data-key="feed" type="range" min="1" max="4" step=".1" value="2"></label>
+      </div>
+      <div class="viz-controls">
+        <label class="form-label control-stack"><span class="control-title">Gate delay before feeding<output data-value="gateDelay"></output></span><input class="form-range" data-key="gateDelay" type="range" min="0" max=".3" step=".01" value=".1"></label>
+        <label class="form-label control-stack"><span class="control-title">Extra gate-wait loop latency<output data-value="gateExtra"></output></span><input class="form-range" data-key="gateExtra" type="range" min="0" max=".12" step=".001" value=".039"></label>
+      </div>
+      <label class="form-label control-stack"><span class="control-title">Controller period<output data-value="period"></output></span><input class="form-range" data-key="period" type="range" min=".01" max=".08" step=".001" value=".039"></label>
+      <div class="viz-controls">
+        <label class="form-label control-stack"><span class="control-title">Empirical load strength<output data-value="strength"></output></span><input class="form-range" data-key="strength" type="range" min="0" max="1.5" step=".05" value="1"></label>
+        <label class="form-label control-stack"><span class="control-title">Contact timing shift<output data-value="shift"></output></span><input class="form-range" data-key="shift" type="range" min="-.08" max=".12" step=".01" value="0"></label>
+      </div>
+      <label class="form-label control-stack"><span class="control-title">Contact pulse width<output data-value="width"></output></span><input class="form-range" data-key="width" type="range" min=".6" max="1.4" step=".05" value="1"></label>
+      <label class="form-label control-stack"><span class="control-title">Fourth load pulse timing offset<output data-value="fourthShiftMs"></output></span><input class="form-range" data-key="fourthShiftMs" type="range" min="-60" max="60" step="5" value="0"></label>
+    </div>
+  </details>
+  <script id="fl-model-data" type="application/json">__MODEL_JSON__</script>
+  <script id="fl-scenarios" type="application/json">__SCENARIOS_JSON__</script>
+  <script data-viz-chart type="application/json">__INITIAL_CHART__</script>
+  <script id="fl-simulation-library">__SIMULATION_LIBRARY__</script>
+  <script type="module">
+    const root=document.getElementById('flywheel-lab-2026');
+    const model=JSON.parse(root.querySelector('#fl-model-data').textContent);
+    const scenarios=JSON.parse(root.querySelector('#fl-scenarios').textContent);
+    const api=window.FlywheelModel2026,presets=api.controllerPresets;
+    const evidence=model.feeder_evidence;
+    for(const el of root.querySelectorAll('[data-load]')){
+      const historical=document.createElement('option');historical.value='historical';historical.textContent='Nov 19 · original mechanism';el.append(historical);
+      for(const [id,p] of Object.entries(evidence.feeder_profiles)){const opt=document.createElement('option');opt.value=id;
+        opt.textContent=p.label+(p.recommended_for_comparison?'':' · exploratory, poor fit');el.append(opt);}
+    }
+    const inputs=Array.from(root.querySelectorAll('[data-key]')),preset=root.querySelector('#fl-preset');
+    for(const el of root.querySelectorAll('[data-scenario]')){
+      for(const [id,p] of Object.entries(scenarios)){const opt=document.createElement('option');opt.value=id;opt.textContent=p.label;el.append(opt);}
+      for(const p of evidence.recorded_traces){const opt=document.createElement('option');opt.value='recorded:'+p.id;
+        opt.textContent='Recorded Dec 2 · '+p.label+' · feeder '+p.power;el.append(opt);}
+      const custom=document.createElement('option');custom.value='custom';custom.textContent='Custom scenario';el.append(custom);
+    }
+    let state={...api.stateDefaults,reverse:false},chart=null,powerChart=null,result=null;
+    function restore(snapshot){
+      const saved=snapshot?.modelContent?.type==='flywheel-response-v3'?snapshot.modelContent.parameters:null;
+      if(!saved)return;
+      state={...api.stateDefaults,reverse:false};
+      inputs.forEach(el=>{const k=el.dataset.key,v=saved[k];
+        if(el.type==='checkbox'){if(typeof v==='boolean')state[k]=v;}
+        else if(el.tagName==='SELECT'){if(Array.from(el.options).some(o=>o.value===v))state[k]=v;}
+        else if(typeof v==='number'&&Number.isFinite(v)&&v>=Number(el.min)&&v<=Number(el.max))state[k]=v;
+      });state.preset=Object.hasOwn(presets,saved.preset)?saved.preset:'custom';
+    }
+    function controls(){inputs.forEach(el=>{const k=el.dataset.key;if(el.type==='checkbox')el.checked=state[k];else el.value=state[k];
+      el.disabled=/^[ab](Voltage|Initial|Target|Ramp)$/.test(k)&&state[k[0]+'Scenario'].startsWith('recorded:');
+      if(['feed','gateDelay','gateExtra'].includes(k))el.disabled=['a','b'].every(p=>state[p+'Scenario'].startsWith('recorded:'));
+    });preset.value=state.preset;}
+    function format(key,v){
+      if(key==='fourthShiftMs')return v+' ms';
+      if(key==='period')return Math.round(v*1000)+' ms';
+      if(key.endsWith('Voltage'))return v.toFixed(1)+' V';
+      if(key.endsWith('Initial')||key.endsWith('Target')||key==='taper')return Math.round(v)+' RPM';
+      if(['up','down','startUp','startDown'].includes(key))return v.toFixed(1)+' power/s';
+      if(['boost','boostEnd','strength','width'].includes(key))return Math.round(100*v)+'%';
+      if(key==='shift')return Math.round(1000*v)+' ms';
+      if(key==='kp')return v.toFixed(5);
+      if(['ffMin','ffMax'].includes(key))return v.toFixed(2);
+      return key==='weights'?String(v):v.toFixed(2)+' s';
+    }
+    const number=v=>v===null||v===undefined?'—':Math.round(v);
+    const settled=v=>v===null||v===undefined?'not settled':v.toFixed(2)+' s';
+    function calculate(){
+      root.querySelectorAll('[data-value]').forEach(el=>{el.textContent=format(el.dataset.value,state[el.dataset.value]);});
+      const scenarioState={...state};
+      if(state.reverse)for(const p of ['a','b'])if(state[p+'Initial']>=200){[scenarioState[p+'Initial'],scenarioState[p+'Target']]=[state[p+'Target'],state[p+'Initial']];}
+      result=api.compare(model,scenarioState);
+      const chosen=evidence.feeder_profiles[state.candidateLoad];
+      root.querySelector('#fl-evidence').textContent=(chosen?'Candidate load: n='+chosen.sample_count+', held-out median error '+Math.round(chosen.held_out_rmse_rpm.p50)+' RPM. ':'Historical load; earlier mechanism. ')+
+        (chosen&&!chosen.recommended_for_comparison?'Exploratory: poor fit. ':'')+
+        'Current-code feeder 0.66 is unmeasured; load is selected separately. '+
+        (state.showVariation?'P10/P90 describes fitted observed loads, not prediction or scoring confidence.':'Collection stopped before shot; no fitted pushing model.');
+      if(chart)chart.config=api.chartConfig(result);
+      root.querySelector('#fl-power-wrap').hidden=!state.showPower;
+      if(state.showPower&&powerChart)powerChart.config=api.chartConfig(result,'power');
+      for(const p of result.panels){const a=p.current.summary,b=p.candidate.summary;
+        root.querySelector('#fl-summary-'+p.prefix).textContent=p.prefix.toUpperCase()+' · Modeled ±75 RPM / 150 ms readiness: '+settled(a.measured_ready_75rpm_150ms_s)+' → '+settled(b.measured_ready_75rpm_150ms_s)+
+          ' · Load-window RMS: '+number(a.contact_window_rms_error_rpm)+' → '+number(b.contact_window_rms_error_rpm)+' RPM'+
+          (p.recorded?' · Recorded target/voltage; initial filter history approximated.':'');
+      }
+    }
+    function save(){window.openai?.setWidgetState?.({modelContent:{type:'flywheel-response-v3',parameters:{...state},
+      scenarios:result.panels.map(p=>({initialRPM:p.initialRPM,target:p.target,voltage:p.voltage,summary:p.candidate.summary}))},privateContent:null}).catch(()=>{});}
+    restore(window.openai?.widgetState);controls();calculate();
+    preset.addEventListener('change',()=>{if(presets[preset.value])state={...state,...presets[preset.value],preset:preset.value};else state.preset='custom';controls();calculate();save();});
+    inputs.forEach(el=>{const update=commit=>{
+      const k=el.dataset.key;state[k]=el.type==='checkbox'?el.checked:el.tagName==='SELECT'?el.value:Number(el.value);
+      if(el.dataset.scenario&&scenarios[el.value]){const p=el.dataset.scenario;for(const name of ['voltage','initial','target','ramp'])state[p+name[0].toUpperCase()+name.slice(1)]=scenarios[el.value][name];controls();}
+      if(/^[ab](Voltage|Initial|Target|Ramp)$/.test(k)){state[k[0]+'Scenario']='custom';controls();}
+      if(Object.hasOwn(presets.current,k)){state.preset='custom';preset.value='custom';}
+      controls();
+      calculate();if(commit)save();
+    };el.addEventListener('input',()=>update(false));el.addEventListener('change',()=>update(true));});
+    window.addEventListener('openai:set_globals',e=>{if(e.detail?.globals?.widgetState){restore(e.detail.globals.widgetState);controls();calculate();}});
+    import('https://persistent.oaistatic.com/plugins/visualize/charts/1.8.1/element.js').then(({mountChart})=>{
+      chart=mountChart(root.querySelector('#fl-chart'),api.chartConfig(result));
+      // Mount while visible, then restore the saved power visibility.
+      root.querySelector('#fl-power-wrap').hidden=false;
+      powerChart=mountChart(root.querySelector('#fl-power-chart'),api.chartConfig(result,'power'));
+      root.querySelector('#fl-power-wrap').hidden=!state.showPower;
+    }).catch(()=>{root.querySelector('#fl-chart').setAttribute('role','alert');root.querySelector('#fl-chart').textContent='Chart runtime unavailable.';});
+  </script>
+</section>

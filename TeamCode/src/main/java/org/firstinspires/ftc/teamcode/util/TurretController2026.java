@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.util;
 
+import java.util.ArrayDeque;
+
 /** Turret control and handoff logic. Hardware writes are gated independently of calibration. */
 public final class TurretController2026 {
     public enum Mode { CHASSIS_ONLY, FIXED, TRACKING }
@@ -34,7 +36,10 @@ public final class TurretController2026 {
         public double settleSeconds = 2.0;
         public double timeoutSeconds = 6.0;
         public double maxCenterError = 20.0;
+        public double startupAnalogStableSeconds = 0.15;
+        public double startupAnalogTolerance = 2.0; // Total spread in turret degrees.
         public double handoffTolerance = 5.0;
+        public double handoffConfirmSeconds = 0.15;
         public double readyTolerance = 2.0;
         public double readySpeed = 15.0;
         public int readyLoops = 3;
@@ -68,7 +73,12 @@ public final class TurretController2026 {
                     servoZeroOffset, differential, frontOffset, robotRelativeSign, centerAngle,
                     settleSeconds, timeoutSeconds, maxCenterError, handoffTolerance, readyTolerance,
                     readySpeed, rateLimit, outerKp, maxTrim, fixedAngle, autonomousAngle,
+<<<<<<< HEAD
                     encoderDisagreementDegrees, encoderDisagreementSeconds, unreachableSwitchHysteresis};
+=======
+                    encoderDisagreementDegrees, encoderDisagreementSeconds,
+                    startupAnalogStableSeconds, startupAnalogTolerance, handoffConfirmSeconds};
+>>>>>>> c8116c73ae1dd4874fe22b88a423ffc1bb41051f
             for (double value : values) if (!Double.isFinite(value)) return false;
             return encoderCpr > 0 && encoderRatio > 0 && servoTravel > 0 && absoluteMaxVoltage > 0
                     && Math.abs(quadSign) == 1 && Math.abs(absoluteSign) == 1
@@ -77,6 +87,7 @@ public final class TurretController2026 {
                     && centerAngle >= minAngle && centerAngle <= maxAngle
                     && settleSeconds >= 0 && timeoutSeconds > settleSeconds && maxCenterError >= 0
                     && handoffTolerance >= 0 && readyTolerance >= 0 && readySpeed >= 0
+                    && startupAnalogStableSeconds > 0 && startupAnalogTolerance > 0 && handoffConfirmSeconds > 0
                     && readyLoops > 0 && rateLimit > 0 && maxTrim >= 0
                     && encoderDisagreementDegrees > 0 && encoderDisagreementSeconds > 0
                     && unreachableSwitchHysteresis >= 0;
@@ -109,12 +120,25 @@ public final class TurretController2026 {
     private State state;
     private boolean outputsAllowed, calibrated, autonomous, targetReachable = true;
     private boolean restoredFromAutonomous;
+    private boolean startRequested, handoffPending;
     private String status;
     private Snapshot handoff;
     private int ticks, previousTicks, stableLoops, readyLoops;
     private double measured = Double.NaN, velocity, quadratureOffset, servoOffset;
     private double target, commanded, leftPosition = Double.NaN, rightPosition = Double.NaN;
     private double raw = Double.NaN, centerRawAverage = Double.NaN;
+    private double centerRawAnchor = Double.NaN, centerMinDelta, centerMaxDelta;
+    private double centerStableSince = Double.NaN, centerLastSample = Double.NaN, centerStableElapsed;
+    private int centerAnalogSamples;
+    private static final class PhaseSample {
+        final double time, phase;
+        PhaseSample(double time, double phase) { this.time = time; this.phase = phase; }
+    }
+    private final ArrayDeque<PhaseSample> centerSamples = new ArrayDeque<>();
+    private double handoffCheckStarted, handoffLastSample = Double.NaN;
+    private double handoffGoodSince = Double.NaN, handoffBadSince = Double.NaN;
+    private double handoffCheckError = Double.NaN;
+    private int handoffGoodSamples, handoffBadSamples;
     private double previousTime, centerStarted, fixedStarted;
     // Latched until a fresh Init: never resume trusting a drifting encoder mid-match.
     private boolean servoOnlyFallback;
@@ -139,36 +163,40 @@ public final class TurretController2026 {
         }
     }
 
-    /** Observation only: never writes servos or resets an encoder. */
+    /** Queue a reference for passive verification. True means eligible, not yet confirmed. */
     public boolean restore(Snapshot snapshot) {
-        if (mode != Mode.TRACKING || state == State.FAULT || snapshot == null) return false;
+        if (mode != Mode.TRACKING || state == State.FAULT || outputsAllowed || snapshot == null) return false;
         ticks = previousTicks = hardware.encoderTicks();
         raw = readRaw();
-        if (!config.calibrationKey().equals(snapshot.calibrationKey) || !matches(snapshot)) {
+        if (!config.calibrationKey().equals(snapshot.calibrationKey)) {
             status = "Handoff rejected; calibration will run after Play";
             return false;
         }
-        quadratureOffset = snapshot.quadratureOffset;
-        servoOffset = snapshot.servoOffset;
-        measured = quadAngle(ticks) - quadratureOffset;
-        target = commanded = measured;
-        leftPosition = snapshot.leftPosition;
-        rightPosition = snapshot.rightPosition;
         handoff = snapshot;
-        calibrated = restoredFromAutonomous = true;
-        status = "Autonomous reference restored; outputs blocked until Play";
+        calibrated = restoredFromAutonomous = false;
+        measured = Double.NaN;
+        handoffPending = true;
+        handoffCheckStarted = previousTime;
+        handoffLastSample = handoffGoodSince = handoffBadSince = Double.NaN;
+        handoffGoodSamples = handoffBadSamples = 0;
+        checkHandoff(previousTime);
         return true;
     }
 
     /** Call in autonomous Init, or in teleop only after Play. */
     public void start(double now, boolean autonomous) {
-        if (state == State.DISABLED || state == State.FAULT || outputsAllowed) return;
+        if (state == State.DISABLED || state == State.FAULT || outputsAllowed || startRequested) return;
         this.autonomous = autonomous;
-        update(now); // Validate the handoff once more before enabling any output.
-        if (state == State.FAULT) return;
+        startRequested = true;
+        update(now); // A pending reference check remains passive, even after Play.
+    }
+
+    private void beginOutputs(double now) {
+        startRequested = false;
         previousTime = now;
         outputsAllowed = true;
         handoff = null;
+        handoffPending = false;
         if (mode == Mode.FIXED) {
             state = State.READY;
             status = "Fixed servo hold (no encoder required)";
@@ -184,8 +212,7 @@ public final class TurretController2026 {
             state = State.CENTERING;
             status = "Centering and calibrating";
             centerStarted = now;
-            stableLoops = 0;
-            centerRawAverage = Double.NaN;
+            clearCenterWindow();
             target = commanded = config.centerAngle;
             apply(commanded); // Includes the same opposing preload used during normal control.
         }
@@ -314,26 +341,26 @@ public final class TurretController2026 {
                 benchPreviousRaw = raw;
             }
             if (calibrated) measured = quadAngle(ticks) - quadratureOffset;
-            if (!outputsAllowed && handoff != null && !matches(handoff)) {
-                calibrated = restoredFromAutonomous = false;
-                measured = Double.NaN;
-                handoff = null;
-                status = "Encoder reference changed; calibration will run after Play";
-            }
+            if (!outputsAllowed && handoff != null) checkHandoff(now);
         }
-        if (!outputsAllowed) return;
+        if (!outputsAllowed) {
+            if (startRequested && !handoffPending) beginOutputs(now);
+            return;
+        }
 
         if (state == State.CENTERING) {
             boolean stable = Math.abs(velocity) <= config.readySpeed && Double.isFinite(raw);
-            if (stable) {
-                centerRawAverage = Double.isFinite(centerRawAverage)
-                        ? wrap360(centerRawAverage + 0.25 * wrap180(raw - centerRawAverage)) : raw;
+            if (Double.isFinite(raw)) {
+                sampleCenterWindow(now);
             } else {
-                // Do not let samples taken during the sweep bias the final zero estimate.
-                centerRawAverage = Double.NaN;
+                clearCenterWindow();
             }
-            stableLoops = stable ? stableLoops + 1 : 0;
-            if (now - centerStarted >= config.settleSeconds && stableLoops >= config.readyLoops) {
+            // Keep the existing motion test independent from the analog-spread window.
+            // A genuine sweep resets the analog window as its phase leaves the allowed spread.
+            if (dt > 0.0) stableLoops = stable ? stableLoops + 1 : 0;
+            if (now - centerStarted >= config.settleSeconds && stableLoops >= config.readyLoops
+                    && centerAnalogSamples >= config.readyLoops
+                    && centerStableElapsed >= config.startupAnalogStableSeconds) {
                 double resolved = resolveAbsolute(centerRawAverage, config.centerAngle,
                         config.encoderRatio, config.absoluteSign, config.absoluteOffset,
                         config.minAngle, config.maxAngle);
@@ -401,6 +428,97 @@ public final class TurretController2026 {
         readyLoops = mode == Mode.TRACKING && targetReachable
                 && Math.abs(target - measured) <= config.readyTolerance
                 && Math.abs(velocity) <= config.readySpeed ? readyLoops + 1 : 0;
+    }
+
+    private void clearCenterWindow() {
+        centerSamples.clear();
+        centerRawAnchor = centerRawAverage = centerStableSince = centerLastSample = Double.NaN;
+        centerMinDelta = centerMaxDelta = centerStableElapsed = 0.0;
+        stableLoops = centerAnalogSamples = 0;
+    }
+
+    private void sampleCenterWindow(double now) {
+        if (Double.isFinite(centerLastSample) && now <= centerLastSample) return;
+        // A long loop pause cannot count as continuous observation of a stable angle.
+        if (Double.isFinite(centerLastSample)
+                && now - centerLastSample > Math.max(0.25, 2 * config.startupAnalogStableSeconds))
+            centerSamples.clear();
+        centerSamples.addLast(new PhaseSample(now, raw));
+        double cutoff = now - config.startupAnalogStableSeconds;
+        while (centerSamples.size() > 1) {
+            PhaseSample oldest = centerSamples.removeFirst();
+            if (centerSamples.peekFirst().time > cutoff) {
+                centerSamples.addFirst(oldest); // Keep one boundary sample to prove the full duration.
+                break;
+            }
+        }
+        centerRawAnchor = centerSamples.peekFirst().phase;
+        centerMinDelta = centerMaxDelta = 0;
+        double totalDelta = 0;
+        for (PhaseSample sample : centerSamples) {
+            double delta = wrap180(sample.phase - centerRawAnchor) / config.encoderRatio;
+            centerMinDelta = Math.min(centerMinDelta, delta);
+            centerMaxDelta = Math.max(centerMaxDelta, delta);
+            totalDelta += delta;
+        }
+        if (centerMaxDelta - centerMinDelta > config.startupAnalogTolerance) {
+            // Exclude a spike from both the zero estimate and the next validation window.
+            centerSamples.clear();
+            centerSamples.addLast(new PhaseSample(now, raw));
+            centerRawAnchor = raw;
+            centerMinDelta = centerMaxDelta = totalDelta = 0;
+        }
+        centerAnalogSamples = centerSamples.size();
+        centerRawAverage = wrap360(centerRawAnchor + totalDelta / centerAnalogSamples * config.encoderRatio);
+        centerStableSince = centerSamples.peekFirst().time;
+        centerLastSample = now;
+        centerStableElapsed = Math.max(0.0, now - centerStableSince);
+    }
+
+    private void checkHandoff(double now) {
+        if (Double.isFinite(handoffLastSample) && now <= handoffLastSample) return;
+        handoffLastSample = now;
+        handoffCheckError = handoffPhaseError(handoff);
+        if (matches(handoff)) {
+            handoffBadSince = Double.NaN;
+            handoffBadSamples = 0;
+            if (!Double.isFinite(handoffGoodSince)) handoffGoodSince = now;
+            handoffGoodSamples++;
+            if (handoffGoodSamples >= config.readyLoops && now - handoffGoodSince >= config.handoffConfirmSeconds) {
+                quadratureOffset = handoff.quadratureOffset;
+                servoOffset = handoff.servoOffset;
+                measured = quadAngle(ticks) - quadratureOffset;
+                target = commanded = measured;
+                leftPosition = handoff.leftPosition;
+                rightPosition = handoff.rightPosition;
+                calibrated = restoredFromAutonomous = true;
+                handoffPending = false;
+                status = "Autonomous reference confirmed; outputs blocked until Play";
+            }
+        } else {
+            if (!handoffPending) handoffCheckStarted = now;
+            handoffPending = true;
+            handoffGoodSince = Double.NaN;
+            handoffGoodSamples = 0;
+            if (!Double.isFinite(handoffBadSince)) handoffBadSince = now;
+            handoffBadSamples++;
+            if (handoffBadSamples >= config.readyLoops && now - handoffBadSince >= config.handoffConfirmSeconds) {
+                rejectHandoff("Encoder reference disagrees consistently; calibration will run after Play");
+                return;
+            }
+        }
+        if (handoffPending) {
+            status = "Verifying autonomous encoder reference; outputs blocked";
+            if (now - handoffCheckStarted >= config.timeoutSeconds)
+                rejectHandoff("Encoder reference validation timed out; calibration will run after Play");
+        }
+    }
+
+    private void rejectHandoff(String reason) {
+        calibrated = restoredFromAutonomous = handoffPending = false;
+        measured = Double.NaN;
+        handoff = null;
+        status = reason;
     }
 
     private void useServoOnly(String reason) {
@@ -474,22 +592,25 @@ public final class TurretController2026 {
                 servoOffset, phase, leftPosition, rightPosition);
     }
 
-    public void stop() { outputsAllowed = false; readyLoops = 0; }
+    public void stop() { outputsAllowed = startRequested = false; readyLoops = 0; }
     public void fail(String reason) {
         state = State.FAULT;
-        calibrated = outputsAllowed = false;
+        calibrated = outputsAllowed = startRequested = false;
         status = reason;
     }
 
     private boolean matches(Snapshot reference) {
         double angle = quadAngle(ticks) - reference.quadratureOffset;
-        double movement = (ticks - reference.encoderTicks) * config.quadSign / config.countsPerDegree();
-        double expectedPhaseChange = movement * config.encoderRatio / config.absoluteSign;
-        double phaseError = Math.abs(wrap180(raw - reference.absoluteRaw - expectedPhaseChange))
-                / config.encoderRatio;
+        double phaseError = handoffPhaseError(reference);
         return Double.isFinite(angle) && Double.isFinite(phaseError)
                 && angle >= config.minAngle && angle <= config.maxAngle
                 && phaseError <= config.handoffTolerance;
+    }
+
+    private double handoffPhaseError(Snapshot reference) {
+        double movement = (ticks - reference.encoderTicks) * config.quadSign / config.countsPerDegree();
+        double expectedPhaseChange = movement * config.encoderRatio / config.absoluteSign;
+        return Math.abs(wrap180(raw - reference.absoluteRaw - expectedPhaseChange)) / config.encoderRatio;
     }
 
     private double quadAngle(int count) { return count * config.quadSign / config.countsPerDegree(); }
@@ -534,6 +655,10 @@ public final class TurretController2026 {
     public double getRawDegrees() { return raw; }
     public double getExpectedCenterPhase() { return expectedRawPhase(config.centerAngle); }
     public double getServoOffset() { return servoOffset; }
+    public double getStartupAnalogStableSeconds() { return centerStableElapsed; }
+    public double getStartupAnalogSpreadDegrees() { return centerMaxDelta - centerMinDelta; }
+    public boolean isHandoffPending() { return handoffPending; }
+    public double getHandoffCheckErrorDegrees() { return handoffCheckError; }
     public double getLeftPosition() { return leftPosition; }
     public double getRightPosition() { return rightPosition; }
     public double getFixedRobotRelativeHeading() {

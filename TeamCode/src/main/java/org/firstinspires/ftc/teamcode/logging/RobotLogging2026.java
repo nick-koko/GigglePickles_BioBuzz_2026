@@ -6,6 +6,7 @@ import com.pedropathing.follower.Follower;
 import com.pedropathing.geometry.Pose;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.GlobalRobotData;
+import org.firstinspires.ftc.teamcode.BuildConfig;
 import org.firstinspires.ftc.teamcode.pedroPathing.Pickles2026Teleop;
 import org.firstinspires.ftc.teamcode.subsystems.*;
 import org.firstinspires.ftc.teamcode.subsystems.shot.ShotCalibrationTable2026;
@@ -39,7 +40,10 @@ public final class RobotLogging2026 {
     public static double POST_SHOT_WRITE_DELAY_SECONDS = 1.0;
     public static String PROFILE_LABEL = "baseline";
     public static String RUN_NOTES = "";
-    // Set before testing (for example, a short git revision plus "dirty" if applicable).
+    public static final String BUILD_ID = BuildConfig.LOG_BUILD_ID;
+    public static final String GIT_REVISION = BuildConfig.LOG_GIT_REVISION;
+    public static final String SOURCE_SHA256 = BuildConfig.LOG_SOURCE_SHA256;
+    // Optional human-readable label; the build ID is always embedded automatically.
     public static String BUILD_LABEL = "unspecified";
 
     public static final String[] DETAIL_EXTRA_HEADER = ("shooter_sample_age_ms,shooter_loop_ms,"
@@ -84,7 +88,14 @@ public final class RobotLogging2026 {
             + "feeder_velocity_command_rpm,feeder_power_command,feeder_controller_power_readback,"
             + "feeder_motor_rpm,feeder_shaft_rpm,feeder_forward_setting_rpm,feeder_reverse_setting_rpm,"
             + "shoot_feeder_setting_power,feeder_stop_delay_setting_ms,feeder_active_stop_delay_ms,"
-            + "feeder_beam_latched,feeder_stopped_for_beam,feeder_seat_elapsed_ms").split(",");
+            + "feeder_beam_latched,feeder_stopped_for_beam,feeder_seat_elapsed_ms,"
+            + "middle_high_clear_confirm_setting_s,upper_stack_confirm_setting_s,"
+            + "moving_rpm_compensation_enabled,moving_rpm_lookahead_setting_s,moving_rpm_limit_setting,"
+            + "turret_predictive_aim_applied,turret_instant_aim_deg,turret_predicted_aim_deg,"
+            + "turret_translation_lead_x_in,turret_translation_lead_y_in,turret_rotation_lead_deg,"
+            + "turret_predictive_velocity_x_in_s,turret_predictive_velocity_y_in_s,turret_predictive_omega_deg_s,"
+            + "turret_startup_analog_stable_s,turret_startup_analog_spread_deg,"
+            + "turret_handoff_pending,turret_handoff_check_error_deg").split(",");
     public static final String[] DETAIL_HEADER = concatenate(RobotLogFrame2026.HEADER, DETAIL_EXTRA_HEADER);
 
     private AsyncCsvWriter2026 writer;
@@ -99,6 +110,7 @@ public final class RobotLogging2026 {
     private boolean robotAvailable, started, detailPreviously, contextSet;
     private double aimX, aimY;
     private boolean aimRequested, fireRequested, firePermitted;
+    private double rpmBeforeMovingCompensation, movingRpmCompensation, rpmAfterMovingCompensation;
     private int previousBeams = -1;
     private final int[] blockEdges = new int[4], clearEdges = new int[4];
     private RobotLogFrame2026 latest;
@@ -130,6 +142,7 @@ public final class RobotLogging2026 {
         captureError = lastMatchConfiguration = lastDetailConfiguration = "";
         contextSet = detailPreviously = false;
         experimentContext = null;
+        rpmBeforeMovingCompensation = movingRpmCompensation = rpmAfterMovingCompensation = Double.NaN;
         started = true;
     }
 
@@ -141,6 +154,12 @@ public final class RobotLogging2026 {
     }
 
     public void setExperimentContext(ShotExperimentLogContext2026 context) { experimentContext=context; }
+    /** Records the actual values computed by TeleOp, rather than recalculating from later samples. */
+    public void setMovingRpmContext(double before, double compensation, double after) {
+        rpmBeforeMovingCompensation = before;
+        movingRpmCompensation = compensation;
+        rpmAfterMovingCompensation = after;
+    }
     public void registerConfigurationClass(Class<?> type) {
         if(!extraConfigurationTypes.contains(type))extraConfigurationTypes.add(type);
     }
@@ -225,6 +244,7 @@ public final class RobotLogging2026 {
                                       String rpmSource, long now) {
         RobotLogFrame2026 f = new RobotLogFrame2026();
         f.session = session; f.opmode = opmode; f.phase = phase; f.profile = PROFILE_LABEL;
+        f.buildId = BUILD_ID;
         f.timeMs = (now - startNanos) / 1e6; f.epochMs = System.currentTimeMillis();
         f.periodMs = lastSampleNanos == 0 ? Double.NaN : (now - lastSampleNanos) / 1e6;
         lastSampleNanos = now; f.loop = ++loop; f.previousCaptureMs = previousCaptureMs;
@@ -267,6 +287,21 @@ public final class RobotLogging2026 {
         f.sequenceElapsed = sequence.getElapsedSeconds();
         f.sequenceStartMs = sequence.getSequenceStartNanos() == 0 ? Double.NaN
                 : (sequence.getSequenceStartNanos() - startNanos) / 1e6;
+        f.sequencePhase = sequence.getPhase();
+        f.gateOpenCommandMs = sequence.getGateOpenCommandNanos() == 0 ? Double.NaN
+                : (sequence.getGateOpenCommandNanos() - startNanos) / 1e6;
+        f.feedStartMs = sequence.getFeedStartNanos() == 0 ? Double.NaN
+                : (sequence.getFeedStartNanos() - startNanos) / 1e6;
+        f.gateDelaySeconds = sequence.getActiveGateOpenDelaySeconds();
+        f.gateWaitSeconds = sequence.getGateWaitElapsedSeconds();
+        f.middleHighEdgeArmed = i.isMiddleHighEdgeArmed();
+        f.middleHighClearSeconds = i.getMiddleHighClearSeconds();
+        f.upperOverlapSeconds = i.getUpperOverlapSeconds();
+        f.recoveryDecision = i.getRecoveryDecision();
+        f.recoveryReason = i.getLastRecoveryReason();
+        f.rpmBeforeMovingCompensation = rpmBeforeMovingCompensation;
+        f.movingRpmCompensation = movingRpmCompensation;
+        f.rpmAfterMovingCompensation = rpmAfterMovingCompensation;
         f.startBallCount = sequence.getStartBallCount(); f.startBeams = sequence.getStartBeamMask();
         f.endReason = sequence.getEndReason();
         if (!contextSet) f.fireRequested = f.sequenceActive;
@@ -379,7 +414,24 @@ public final class RobotLogging2026 {
                 i.getFeederControllerPowerReadback(), feederRpm, feederRpm / i.getShaftReduction(),
                 IntakeWithSensorsSubsystem2026.FEEDER_FORWARD_RPM, IntakeWithSensorsSubsystem2026.FEEDER_REVERSE_RPM,
                 IntakeWithSensorsSubsystem2026.SHOOT_FEEDER_POWER, IntakeWithSensorsSubsystem2026.FEEDER_STOP_DELAY_MS,
-                i.getActiveFeederStopDelayMs(), i.isFeederBeamLatched(), i.isFeederStoppedForBeam(), i.getFeederSeatElapsedMs()};
+                i.getActiveFeederStopDelayMs(), i.isFeederBeamLatched(), i.isFeederStoppedForBeam(), i.getFeederSeatElapsedMs(),
+                IntakeWithSensorsSubsystem2026.MIDDLE_HIGH_CLEAR_CONFIRM_SECONDS,
+                IntakeWithSensorsSubsystem2026.UPPER_STACK_CONFIRM_SECONDS,
+                Pickles2026Teleop.ENABLE_MOVING_SHOT_COMPENSATION, Pickles2026Teleop.SHOOTER_LOOKAHEAD_SECONDS,
+                Pickles2026Teleop.MAX_MOVING_RPM_COMPENSATION,
+                t != null && TurretSubsystem2026.INSTANCE.wasPredictiveAimApplied(),
+                t == null ? Double.NaN : TurretSubsystem2026.INSTANCE.getInstantAimDegrees(),
+                t == null ? Double.NaN : TurretSubsystem2026.INSTANCE.getPredictedAimDegrees(),
+                t == null ? Double.NaN : TurretSubsystem2026.INSTANCE.getTranslationLeadX(),
+                t == null ? Double.NaN : TurretSubsystem2026.INSTANCE.getTranslationLeadY(),
+                t == null ? Double.NaN : TurretSubsystem2026.INSTANCE.getRotationLeadDegrees(),
+                t == null ? Double.NaN : TurretSubsystem2026.INSTANCE.getFilteredVelocityX(),
+                t == null ? Double.NaN : TurretSubsystem2026.INSTANCE.getFilteredVelocityY(),
+                t == null ? Double.NaN : TurretSubsystem2026.INSTANCE.getFilteredRotationDegreesPerSecond(),
+                t == null ? Double.NaN : t.getStartupAnalogStableSeconds(),
+                t == null ? Double.NaN : t.getStartupAnalogSpreadDegrees(),
+                t != null && t.isHandoffPending(),
+                t == null ? Double.NaN : t.getHandoffCheckErrorDegrees()};
     }
 
     public void addTelemetry(Telemetry telemetry) {

@@ -117,6 +117,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
     private boolean middleHighEdgeArmed = true;
     private int confirmedBeamStackCount, ballCountRecoveryEvents;
     private int lastRecoveryFrom, lastRecoveryTo, lastRecoveryBeamMask;
+    private String recoveryDecision = "NO_SAMPLE", lastRecoveryReason = "";
     private ManualMotorTestMode manualMotorTestMode =
             ManualMotorTestMode.NONE;
     private double appliedIntakeRpm;
@@ -321,6 +322,8 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         shotGateCommandNanos = 0L;
         middleHighEdgeArmed = true;
         ballCountRecoveryEvents = lastRecoveryFrom = lastRecoveryTo = lastRecoveryBeamMask = 0;
+        recoveryDecision = "NO_SAMPLE";
+        lastRecoveryReason = "";
         intakeMode = IntakeMode.STOPPED;
         feedingToShooter = false;
         shotFeedPowers = null;
@@ -567,6 +570,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
                 }
             }
 
+            recoveryDecision = "RECOVERY_DISABLED";
             if (ENABLE_SUSTAINED_BEAM_RECOVERY) recoverBlockedStack(confirmedBeamStackCount);
 
             double stableSeconds = (beamSampleNanos - beamsStableSinceNanos) / 1e9;
@@ -581,6 +585,9 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
                 }
             }
         } else {
+            recoveryDecision = !ENABLE_BALL_TRACKING ? "TRACKING_DISABLED"
+                    : feedingToShooter ? "FEEDING" : preparingShotGate ? "GATE_PREPARATION"
+                    : isJamReversing() ? "REVERSING" : "MANUAL_MOTOR_TEST";
             // Feeding/reversing/test time must not pre-qualify the next collection.
             clearBeamConfirmation();
             beamsStableSinceNanos = beamSampleNanos;
@@ -667,7 +674,11 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
 
     private void recoverBlockedStack(int count) {
         int previous = getBallCount();
-        if (count <= previous) return;
+        if (count <= previous) {
+            recoveryDecision = "NO_ADDITIONAL_CONFIRMED_POSITIONS";
+            return;
+        }
+        String reason = "SUSTAINED_STACK";
 
         // A rapid second ball can keep middle-high blocked before the
         // first ball reaches the shooter, so a fresh edge may never arrive.
@@ -676,17 +687,28 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
                     && blockedSinceNanos[1] > blockedSinceNanos[0];
 
             if (!normalSecondBall) {
-                if (blockedSinceNanos[0] == 0 || blockedSinceNanos[1] == 0) return;
+                if (blockedSinceNanos[0] == 0 || blockedSinceNanos[1] == 0) {
+                    recoveryDecision = "WAITING_UPPER_BEAMS";
+                    return;
+                }
 
                 long bothBlockedSince = Math.max(blockedSinceNanos[0], blockedSinceNanos[1]);
                 double bothBlockedSeconds = (beamSampleNanos - bothBlockedSince) / 1e9;
-                if (bothBlockedSeconds < UPPER_STACK_CONFIRM_SECONDS) return;
+                if (bothBlockedSeconds < UPPER_STACK_CONFIRM_SECONDS) {
+                    recoveryDecision = "WAITING_UPPER_OVERLAP_TIMER";
+                    return;
+                }
 
                 // Recover the missed second ball first.
                 count = 2;
+                reason = "UPPER_OVERLAP_TIMER";
+            } else {
+                reason = "REARMED_UPPER_STACK";
             }
         }
 
+        recoveryDecision = "RECOVERED";
+        lastRecoveryReason = reason;
         lastRecoveryFrom = previous;
         lastRecoveryTo = count;
         lastRecoveryBeamMask = cachedBeamMask;
@@ -814,6 +836,18 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
     public int getLastRecoveryFrom() { return lastRecoveryFrom; }
     public int getLastRecoveryTo() { return lastRecoveryTo; }
     public int getLastRecoveryBeamMask() { return lastRecoveryBeamMask; }
+    public String getRecoveryDecision() { return recoveryDecision; }
+    public String getLastRecoveryReason() { return lastRecoveryReason; }
+    public boolean isMiddleHighEdgeArmed() { return middleHighEdgeArmed; }
+    /** Cached beam-sample timers only; diagnostics never add hardware reads. */
+    public double getMiddleHighClearSeconds() {
+        return middleHighClearSinceNanos == 0L ? 0.0
+                : Math.max(0.0, (beamSampleNanos - middleHighClearSinceNanos) / 1e9);
+    }
+    public double getUpperOverlapSeconds() {
+        if (blockedSinceNanos[0] == 0L || blockedSinceNanos[1] == 0L) return 0.0;
+        return Math.max(0.0, (beamSampleNanos - Math.max(blockedSinceNanos[0], blockedSinceNanos[1])) / 1e9);
+    }
     /** Uses the same cached sample time as the mask, without reading hardware again. */
     public double getBeamBlockedSeconds(int bit) {
         return blockedSinceNanos[bit] == 0 ? 0.0 : (beamSampleNanos-blockedSinceNanos[bit])/1e9;

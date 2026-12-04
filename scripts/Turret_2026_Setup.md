@@ -99,10 +99,23 @@ orientation. Changing the fixed angle temporarily blocks feed while it settles.
   positions, changes servo direction/PWM, or resets the quadrature counter.
 * With a valid autonomous reference, passive encoder reads include movement after
   autonomous Stop and throughout Init. Play resumes control without centering.
+  Reference verification requires at least three fresh matching samples over
+  `HANDOFF_CONFIRM_SECONDS` (0.15 s). An isolated bad analog reading keeps the
+  reference pending instead of discarding it. If Play occurs while verification
+  is pending, outputs and shooting remain blocked until it resolves. Consistent
+  disagreement rejects the reference; continuously inconclusive checks time out
+  after `STARTUP_TIMEOUT_SECONDS`. Recalibration movement only begins after Play.
 * With no valid reference (practice, controller restart, or rejected handoff),
   Play commands the known center with the opposing preload, waits for settling,
   and establishes the encoder reference. Driving remains available. Turret aim
   and shooting are blocked until calibration succeeds.
+  In addition to the existing motion/settling checks, analog phase must stay
+  within `STARTUP_ANALOG_SPREAD_DEGREES` (2 turret degrees) over a fresh
+  `STARTUP_ANALOG_STABLE_SECONDS` window (0.15 s), with at least three samples.
+  Phase wrap is handled circularly. A spike or invalid sample restarts that window
+  without learning servo zero or immediately faulting. Persistent bad readings
+  still fail within the existing startup timeout; a stable wrong center still
+  faults. Normal competition startup does not gain automatic servo-only fallback.
 * RT held during calibration must be released and pressed again afterward.
 * In FIXED mode, Play commands the fixed position and allows a settling delay
   before shooting. CHASSIS_ONLY preserves the existing shooting behavior.
@@ -126,6 +139,11 @@ relearned from coasting movement during a handoff. Configuration changes, an
 out-of-range position, or disagreement between quadrature movement and analog
 phase reject the reference. The analog comparison helps detect count resets;
 its repeating phase cannot independently prove counter continuity in every case.
+The three validation settings above are captured at Init and must be positive.
+Runtime encoder disagreement remains 8 degrees for 0.25 s with the existing
+servo-only recovery. No signs, gearing, zero offsets or runtime gains are changed
+by these validation checks. Detailed logs and telemetry show analog stable time,
+window spread, handoff-pending state and handoff phase error.
 
 ## Mechanical and encoder settings
 

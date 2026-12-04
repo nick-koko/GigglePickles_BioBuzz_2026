@@ -14,7 +14,7 @@ public final class MatchLogRecorder2026 {
     public void update(RobotLogFrame2026 frame, boolean enabled, double intervalMs) {
         if (enabled && !enabledPreviously) event(frame, "LOG_RESUME", "Basic stream enabled");
         if (enabled && previous == null && frame.sequenceId > 0)
-            event(frame, "SHOT_START", "First observed feed sequence; not a verified launch");
+            event(frame, "SHOT_START", "First observed shot request; feeding may wait for gate; not a verified launch");
         if(enabled && previous==null && !frame.testSuite.isEmpty()) {
             if(frame.testAttemptId>0)event(frame,"TEST_TRIAL_START",frame.testFeedEnabled?
                     "First observed test attempt; operator confirmed four loaded":"First observed unloaded test; operator confirmed empty");
@@ -31,7 +31,7 @@ public final class MatchLogRecorder2026 {
                     event(frame,"TEST_FEED_CUE","White LED cue at commanded feed; not measured ball contact/exit");
             }
             if (frame.sequenceId != previous.sequenceId)
-                event(frame, "SHOT_START", "Feed sequence commanded; not a verified launch");
+                event(frame, "SHOT_START", "Shot sequence requested; feeding may wait for gate; not a verified launch");
             if (previous.sequenceActive && (!frame.sequenceActive || frame.sequenceId != previous.sequenceId))
                 event(frame, "SHOT_END", frame.endReason);
             int changed = frame.beams ^ previous.beams;
@@ -39,7 +39,7 @@ public final class MatchLogRecorder2026 {
             if (frame.ballCount != previous.ballCount)
                 event(frame, "BALL_COUNT", "Tracked occupancy; cleared when feeding begins");
             if (frame.ballCountRecoveryEvents != previous.ballCountRecoveryEvents)
-                event(frame, "BALL_COUNT_RECOVERY", "Sustained blocked-beam stack reconciled; not a verified physical count");
+                event(frame, "BALL_COUNT_RECOVERY", frame.recoveryReason + "; not a verified physical count");
             if (frame.intakeCapacityOverride != previous.intakeCapacityOverride)
                 event(frame, "INTAKE_OVERRIDE", frame.intakeCapacityOverride ? "HELD" : "RELEASED_OR_STOPPED");
             if (!frame.stage.equals(previous.stage) || !frame.plan.equals(previous.plan))
@@ -57,6 +57,14 @@ public final class MatchLogRecorder2026 {
                     || !frame.intakeMode.equals(previous.intakeMode) || frame.jamReverse != previous.jamReverse
                     || !frame.flower.equals(previous.flower)) event(frame, "OUTPUT_STATE", "");
         }
+        if (enabled && frame.sequencePhase.equals("GATE_PREPARATION")
+                && (previous == null || frame.sequenceId != previous.sequenceId
+                || !frame.sequencePhase.equals(previous.sequencePhase)))
+            event(frame, "SHOT_GATE_PREPARATION", "Motors stopped; gate opening before feed");
+        if (enabled && Double.isFinite(frame.feedStartMs)
+                && (previous == null || frame.sequenceId != previous.sequenceId
+                || !Double.isFinite(previous.feedStartMs)))
+            event(frame, "SHOT_FEED_START", "Feed requested after gate preparation; not a measured launch");
         if (enabled && frame.timeMs - lastSampleMs >= Math.max(0, intervalMs)) {
             event(frame, "SAMPLE", "");
             lastSampleMs = frame.timeMs;

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fit_flywheel_dynamics_2026 import pack, replay
 from flywheel_dynamics_2026 import load_model
+from shot_timing_2026 import shot_timing, feed_start_ms
 
 
 def number(row, field):
@@ -44,7 +45,7 @@ def groups(path):
     elif rows and rows[0]['opmode'] == 'CloseShootingAlone' and not rows[0].get('test_suite'):
         first = next((r for r in rows if r['sequence_id'] == '1' and r['feeding'] == 'true'), None)
         if first:
-            end_ms = number(first, 'sequence_start_t_ms') + 1000 * number(first, 'feed_duration_s')
+            end_ms = feed_start_ms([first]) + 1000 * number(first, 'feed_duration_s')
             yield 'opening', [r for r in rows if number(r, 'match_t_ms') <= end_ms and r['sequence_id'] in {'0','1'}], 'HISTORICAL'
 
 
@@ -52,7 +53,8 @@ def analyze(rows, attempt, outcome, plant, load):
     first = rows[0]
     # Warm trials can begin with the previous sequence ID still present.
     feeding = next((r for r in rows if r['feeding'] == 'true'), None)
-    feed = number(feeding, 'sequence_start_t_ms') / 1000 if feeding else None
+    timing = shot_timing([r for r in rows if feeding and r.get('sequence_id') == feeding.get('sequence_id')])
+    feed = timing['feed_ms'] / 1000 if timing['feed_ms'] is not None else None
     profile = first.get('test_profile') or 'MEET_OPENER'
     condition = first.get('test_condition') or 'COLD'
     identity = dict(session=first['session_id'], trial=first.get('test_trial_id') or 1,
@@ -95,6 +97,9 @@ def analyze(rows, attempt, outcome, plant, load):
         if last['sample_s'] - later >= .25:
             settled = later - spin['sample_s']
     summary = dict(**identity, samples=len(trace), feed_command_s=feed,
+                   shot_request_s=None if timing['request_ms'] is None else timing['request_ms']/1000,
+                   gate_command_s=None if timing['gate_command_ms'] is None else timing['gate_command_ms']/1000,
+                   feed_start_basis=timing['basis'], request_to_feed_s=timing['request_to_feed_s'],
                    command_before_feed=last['command_rpm'] if last else None,
                    last_pre_feed_sample_ms=-1000*last['from_feed_s'] if last else None,
                    measured_before_feed=last['measured_rpm'] if last else None,

@@ -147,6 +147,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
 
     @Override
     public void onInit() {
+        GlobalRobotData.shotSpotPoseHandoff = null;
         validateShootingFeedbackSettings();
         ShotTable.validateConfiguration();
         logging.registerConfigurationClass(ShotTable.class);
@@ -496,6 +497,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
 
         logging.setShotContext(targetX, targetY, aimRequested,
                 shotSequence.isTriggerPressed(gamepad1.right_trigger, gamepad2.right_trigger), canFire);
+        logging.setMovingRpmContext(shot.rpm, movingRpmCompensation, compensatedRpm);
         logging.update(pose, PedroComponent.follower(), "TELEOP", turnMode, shot.source);
         if (shotSequence.startedThisUpdate()) {
             IntakeWithSensorsSubsystem2026.ShotFeedPowers feed = selectedFeedPowers(shot);

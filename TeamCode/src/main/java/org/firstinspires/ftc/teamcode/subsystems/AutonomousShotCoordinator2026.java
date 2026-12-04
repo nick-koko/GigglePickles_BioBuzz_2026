@@ -38,12 +38,19 @@ public final class AutonomousShotCoordinator2026 {
                             "sequence=" + shots.getSequenceCount()
                                     + " delay_s=" + departureDelayFromFeedStartSeconds);
                 }),
-                new WaitUntil(() -> (System.nanoTime() - shots.getSequenceStartNanos()) / 1e9
-                        >= departureDelayFromFeedStartSeconds),
+                new WaitUntil(() -> shots.getFeedStartNanos() == 0L
+                        ? !shots.isActive() // Cancelled before feeding, or a zero-duration feed.
+                        : feedElapsedSeconds() >= departureDelayFromFeedStartSeconds),
                 new InstantCommand(() -> logging.event("SHOT_DEPARTURE_RELEASE",
                         "sequence=" + shots.getSequenceCount()
-                                + " elapsed_s=" + (System.nanoTime() - shots.getSequenceStartNanos()) / 1e9))
+                                + " feed_elapsed_s=" + feedElapsedSeconds()
+                                + " request_elapsed_s=" + (System.nanoTime() - shots.getSequenceStartNanos()) / 1e9))
         );
+    }
+
+    private double feedElapsedSeconds() {
+        long start = shots.getFeedStartNanos();
+        return start == 0L ? Double.NaN : (System.nanoTime() - start) / 1e9;
     }
 
     /** Called after shots.update() each loop, even after the path has departed. */
