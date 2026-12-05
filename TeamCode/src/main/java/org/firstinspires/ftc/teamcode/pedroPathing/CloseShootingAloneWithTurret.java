@@ -72,7 +72,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
 
     // Independent fixed RPMs for this opmode, numbered by volley (including preloads).
     // Used when map/regression is off, and as each volley's fixed fallback.
-    public static double SHOT_1_PRELOAD_RPM = 2941.0;
+    public static double SHOT_1_PRELOAD_RPM = 2985.0;
     public static double SHOT_2_FAR_RPM = 2945.0;
     public static double SHOT_3_FAR_RPM = 2945.0;
     public static double SHOT_4_FAR_RPM = 2945.0;
