@@ -120,7 +120,8 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     private final Pose farShootingFromStartControl2 = poseFactory.of(45, 112, 0);
     private final Pose flowerfar = poseFactory.of(46.22, 128.8, 90);
     private final Pose flowerfarControl1 = poseFactory.of(46.3382, 101.403, 0);
-46.22    private final Pose flowerfarSegment1End = poseFactory.of(46.22, 128.8, 90);
+    private final Pose flowerfarSegment1Start = poseFactory.of(46.22, 128.8, 125);
+    private final Pose flowerfarSegment1End = poseFactory.of(46.22, 128.8, 90);
     private final Pose flowerfarSegment2Start = poseFactory.of(46.22, 128.8, 90);
     private final Pose flowerfarSegment2End = poseFactory.of(46.22, 128.8, 90);
     private final Pose flowerRetreat = poseFactory.of(46.22, 122.8, 90);
