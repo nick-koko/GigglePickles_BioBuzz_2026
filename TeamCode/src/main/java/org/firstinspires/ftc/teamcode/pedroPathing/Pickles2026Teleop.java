@@ -468,30 +468,24 @@ public class Pickles2026Teleop extends NextFTCOpMode {
                 : Math.toDegrees(shooterHeadingError);
         boolean aimAllowsFeed = shootingAimAllowsFeed(
                 !trackingTurret || turret.isTargetReachable(), shootingAimError);
-        telemetry.addData("Shooting aim gate", "%s / error %.1f deg / limit %.1f deg",
+        telemetry.addData("Starting shot aim gate", "%s / error %.1f deg / limit %.1f deg",
                 aimAllowsFeed ? "ALLOWED" : "BLOCKED", shootingAimError, SHOOT_AIM_TOLERANCE_DEGREES);
         double shootingVelocityX = PedroComponent.follower().getVelocity().getXComponent();
         double shootingVelocityY = PedroComponent.follower().getVelocity().getYComponent();
         boolean motionAllowsFeed = shootingMotionAllowsFeed(shootingVelocityX, shootingVelocityY,
                 angularVelocityRadiansPerSecond, System.nanoTime());
-        telemetry.addData("Shooting motion gate", "%s / %.1f of %.1f in/s / %.1f of %.1f deg/s",
+        telemetry.addData("Starting shot motion gate", "%s / %.1f of %.1f in/s / %.1f of %.1f deg/s",
                 motionAllowsFeed ? "ALLOWED" : "WAITING/BLOCKED",
                 Math.hypot(shootingVelocityX, shootingVelocityY), MAX_SHOOT_TRANSLATION_IPS,
                 Math.abs(Math.toDegrees(angularVelocityRadiansPerSecond)), MAX_SHOOT_ROTATION_DEGREES_PER_SECOND);
-        // Aim and chassis motion gate feeding only; flywheel spin-up remains independent.
+        // These conditions gate the initial feed. Once feeding starts, finish the volley.
         boolean distanceValid = limitsValid && Double.isFinite(targetDistanceInches);
-        boolean canFire = distanceValid && !tooClose && !tooFar && turret.canShoot() && aimAllowsFeed && motionAllowsFeed
-                && !stopFeedWasPressed && !intake.isJamReversing();
-        if (!canFire) {
-            shotSequence.cancel();
-        }
-        shotSequence.update(
-                canFire && shotSequence.isTriggerPressed(
-                        gamepad1.right_trigger,
-                        gamepad2.right_trigger
-                ), selectedFeedPowers(shot)
-        );
-        intake.setWaitingForShotPermission(firingRequested && !canFire);
+        boolean startingShotAllowed = distanceValid && !tooClose && !tooFar
+                && turret.canShoot() && aimAllowsFeed && motionAllowsFeed;
+        boolean canFire = updateShotPermission(startingShotAllowed, firingRequested,
+                stopFeedWasPressed, selectedFeedPowers(shot));
+        telemetry.addData("Shot permission phase", shotSequence.isActive() && shotSequence.getFeedStartNanos() != 0
+                ? "FINISHING VOLLEY" : "CHECKING START CONDITIONS");
         telemetry.addData("Waiting to shoot / collection paused", intake.isWaitingForShotPermission());
 
         boolean rangeWarning = SHOOT_RANGE_WARNINGS_ENABLED && (!distanceValid || tooClose || tooFar)
@@ -814,6 +808,23 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         if (shootMotionWithinLimitsSinceNanos == 0L || nowNanos < shootMotionWithinLimitsSinceNanos)
             shootMotionWithinLimitsSinceNanos = nowNanos;
         return (nowNanos - shootMotionWithinLimitsSinceNanos) / 1e9 >= SHOOT_MOTION_SETTLE_SECONDS;
+    }
+
+    /** Gate preparation still requires permission; an actual feed is committed until completion. */
+    private boolean updateShotPermission(boolean startingConditionsMet, boolean triggerHeld,
+                                         boolean stopPressed,
+                                         IntakeWithSensorsSubsystem2026.ShotFeedPowers feedPowers) {
+        IntakeWithSensorsSubsystem2026 intake = IntakeWithSensorsSubsystem2026.INSTANCE;
+        boolean interrupted = stopPressed || intake.isJamReversing();
+        boolean canStart = startingConditionsMet && !interrupted;
+        boolean feedingStarted = shotSequence.isActive() && shotSequence.getFeedStartNanos() != 0L;
+        boolean allowed = !interrupted && (canStart || feedingStarted);
+        if (!allowed) shotSequence.cancel();
+        shotSequence.update(allowed && triggerHeld, feedPowers);
+        // Re-evaluate after update: a finished volley can immediately wait for its next start.
+        intake.setWaitingForShotPermission(triggerHeld && !shotSequence.isActive() && !canStart);
+        return !interrupted && (canStart
+                || (shotSequence.isActive() && shotSequence.getFeedStartNanos() != 0L));
     }
 
     static boolean shootingAimAllowsFeed(boolean reachable, double errorDegrees) {
