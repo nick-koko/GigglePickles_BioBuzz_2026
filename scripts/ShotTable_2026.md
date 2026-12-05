@@ -373,3 +373,180 @@ Observed feeding samples in recent (10)/(9) downloads reached 34.3/42.03 in/s an
 Held RT now sets waitingForShotPermission while aim, motion, range or startup permission is blocked. Intake, transfer and feeder stop and the gate stays closed. The selected collection mode is preserved: releasing RT resumes prior collection, while a selected stop remains stopped. Jam reverse retains priority. Once permission returns, existing gate preparation and feeding take over; flywheel continues running throughout. Autonomous is unchanged.
 
 Validation: compilation succeeded; ShotTable2026Test passed 145 checks, IntakeLedFeedback2026Test 16 and ShotPassLimit2026Test 34. IntakeCounting2026Test reaches an existing stale assertion expecting intake shooting power 0.5; the current production default is 0.4, independent of this pause. Hardware verification is still needed.
+
+## Looser TeleOp motion limits
+
+User found the initial motion gate too restrictive. MAX_SHOOT_TRANSLATION_IPS is now 6.0 (was 3.0), and MAX_SHOOT_ROTATION_DEGREES_PER_SECOND is 20.0 (was 10.0). The 0.10-second settle interval and 6-degree aim tolerance remain. Adjust both motion limits live in the Pickles2026Teleop Panels configuration. These are tuning starting points; scoring while moving still requires physical verification.
+
+## RPM update and held aim review: 20261205_002328_267 / fb6e8789
+
+Source: Downloads shot_detail (12).csv. Thirty sequence starts, 26 fed volleys. Notes map to fed order, skipping no-feed IDs 5, 12, 18 and 19. Right means +field X; left means -field X. All candidate RPM changes are based on rpm_before_moving_compensation with logged trim zero. Logged motion settings were 8 in/s and 10 deg/s. Final source inspection also shows 8 in/s and 10 deg/s; those existing settings were preserved during this RPM/aim-tolerance task.
+
+### Delayed shooting
+
+Note 5 is fed ID 6; prior ID 5 started gate preparation at 49.280 s and cancelled at 49.419 s before feeding. While nearly stationary and reachable, turret error stayed around +6.2 degrees until chassis heading changed from about 92.5 to 65.5 degrees. Feed began at 52.032 s. Note 11 is fed ID 13; prior ID 12 started at 107.846 s and cancelled at 107.950 s before feeding. Error then stayed around +6.5 degrees, with near-zero speed, until heading changed from about 120.4 to 101.2 degrees; feed began at 110.006 s. Both cases support the 6-degree aim gate as the immediate blocker. Logs show heading changes but do not record stick input, so manual input is based on the driver report. Reach assistance returns the current heading when the target is already inside turret travel; it does not correct a stationary servo tracking offset. The logs do not establish the hardware/calibration cause of that offset.
+
+### All-session Y comparison
+
+Deduplicated the available practice files by session. Ten TeleOp sessions have 300 starts and 279 fed volleys. Files (6), (7), (8) are duplicate copies of one session; match/detail exports are complementary, not separate runs. Autonomous data was excluded because this review concerns TeleOp. Combined result notes reconstruct 165 fed observations: 148 excluding the reverted (11) batch; the other 17 are retained only for sensitivity analysis. Earlier held/ignored notes and observations with no feed were excluded. Some references are requested corrections, not measured successful settings, and RPM-only notes treat aim as accepted under the existing import convention. Shot 24 uses a provisional midpoint (+1.5) of the requested 1–2-inch range.
+
+For the field-half comparison, folded Y is min(robotY, 144-robotY), preserving X and mirroring only Y; this assumes the existing shared-half symmetry, not a newly verified physical symmetry. Same-X comparisons show local changes with folded Y, but also inconsistent targets at similar X/Y. A whole-session holdout check compared inverse-square weighted three-neighbor aim estimates: X-only absolute target-X error averaged 0.591 inches; folded-Y scales 0.25/0.5/1/2 averaged 0.690/0.785/0.994/1.088 inches. These errors compare estimates to operator-approved/requested targets, not measured landing error or scoring. This particular simple 2D estimator does not improve cross-session consistency; it does not prove Y has no effect. Including the reverted batch did not reverse that result. No global Y formula is justified by this check.
+
+Examples: latest note 21 at (27.013,21.074) asks for aim X 60, versus older near-X settings of 61 nearer the end wall. Note 24 at (83.082,124.394), folded Y 19.606, proposes 54.696, while older X 83.179/folded Y 12.858 used 53.153. But latest note 26 at (21.868,135.049), folded Y 8.951, asks for 62.5, while older note at X 21.335/folded Y 9.233 used 61: almost the same X/Y still differs. Y is plausible locally, not established as the sole source of repeated retuning.
+
+### Reviewed calibration requests (RPM applied; all aim edits held)
+
+| Note | Log ID | Robot X | Robot Y | Distance | Aim X | Aim delta | Base RPM | RPM delta |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 | 31.9590 | 12.6184 | 55.0574 | 60.6500 | +0 | 3075.5524 | -33 |
+| 2 | 2 | 29.6397 | 11.5741 | 57.1561 | 59.9591 | +0 | 3042.2422 | -33 |
+| 3 | 3 | 89.5181 | 17.7627 | 51.5297 | 52.1103 | +1 | 2937.3078 | +25 |
+| 4 | 4 | 27.9073 | 129.8662 | 55.9790 | 61.0000 | +0 | 3072.3218 | -15 |
+| 5 | 6 | 66.4564 | 130.4417 | 46.8884 | 58.7971 | +0 | 2932.4008 | +0 |
+| 6 | 7 | 67.3565 | 130.8681 | 47.4420 | 57.8765 | +0.5 | 2965.1741 | +0 |
+| 7 | 8 | 65.6448 | 129.8229 | 46.1693 | 58.9791 | +0 | 2917.6313 | +25 |
+| 8 | 9 | 103.9852 | 11.5786 | 65.4166 | 54.1436 | +0 | 3103.2375 | +0 |
+| 9 | 10 | 54.3656 | 19.4484 | 40.9412 | 60.3135 | +0 | 2965.4834 | +0 |
+| 10 | 11 | 106.6456 | 10.2733 | 68.1803 | 57.9277 | +0 | 3160.3016 | +30 |
+| 11 | 13 | 54.2755 | 127.5733 | 43.9477 | 60.2634 | +0 | 2979.2904 | -20 |
+| 12 | 14 | 62.1647 | 132.6411 | 48.6893 | 59.2791 | +0 | 2937.4014 | +0 |
+| 13 | 15 | 13.6942 | 23.2406 | 59.1226 | 61.4752 | -1 | 3127.4292 | +0 |
+| 14 | 16 | 25.4501 | 18.7208 | 53.8300 | 59.8638 | -1 | 3043.7747 | -30 |
+| 15 | 17 | 81.2714 | 13.1249 | 51.4757 | 54.1745 | +0 | 2936.3863 | +20 |
+| 16 | 20 | 31.0655 | 10.9592 | 56.9403 | 60.4587 | +0 | 3035.1159 | +0 |
+| 17 | 21 | 81.4679 | 128.1259 | 49.0710 | 54.0540 | +1 | 2927.1993 | +0 |
+| 18 | 22 | 35.2053 | 122.9404 | 46.1642 | 57.8954 | +0 | 2917.8466 | +25 |
+| 19 | 23 | 106.3968 | 124.2356 | 61.4131 | 58.0000 | +0 | 3125.0000 | -10 |
+| 20 | 24 | 49.4926 | 12.0698 | 49.0684 | 60.8632 | +0 | 2927.2497 | +0 |
+| 21 | 25 | 27.0126 | 21.0738 | 51.0237 | 61.0000 | -1 | 2928.6684 | +0 |
+| 22 | 26 | 38.5229 | 21.0730 | 44.4587 | 59.8640 | +0 | 2988.0502 | +25 |
+| 23 | 27 | 91.8053 | 8.7367 | 60.3283 | 55.0989 | +0 | 3124.7330 | -30 |
+| 24 | 28 | 83.0824 | 124.3939 | 46.5237 | 53.1961 | +1.5 | 2910.8167 | +0 |
+| 25 | 29 | 15.9385 | 129.2928 | 63.1891 | 61.0114 | +1 | 3082.4558 | +0 |
+| 26 | 30 | 21.8680 | 135.0491 | 63.7186 | 59.4996 | +3 | 3109.4398 | +0 |
+
+User confirmed RPM 7/18 +25 each, optional 11 -20 / 22 +25, and note 24 aim +1.5. Only RPM updates are applied now; all aim requests, including approved note 24, are held for future position-based map work. Current AIM_POINTS remains byte-for-byte unchanged. TeleOp aim tolerance is now 8 degrees, explicitly approved to address the delayed shots; motion thresholds are 8 in/s and 10 deg/s with 0.10-second settling, preserved from the current source. This relaxes the firing gate, not the underlying measured servo offset. No turret controller, servo calibration or autonomous constants changed.
+
+All 26 accepted base RPM settings are explicit rows; 13 have requested RPM changes and the rest preserve recorded base RPM. Older conflicting distance rows were removed using established 0.5-inch input radius / >1 RPM mismatch, exact duplicates replaced. New batch anchors are preserved independently. Shared interpolation can affect nearby shots and map-using autonomous phases; fixed autonomous preload constant unchanged. Feed powers remain 0.4/0.5/0.3 and tuning mode remains off.
+
+Removed older RPM rows for reference:
+- new Shot(44.498398127991194, 2988.7313320845587, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 13, log seq 13; user delta +33 from 2955.731332 Input gap 0.0397 inches.
+- new Shot(46.4424671792368, 2906.005196840249, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 9, log seq 9; latest accepted setting Input gap 0.0813 inches.
+- new Shot(47.46126542017686, 2966.31655537495, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 11, log seq 13; user delta +40 from 2926.316555 Input gap 0.0193 inches.
+- new Shot(48.21703593640836, 2970.4648811988745, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 12, log seq 14; user delta +40 from 2930.464881 Input gap 0.4722 inches.
+- new Shot(48.74681396368381, 2933.372763716511, 0.4, 0.5, 0.3), // Solo turret last shot (42.924,14.3419): +33 RPM from previous interpolation 2900.372763716511 Input gap 0.0575 inches.
+- new Shot(48.772211794172804, 2932.8891810965497, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 18, log seq 20; latest accepted setting Input gap 0.0829 inches.
+- new Shot(49.15507740706414, 2925.59930032286, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 23, log seq 26; latest accepted setting Input gap 0.0840 inches.
+- new Shot(51.53180028304996, 2937.343871791226, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 13, log seq 15; latest accepted setting Input gap 0.0021 inches.
+- new Shot(55.730404067988836, 3069.7576975948405, 0.4, 0.5, 0.3), // practice 20261204_195002_362 TeleOp seq 16; latest accepted setting Input gap 0.2486 inches.
+- new Shot(55.78265240550488, 3070.296635158307, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 11, log seq 11; latest accepted setting Input gap 0.1963 inches.
+- new Shot(56.44073424507647, 3077.08469847365, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 22, log seq 25; latest accepted setting Input gap 0.4617 inches.
+- new Shot(56.97085558081179, 3032.552859081346, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 16, log seq 17; user delta -50 from 3082.552859 Input gap 0.0305 inches.
+- new Shot(58.878803892333, 3142.2331984589514, 0.4, 0.5, 0.3), // practice 20261204_192202_832 TeleOp seq 26; user delta +40; previous 3102.233198 Input gap 0.2438 inches.
+- new Shot(59.44180597254711, 3108.0405214047587, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 5, log seq 5; latest accepted setting Input gap 0.3192 inches.
+- new Shot(61.05918418281714, 3138.4950334974656, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 7, log seq 7; latest accepted setting Input gap 0.3540 inches.
+- new Shot(61.39654536032113, 3125.0, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 17, log seq 18; latest accepted setting Input gap 0.0166 inches.
+- new Shot(63.133497767102895, 3079.622863603889, 0.4, 0.5, 0.3), // practice 20261204_182355_304 TeleOp seq 21; user correction, previous 3129.622864 Input gap 0.0556 inches.
+- new Shot(63.814515875391514, 3114.329589408028, 0.4, 0.5, 0.3), // practice 20261204_182355_304 TeleOp seq 15; user correction, previous 3134.329589 Input gap 0.0959 inches.
+- new Shot(65.13469786926927, 3101.347146462218, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 2, log seq 2; latest accepted setting Input gap 0.2819 inches.
+- new Shot(67.70735938733112, 3156.4269917047814, 0.4, 0.5, 0.3), // practice 20261204_195002_362 TeleOp seq 5; latest accepted setting Input gap 0.4730 inches.
+
+Validation: Java compilation and ShotTable2026Test passed (145 checks). Independently checked all 26 exact base-RPM anchors, strict distance ordering, feed settings and byte-for-byte unchanged AIM_POINTS. The repository skill checker still reports pre-existing unmapped files/source drift outside this change.
+
+## Position-aware TeleOp trial enabled
+
+PositionAimTable2026.ENABLED now defaults true. TeleOp calls the new two-coordinate aim lookup; autonomous still calls the original one-coordinate X lookup. The 84-row X map and 47-row distance/RPM/feed map remain intact. Manual tuning overrides position aim. Existing 8-degree firing tolerance, motion settings, predictive turret settings and feed sequencing are unchanged by this implementation.
+
+The versioned scripts/position_aim_observations_2026.json ledger contains 165 reviewed fed observations, with source session/note/log ID and original X/Y. Explicitly good aim observations are distinguished from requested corrections, unspecified aim, and the reverted batch. Initial screening found 76 explicitly good observations; a stationary screen and conflict review yield 51 averaged active anchors. Shots drifting more than 2 inches during feeding, nearby targets disagreeing by more than 0.5 inches within 1 inch of position, and chained groups extending beyond that neighborhood require retest. Conflicting requested corrections can quarantine an older good anchor; they never contribute to the active average.
+
+The runtime map folds Y as min(Y,144-Y), preserving field X and the existing shared-half convention. Confirmed residuals relative to the original X map blend locally with inverse-square/compact weights. Influence fades to zero at a 4-inch radius; there is no global extrapolation or nearest-k neighbor switching. Exact active anchors reproduce their targets. Telemetry reports POSITION AIM when covered and the nearest anchor distance/count. The enabled flag, radius and data revision are captured in TeleOp log configuration; actual aim X and source use existing log fields.
+
+For practice, use the normal TeleOp. Panels class PositionAimTable2026 has ENABLED (false restores X-only immediately) and INFLUENCE_RADIUS_INCHES (4.0 initially). RPM/feed calibration remains in ShotTable. Latest requested aim corrections, including shots 13/21 and the approved +1.5 for shot 24, remain inactive position candidates until confirmed; they are not lost.
+
+The generated scripts/PositionAim_2026_review.md lists every observation disposition, conflicts and active anchor provenance. Future imports update the JSON ledger with the actual review status, then run python3 scripts/build_position_aim_2026.py. Run it with --check to detect stale generated Java/audit. Do not manually edit the generated POINTS section. This is a local trial, not proof that Y is the sole cause of misses; evaluate actual shots and turret tracking before promoting candidates.
+
+## Deliberate two-side trials prioritized
+
+Right-side notes 1–15 map to session 20261205_010234_278 / 696a9133 (match (3).csv, true detail shot_detail (4) (1).csv). Right ID16 remains unreviewed. Left notes 1–17 map to session 20261205_010635_544 / 96758d92 (shot_detail (14).csv). User confirmed too-close notes were fired: exclude right 3/4/15 and left 13 from calibration, retaining their IDs. Both sessions used zero RPM trim and the position map revision e1dcdef35ae5; feed drift was <=2 inches for all reviewed volleys.
+
+User approved prioritizing these deliberate trials over older points. Latest good angles are confirmed; explicit aim adjustments are marked approved_adjustment and active at the requested targets, without claiming post-adjustment successful shots. Optional right 2 leftward suggestion has no numeric amount; its recorded aim is retained. Higher-priority approved/confirmed trials supersede older confirmed/candidate observations within 1 inch of folded X/Y before conflict screening. Other older evidence remains. Current map: 74 active position anchors; Left 6 target X 53.0335 supersedes the older nearby 51.8430 observation.
+
+Six unambiguous RPM changes applied: right 9 -50, right 13 +30, right 14 -40, left 1 +30, left 7 +50, left 10 +33. Four conflicting requested RPM adjustments are held: right 2 +30, right 7 +25, right 12 +40, left 16 -50. Their paired perfect settings and original bases are preserved explicitly: right2/left11, right7/left5, right12/left8, left2/left9/left16. All 28 usable trial locations have explicit RPM anchors (held ones use their logged base); 23 older conflicting RPM rows were removed under the established 0.5-inch / >1 RPM rule, protecting held regions. There are now 52 active distance rows. No global Y/RPM formula, new range restriction, or autonomous constant change was made.
+
+| Side / note | Robot X | Robot Y | Aim X old → active | Base RPM old → active | RPM disposition |
+| --- | ---: | ---: | ---: | ---: | --- |
+| right 1 | 95.2613 | 23.8283 | 53.4964 → 53.4964 | 2919.9798 → 2919.9798 | latest trial |
+| right 2 | 84.5300 | 24.7622 | 52.7010 → 52.7010 | 2965.4834 → 2965.4834 | held base pending retest |
+| right 5 | 95.7657 | 13.2949 | 52.7838 → 52.7838 | 3124.5149 → 3124.5149 | latest trial |
+| right 6 | 75.9182 | 10.9506 | 53.9307 → 53.9307 | 2961.7379 → 2961.7379 | latest trial |
+| right 7 | 57.3781 | 12.0084 | 59.6917 → 59.6917 | 2951.3420 → 2951.3420 | held base pending retest |
+| right 8 | 44.6615 | 12.0124 | 60.2240 → 60.2240 | 2917.6660 → 2917.6660 | latest trial |
+| right 9 | 32.1562 | 13.1219 | 60.5430 → 60.2930 | 3072.3176 → 3022.3176 | latest trial |
+| right 10 | 23.1128 | 14.2824 | 59.0000 → 58.5000 | 3114.5663 → 3114.5663 | latest trial |
+| right 11 | 10.7242 | 15.1937 | 61.2570 → 61.2570 | 3132.8286 → 3132.8286 | latest trial |
+| right 12 | 6.9571 | 15.1334 | 59.6397 → 59.6397 | 3186.2298 → 3186.2298 | held base pending retest |
+| right 13 | 10.1108 | 33.0891 | 60.7231 → 60.4731 | 3041.0250 → 3071.0250 | latest trial |
+| right 14 | 19.5422 | 31.6480 | 61.0321 → 60.5321 | 2920.8758 → 2880.8758 | latest trial |
+| left 1 | 7.6639 | 132.0934 | 59.6676 → 60.6676 | 3195.7390 → 3225.7390 | latest trial |
+| left 2 | 24.4914 | 131.7760 | 59.0000 → 59.0000 | 3116.4749 → 3116.4749 | held base pending retest |
+| left 3 | 37.5898 | 131.7383 | 58.9678 → 58.9678 | 2971.4818 → 2971.4818 | latest trial |
+| left 4 | 59.3811 | 131.2718 | 59.5190 → 59.5190 | 2955.3431 → 2955.3431 | latest trial |
+| left 5 | 73.2800 | 130.4184 | 57.5669 → 57.5669 | 2946.4991 → 2946.4991 | held base pending retest |
+| left 6 | 88.4850 | 129.5278 | 51.7839 → 53.0339 | 3009.5680 → 3009.5680 | latest trial |
+| left 7 | 103.7344 | 128.9132 | 53.4414 → 54.4414 | 3111.8296 → 3161.8296 | latest trial |
+| left 8 | 113.5968 | 127.5818 | 57.5484 → 57.5484 | 3174.9062 → 3174.9062 | held base pending retest |
+| left 9 | 112.1189 | 112.7575 | 57.0000 → 57.0000 | 3116.4822 → 3116.4822 | held base pending retest |
+| left 10 | 101.8277 | 113.4989 | 51.5599 → 51.5599 | 2938.4622 → 2971.4622 | latest trial |
+| left 11 | 87.8580 | 117.3110 | 51.7427 → 51.7427 | 2963.3138 → 2963.3138 | held base pending retest |
+| left 12 | 76.5561 | 120.7933 | 53.0456 → 54.0456 | 2965.4834 → 2965.4834 | latest trial |
+| left 14 | 46.4351 | 129.0072 | 59.2412 → 59.2412 | 2939.4226 → 2939.4226 | latest trial |
+| left 15 | 30.0140 | 119.5039 | 59.8738 → 59.8738 | 2915.4252 → 2915.4252 | latest trial |
+| left 16 | 12.9820 | 121.2340 | 61.6224 → 61.6224 | 3104.2982 → 3104.2982 | held base pending retest |
+| left 17 | 7.6829 | 121.8651 | 59.5799 → 59.5799 | 3106.2857 → 3106.2857 | latest trial |
+
+Removed older RPM rows:
+- new Shot(46.16419445533273, 2942.8465596651654, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 18, log seq 22; user delta +25 from 2917.846560; approved +25 compromise Input gap 0.3082 inches.
+- new Shot(46.16925397291295, 2942.6312615843985, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 7, log seq 8; user delta +25 from 2917.631262; approved +25 compromise Input gap 0.3031 inches.
+- new Shot(46.5237443162072, 2910.8166838957945, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 24, log seq 28; latest accepted base RPM Input gap 0.0514 inches.
+- new Shot(46.88835002748305, 2932.4008061418904, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 5, log seq 6; latest accepted base RPM Input gap 0.1186 inches.
+- new Shot(47.441966319797466, 2965.1740769964003, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 6, log seq 7; latest accepted base RPM Input gap 0.1661 inches.
+- new Shot(49.06839735239671, 2927.249715619263, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 20, log seq 24; latest accepted base RPM Input gap 0.3348 inches.
+- new Shot(49.0710438319328, 2927.1993258228467, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 17, log seq 21; latest accepted base RPM Input gap 0.3321 inches.
+- new Shot(49.75343855115408, 2914.206317372307, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 8, log seq 8; latest accepted setting Input gap 0.3503 inches.
+- new Shot(50.18367848684248, 2914.3242175914656, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 15, log seq 15; latest accepted setting Input gap 0.1957 inches.
+- new Shot(51.02373271028418, 2928.66843914999, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 21, log seq 25; latest accepted base RPM Input gap 0.1597 inches.
+- new Shot(51.475722761812506, 2956.386328377198, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 15, log seq 17; user delta +20 from 2936.386328 Input gap 0.0920 inches.
+- new Shot(52.532376563065775, 2960.861484483087, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 3, log seq 3; user delta +33 from 2927.861484 Input gap 0.2044 inches.
+- new Shot(53.04346618247371, 2987.4214565103857, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 4, log seq 4; user delta +33 from 2954.421457 Input gap 0.3067 inches.
+- new Shot(53.83001829919574, 3013.7746593704946, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 14, log seq 16; user delta -30 from 3043.774659 Input gap 0.1256 inches.
+- new Shot(54.35764501296476, 3081.576929052703, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 12, log seq 12; user delta +33 from 3048.576929 Input gap 0.1660 inches.
+- new Shot(56.94034459993495, 3035.1158762785767, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 16, log seq 20; latest accepted base RPM Input gap 0.2558 inches.
+- new Shot(57.1560843657078, 3009.2422294617077, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 2, log seq 2; user delta -33 from 3042.242229 Input gap 0.4716 inches.
+- new Shot(58.61751642846467, 3099.538038462744, 0.4, 0.5, 0.3), // practice 20261204_192202_832 TeleOp seq 9; preserve unadjusted lookup Input gap 0.1257 inches.
+- new Shot(58.846408477995325, 3126.899042263737, 0.4, 0.5, 0.3), // practice 20261204_192202_832 TeleOp seq 29; user delta +25; previous 3101.899042 Input gap 0.0199 inches.
+- new Shot(62.464613715342686, 3125.0, 0.4, 0.5, 0.3), // 20261203_194657_143_66876fd4, volley 143; previous intake/transfer/feeder: 0.4, 0.5, 0.3 Input gap 0.2243 inches.
+- new Shot(67.04809856900903, 3151.026327202772, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 16, log seq 18; latest accepted setting Input gap 0.4469 inches.
+- new Shot(70.88785709614687, 3200.0, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 1, log seq 1; latest accepted setting Input gap 0.1899 inches.
+- new Shot(70.91477650951455, 3200.0, 0.4, 0.5, 0.3), // practice 20261204_182355_304 TeleOp seq 9; preserve user-reported perfect setting Input gap 0.1629 inches.
+
+### Suspicious remaining rows — review before disabling
+
+User asked to identify questionable entries before commenting them out. These remain active; no additional cleanup was performed.
+
+| Map | Input | Value | Concern |
+| --- | ---: | ---: | --- |
+| X fallback | robot X 36.0212 | Aim X 53.0000 | Older requested correction; neighboring rows are 60.0868 at X34.8401 and 59.6811 at X37.7773. Creates a sharp isolated dip. |
+| X fallback | robot X 53.2364 | Aim X 58.1234 | Older -2 aim request; neighboring rows are 60.1825 at X52.9662 and 60.0000 at X53.8014. Changes aim by 2.06 inches over 0.27 inches of robot X. |
+| Distance | 63.1891 in | 3082.4558 RPM | Older row drops 79.37 RPM only 0.5002 inches beyond deliberate Left7 at 62.6889 in / 3161.8296 RPM. Just outside the automatic 0.5-inch replacement radius. Favor the new trial when reviewing. |
+| Distance | 71.5984 in | 3182.1224 RPM | Older row drops 43.62 RPM only 0.5207 inches beyond deliberate Left1 at 71.0777 in / 3225.7390 RPM. Favor the new trial when reviewing. |
+| Distance (new adjustment) | 49.4032 in | 2880.8758 RPM | Deliberate Right14 -40 produces a 56.53-RPM drop from the 48.6893-inch row. Retest this requested correction; do not discard it simply for being nonmonotonic. |
+
+These are calibration inconsistencies, not proof that the individual measured shots were wrong. A one-dimensional map may be mixing different Y positions, release angles or ball trajectories. The position-aware overlay still uses the old X curve as its fallback/baseline, so old sharp dips can affect regions without an exact position anchor. Suspect fallback rows are deliberately left unchanged pending user review.
+
+Validation: compilation, 181 position-aim checks, 145 existing shot-table/feed checks, eight builder unit tests, deterministic generator check, and exact verification of all 28 active trial aim/RPM anchors passed. Four too-close records stay excluded.
+
+## Five flagged rows disabled pending retest
+
+User approved commenting out all five reviewed entries: X-fallback robot X36.02119265578863 -> aim53.0; robot X53.236367533526085 -> aim58.123449270918435; distance49.40315729781082 -> RPM2880.8757817696105 (deliberate Right14); distance63.18908601454023 -> RPM3082.455807454073; distance71.59839676550351 -> RPM3182.122395383681. Original rows and provenance remain in Java comments. Current active counts are 82 X-fallback rows and 49 distance rows. Lookup now interpolates across these locations.
+
+Right14's approved position-aim adjustment remains active; only its RPM row is disabled. Position-aware TeleOp aiming remains enabled with 74 anchors. Removing X-fallback rows changes the local baseline away from anchors, while exact position anchors retain their targets. Shared autonomous X/RPM map interpolation is also affected; autonomous constants are unchanged. The source ledger records Right14 RPM as disabled so the old applied value is not mistaken for an active setting.

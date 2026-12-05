@@ -22,6 +22,8 @@ public final class ShotTable2026Test {
     private static final double[] powers = new double[3], velocities = new double[3];
 
     public static void main(String[] args) throws Exception {
+        // Existing synthetic X-map cases are independent of the production position calibration.
+        org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.ENABLED = false;
         calculate = Pickles2026Teleop.class.getDeclaredMethod("calculateShotSettings", Pose.class);
         calculate.setAccessible(true);
         defaultsAndInterpolation();
