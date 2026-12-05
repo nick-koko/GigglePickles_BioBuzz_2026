@@ -16,7 +16,7 @@ public final class ShotSequenceController2026 {
     public static double TRIGGER_THRESHOLD = 0.125;
     public static double FEED_SECONDS = 1.0;
     // True: stop on four qualified shooter-beam passes OR the existing timer, whichever comes first.
-    public static boolean USE_SHOT_PASS_LIMIT = true;
+    public static boolean USE_SHOT_PASS_LIMIT = false;
     public static final int SHOT_PASS_LIMIT = 4;
     public static double SHOT_PASS_MIN_BLOCKED_SECONDS = 0.010;
     public static double SHOT_PASS_MIN_CLEAR_SECONDS = 0.010;

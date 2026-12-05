@@ -16,6 +16,7 @@ import org.firstinspires.ftc.teamcode.subsystems.shot.ShotTable.Shot;
 /** Synthetic calibration fixtures, never on-robot tuning data. Uses compiled production code. */
 public final class ShotTable2026Test {
     private static int checks;
+    private static double gatePosition;
     private static Method calculate;
     private static final IntakeWithSensorsSubsystem2026 intake = IntakeWithSensorsSubsystem2026.INSTANCE;
     private static final double[] powers = new double[3], velocities = new double[3];
@@ -31,6 +32,9 @@ public final class ShotTable2026Test {
         aimingPermission();
         chassisAssistControls();
         continuouslyRunningShooter();
+        fixedAutonomousPreload();
+        chassisMotionGate();
+        waitingForShotPermission();
         System.out.println("Passed " + checks + " unified shot-table and feed integration checks.");
     }
 
@@ -246,10 +250,10 @@ public final class ShotTable2026Test {
     private static void aimingPermission() throws Exception {
         Method gate = Pickles2026Teleop.class.getDeclaredMethod("shootingAimAllowsFeed", boolean.class, double.class);
         gate.setAccessible(true);
-        Pickles2026Teleop.SHOOT_AIM_TOLERANCE_DEGREES = 8;
-        for (double error : new double[]{-8, 0, 8})
+        Pickles2026Teleop.SHOOT_AIM_TOLERANCE_DEGREES = 6;
+        for (double error : new double[]{-6, 0, 6})
             check("reachable aim inside tolerance " + error, (boolean) gate.invoke(null, true, error));
-        for (double error : new double[]{-8.01, 8.01, 180, Double.NaN, Double.POSITIVE_INFINITY})
+        for (double error : new double[]{-6.01, 6.01, 180, Double.NaN, Double.POSITIVE_INFINITY})
             check("outside or unknown aim blocks " + error, !(boolean) gate.invoke(null, true, error));
         check("clipped unreachable aim blocks even with zero error", !(boolean) gate.invoke(null, false, 0));
         Pickles2026Teleop.SHOOT_AIM_TOLERANCE_DEGREES = Double.NaN;
@@ -262,7 +266,7 @@ public final class ShotTable2026Test {
             rejected = expected.getCause() instanceof IllegalArgumentException;
         }
         check("invalid Init tolerance fails clearly", rejected);
-        Pickles2026Teleop.SHOOT_AIM_TOLERANCE_DEGREES = 8;
+        Pickles2026Teleop.SHOOT_AIM_TOLERANCE_DEGREES = 6;
         ShotSequenceController2026 sequence = new ShotSequenceController2026();
         sequence.reset();
         ShotFeedPowers feed = new ShotFeedPowers(.4, .5, .3);
@@ -328,6 +332,103 @@ public final class ShotTable2026Test {
         check("explicit Stop still disables flywheel", !shooter.isEnabled());
     }
 
+    private static void fixedAutonomousPreload() {
+        fixtures();
+        org.firstinspires.ftc.teamcode.subsystems.AutonomousShooterRpm2026 selector =
+                new org.firstinspires.ftc.teamcode.subsystems.AutonomousShooterRpm2026();
+        double fixed = org.firstinspires.ftc.teamcode.pedroPathing.CloseShootingAloneWithTurret.SHOOTER_FLYWHEEL_RPM_Low;
+        boolean override = org.firstinspires.ftc.teamcode.pedroPathing.CloseShootingAloneWithTurret.USE_FIRST_SHOT_LOW_RPM_OVERRIDE;
+        selector.reset(fixed, override);
+        selector.start(fixed, false, true, new Pose(54.178, 8.75, 0), override);
+        selector.update(false, true, new Pose(100, 120, 0));
+        close("preload ignores live distance map while driving", fixed,
+                org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem2026.INSTANCE.getTargetFlywheelRpm());
+        selector.holdVolleyRpm();
+        ShotTable.SHOTS = new Shot[]{new Shot(40, 3500, .4, .5, .3)};
+        selector.update(false, true, new Pose(35, 120, 0));
+        close("preload remains fixed through volley/map edits", fixed,
+                org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem2026.INSTANCE.getTargetFlywheelRpm());
+        selector.releaseVolleyRpm(); selector.finishFirstVolley();
+        selector.update(false, true, new Pose(35, 120, 0));
+        close("later volleys retain their selected map behavior", 3500,
+                org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem2026.INSTANCE.getTargetFlywheelRpm());
+        org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem2026.INSTANCE.stop();
+    }
+
+    private static void chassisMotionGate() throws Exception {
+        Pickles2026Teleop teleop = new Pickles2026Teleop();
+        Method gate = Pickles2026Teleop.class.getDeclaredMethod("shootingMotionAllowsFeed",
+                double.class, double.class, double.class, long.class);
+        gate.setAccessible(true);
+        Pickles2026Teleop.MAX_SHOOT_TRANSLATION_IPS = 3;
+        Pickles2026Teleop.MAX_SHOOT_ROTATION_DEGREES_PER_SECOND = 10;
+        Pickles2026Teleop.SHOOT_MOTION_SETTLE_SECONDS = .1;
+        check("first stationary sample waits", !(boolean)gate.invoke(teleop, 0., 0., 0., 1_000_000_000L));
+        check("brief pause is insufficient", !(boolean)gate.invoke(teleop, 0., 0., 0., 1_090_000_000L));
+        check("slow creep allowed after settle", (boolean)gate.invoke(teleop, 3., 0., Math.toRadians(10), 1_110_000_000L));
+        check("diagonal speed uses magnitude", !(boolean)gate.invoke(teleop, 2.2, 2.2, 0., 1_120_000_000L));
+        check("motion spike resets settle", !(boolean)gate.invoke(teleop, 0., 0., 0., 1_130_000_000L));
+        check("full settle after motion returns permission", (boolean)gate.invoke(teleop, 0., 0., 0., 1_240_000_000L));
+        check("fast rotation blocks stationary translation", !(boolean)gate.invoke(teleop, 0., 0., Math.toRadians(-11), 1_250_000_000L));
+        check("invalid velocity blocks", !(boolean)gate.invoke(teleop, Double.NaN, 0., 0., 1_260_000_000L));
+        check("invalid yaw blocks", !(boolean)gate.invoke(teleop, 0., 0., Double.NaN, 1_270_000_000L));
+        gate.invoke(teleop, 0., 0., 0., 2_000_000_000L);
+        check("backwards time cannot satisfy settle", !(boolean)gate.invoke(teleop, 0., 0., 0., 1_000_000_000L));
+        ShotSequenceController2026 shots = new ShotSequenceController2026(); shots.reset();
+        shots.update((boolean)gate.invoke(teleop, 0., 0., 0., 1_200_000_000L));
+        check("settled held request starts feed sequence", shots.isActive());
+        boolean allowed = (boolean)gate.invoke(teleop, 20., 0., 0., 1_210_000_000L);
+        if (!allowed) shots.cancel();
+        shots.update(allowed);
+        check("moving during volley cancels feeding", !shots.isActive() && !intake.isFeedingToShooter());
+        shots.update((boolean)gate.invoke(teleop, 0., 0., 0., 1_220_000_000L));
+        shots.update((boolean)gate.invoke(teleop, 0., 0., 0., 1_330_000_000L));
+        check("held request resumes after slowing and settling", shots.isActive() && shots.getSequenceCount() == 2);
+        shots.cancel();
+        Pickles2026Teleop.MAX_SHOOT_TRANSLATION_IPS = -1;
+        Method validate = Pickles2026Teleop.class.getDeclaredMethod("validateShootingFeedbackSettings");
+        validate.setAccessible(true);
+        boolean rejected = false;
+        try { validate.invoke(null); }
+        catch (java.lang.reflect.InvocationTargetException expected) {
+            rejected = expected.getCause() instanceof IllegalArgumentException;
+        }
+        check("invalid motion limit fails Init", rejected);
+        check("invalid live limit blocks feed", !(boolean)gate.invoke(teleop, 0., 0., 0., 2_000_000_000L));
+        Pickles2026Teleop.MAX_SHOOT_TRANSLATION_IPS = 3;
+    }
+
+    private static void waitingForShotPermission() throws Exception {
+        intake.stopAll(); intake.intakeForward(); intake.periodic();
+        double[] collecting = velocities.clone();
+        intake.setWaitingForShotPermission(true); intake.periodic();
+        check("permission wait stops all collection motors", velocities[0] == 0 && velocities[1] == 0 && velocities[2] == 0);
+        close("permission wait keeps gate closed", IntakeWithSensorsSubsystem2026.GATE_CLOSED_POSITION, gatePosition);
+        intake.setWaitingForShotPermission(false); intake.periodic();
+        for (int i = 0; i < 3; i++) close("release resumes selected collection motor " + i, collecting[i], velocities[i]);
+        intake.setWaitingForShotPermission(true);
+        ShotSequenceController2026 sequence = new ShotSequenceController2026(); sequence.reset();
+        sequence.update(false, new ShotFeedPowers(.4, .5, .3));
+        check("no feeding while permission is withheld", !sequence.isActive());
+        sequence.update(true, new ShotFeedPowers(.4, .5, .3));
+        intake.setWaitingForShotPermission(false); intake.periodic();
+        check("permission restores gate preparation", sequence.isWaitingForGate());
+        close("preparation opens gate after wait", IntakeWithSensorsSubsystem2026.GATE_OPEN_POSITION, gatePosition);
+        put(intake, "shotGateCommandNanos", System.nanoTime() - 200_000_000L);
+        sequence.update(true); intake.periodic();
+        close("permission restores mapped feeding", .3, powers[2]);
+        sequence.cancel(); sequence.update(false);
+        intake.setWaitingForShotPermission(true); intake.periodic();
+        close("lost permission recloses gate", IntakeWithSensorsSubsystem2026.GATE_CLOSED_POSITION, gatePosition);
+        intake.setJamReversing(true); intake.periodic();
+        check("reverse retains priority over collection pause", velocities[0] < 0 && velocities[1] < 0 && velocities[2] < 0);
+        close("reverse keeps gate closed", IntakeWithSensorsSubsystem2026.GATE_CLOSED_POSITION, gatePosition);
+        intake.setJamReversing(false);
+        intake.stopAll(); intake.setWaitingForShotPermission(false); intake.periodic();
+        check("releasing wait cannot restart a stopped intake", velocities[0] == 0 && velocities[1] == 0 && velocities[2] == 0);
+        check("Stop clears stale wait state", !intake.isWaitingForShotPermission());
+    }
+
     private static void setTrackedCount(int count) throws Exception {
         String[] fields = {"shooterPositionOccupied", "middleHighPositionOccupied",
                 "middleLowPositionOccupied", "intakeEntryPositionOccupied"};
@@ -352,7 +453,11 @@ public final class ShotTable2026Test {
             put(intake,beam,Proxy.newProxyInstance(DigitalChannel.class.getClassLoader(),new Class<?>[]{DigitalChannel.class},
                     (p,m,a)->{if(m.getName().equals("getState"))return true;throw new AssertionError(m.getName());}));
         put(intake,"shooterGate",Proxy.newProxyInstance(Servo.class.getClassLoader(),new Class<?>[]{Servo.class},
-                (p,m,a)->{if(m.getName().equals("setPosition"))return null;throw new AssertionError(m.getName());}));
+                (p,m,a)->{
+                    if(m.getName().equals("setPosition")){gatePosition=(double)a[0];return null;}
+                    if(m.getName().equals("getPosition"))return gatePosition;
+                    throw new AssertionError(m.getName());
+                }));
     }
     private static Object shot(double x,double y)throws Exception{return calculate.invoke(null,new Pose(x,y,0));}
     private static Object get(Object o,String name)throws Exception{Field f=o.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(o);}
