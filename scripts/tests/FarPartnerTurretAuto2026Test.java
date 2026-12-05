@@ -21,7 +21,7 @@ public final class FarPartnerTurretAuto2026Test {
         close("start X unchanged",first.getPoint(0).getX(),old.farShootingFromStart().getPoint(0).getX());
         heading("start heading faces the opposite direction",first.getHeadingGoal(0),Math.toRadians(90));
         sameLocation("first shot XY retained",first.getPoint(1),old.farShootingFromStart().getPoint(1));
-        heading("first shot rear-facing chassis",first.getHeadingGoal(1),Math.toRadians(125));
+        heading("first shot rear-facing chassis",first.getHeadingGoal(1),Math.toRadians(117));
         Path[] nominal={first,auto.flowerfar(),auto.flowerRetreat(),auto.throughHive(),auto.gardenFromHive(),
                 auto.gardenBackup(),auto.gardenReturn(),auto.closeShoot2(),auto.flowerNearFromClose(),
                 auto.closeShoot3FromFlowerNear(),auto.farParkingFromClose(),auto.flowerNearRetreat(),
@@ -55,14 +55,14 @@ public final class FarPartnerTurretAuto2026Test {
         heading("transit rotates by first segment endpoint",auto.throughHive().getHeadingGoal(.1673),Math.toRadians(290));
         heading("transit finishes facing garden",auto.throughHive().getHeadingGoal(.99),Math.toRadians(270));
         for(double t:new double[]{0,.25,.5,.75,1})
-            heading("parking uses pasted linear heading",auto.farParkingFromClose().getHeadingGoal(t),Math.toRadians(247+113*t));
+            heading("parking uses pasted linear heading",auto.farParkingFromClose().getHeadingGoal(t),Math.toRadians(250+110*t));
         for(Path shot:new Path[]{first,auto.flowerfar(),auto.closeShoot2(),auto.closeShoot3FromFlowerNear()}) {
             Pose p=shot.getPoint(1); double target=Math.atan2(AutonomousShooterRpm2026.shotMapAimY(p)-p.getY(),AutonomousShooterRpm2026.shotMapAimX(p)-p.getX());
             double relative=Math.toDegrees(wrap(target-shot.getHeadingGoal(1)-Math.toRadians(TurretSubsystem2026.ROBOT_FRONT_TO_TURRET_ZERO_OFFSET_DEGREES)));
             check("goal reachable at every shooting pose",relative>=TurretSubsystem2026.MIN_ANGLE_DEGREES && relative<=TurretSubsystem2026.MAX_ANGLE_DEGREES);
         }
         for(Pose p:new Pose[]{new Pose(46.72,128.8,Math.toRadians(90)),new Pose(14,45.633,Math.PI),
-                new Pose(7.5,6.33,Math.toRadians(270)),new Pose(42.924,14.3419,Math.toRadians(247)),
+                new Pose(7.5,6.33,Math.toRadians(270)),new Pose(42.924,14.3419,Math.toRadians(250)),
                 new Pose(60,78,Math.toRadians(270)),new Pose(63,134,Math.toRadians(90))}) {
             for(boolean down:new boolean[]{false,true}) {
                 Path[] park=auto.parkingPathsFrom(p,down);

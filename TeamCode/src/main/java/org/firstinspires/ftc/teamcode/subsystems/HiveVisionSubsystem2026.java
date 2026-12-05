@@ -11,6 +11,7 @@ import org.firstinspires.ftc.teamcode.util.HiveVisionTracker2026;
 import org.firstinspires.ftc.teamcode.util.HiveFaceHistory2026;
 import org.firstinspires.ftc.teamcode.util.HiveUpWait2026;
 import org.firstinspires.ftc.teamcode.util.HiveFaceHistory2026.Face;
+import org.firstinspires.ftc.teamcode.util.HiveTipDecision2026.Observation;
 import java.util.EnumMap;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -280,13 +281,25 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
 
     /** Fresh current evidence only: excludes history and the UP state held during tag-miss debounce. */
     public HiveState getCurrentConfirmedState(Face expectedFace) {
-        long age = System.nanoTime() - lastAcceptedFrameNanos;
-        if (expectedFace == Face.UNKNOWN || currentFace != expectedFace
-                || trackedAlliance != GlobalRobotData.allianceSide || !tracker.isFrameUsable()
-                || lastAcceptedFrameNanos == 0L || age < 0 || age / 1e6 > MAX_RESULT_STALENESS_MS)
-            return HiveState.UNKNOWN;
+        if (!hasFreshFrameForFace(expectedFace)) return HiveState.UNKNOWN;
         if (tracker.isTagConfirmed()) return HiveState.UP;
         return state == HiveState.DOWN && isClearHiveView() ? HiveState.DOWN : HiveState.UNKNOWN;
+    }
+
+    private boolean hasFreshFrameForFace(Face expectedFace) {
+        long age = System.nanoTime() - lastAcceptedFrameNanos;
+        return expectedFace != Face.UNKNOWN && currentFace == expectedFace
+                && trackedAlliance == GlobalRobotData.allianceSide && tracker.isFrameUsable()
+                && lastAcceptedFrameNanos != 0L && age >= 0 && age / 1e6 <= MAX_RESULT_STALENESS_MS;
+    }
+
+    /** Fresh no-tag UNKNOWN is different from a stale camera or the wrong viewing face. */
+    public Observation getCurrentTipObservation(Face expectedFace) {
+        if (!hasFreshFrameForFace(expectedFace)) return Observation.UNAVAILABLE;
+        if (tracker.isTagConfirmed()) return Observation.UP;
+        // A visible tag still awaiting UP confirmation is not evidence of disappearance.
+        if (tagId >= 0) return Observation.UNAVAILABLE;
+        return state == HiveState.DOWN && isClearHiveView() ? Observation.DOWN : Observation.UNKNOWN;
     }
 
     public long getConfirmedUpSinceNanos(Face expectedFace) {

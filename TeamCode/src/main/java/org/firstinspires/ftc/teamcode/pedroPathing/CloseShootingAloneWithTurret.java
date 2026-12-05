@@ -62,6 +62,8 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     public static boolean DEFAULT_USE_LIMELIGHT = true;
     // Starts after the second FAR volley (third volley overall) finishes feeding.
     public static double LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS = 3.25;
+    // FAR must remain observed UP through this time after the second FAR feed ends.
+    public static double LAST_SHOT_HIVE_MIN_UP_SECONDS = 1.0;
 
     // False preserves the tested fixed targets. True follows TeleOp's live regression/targets.
     public static boolean USE_DISTANCE_BASED_RPM = false;
@@ -96,35 +98,35 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     private final Pose gardenintakeFromCloseSegment2Heading = poseFactory.of(7.5, 6.33, 270);
     private final Pose gardenintakeFromCloseSegment3Start = poseFactory.of(7.5, 6.33, 270);
     private final Pose gardenintakeFromCloseSegment3End = poseFactory.of(7.5, 6.33, 270);
-    private final Pose gardenToFarShooting = poseFactory.of(35, 120, 125);
+    private final Pose gardenToFarShooting = poseFactory.of(35, 120, 117);
     private final Pose gardenToFarShootingControl1 = poseFactory.of(35, 20, 0);
     private final Pose gardenToFarShootingControl2 = poseFactory.of(35, 85, 0);
     private final Pose gardenToFarShootingSegment1Start = poseFactory.of(35, 120, 270);
     private final Pose gardenToFarShootingSegment1End = poseFactory.of(35, 120, 270);
     private final Pose gardenToFarShootingSegment2Start = poseFactory.of(35, 120, 270);
-    private final Pose gardenToFarShootingSegment2End = poseFactory.of(35, 120, 125);
-    private final Pose gardenToFarShootingSegment3Start = poseFactory.of(35, 120, 125);
-    private final Pose gardenToFarShootingSegment3End = poseFactory.of(35, 120, 125);
+    private final Pose gardenToFarShootingSegment2End = poseFactory.of(35, 120, 117);
+    private final Pose gardenToFarShootingSegment3Start = poseFactory.of(35, 120, 117);
+    private final Pose gardenToFarShootingSegment3End = poseFactory.of(35, 120, 117);
     private final Pose flowerFar = poseFactory.of(46.22, 128.8, 90);
     private final Pose flowerFarControl1 = poseFactory.of(46.8042, 101.17, 0);
-    private final Pose flowerFarSegment1Start = poseFactory.of(46.22, 128.8, 125);
+    private final Pose flowerFarSegment1Start = poseFactory.of(46.22, 128.8, 117);
     private final Pose flowerFarSegment1End = poseFactory.of(46.22, 128.8, 90);
     private final Pose flowerFarSegment2Heading = poseFactory.of(46.22, 128.8, 90);
-    private final Pose farShootingFromFlower = poseFactory.of(35, 120, 125);
+    private final Pose farShootingFromFlower = poseFactory.of(35, 120, 117);
     private final Pose farShootingFromFlowerControl1 = poseFactory.of(43.4511, 114.4166, 0);
     private final Pose farShootingFromFlowerSegment1Heading = poseFactory.of(35, 120, 90);
     private final Pose farShootingFromFlowerSegment2Start = poseFactory.of(35, 120, 90);
-    private final Pose farShootingFromFlowerSegment2End = poseFactory.of(35, 120, 125);
+    private final Pose farShootingFromFlowerSegment2End = poseFactory.of(35, 120, 117);
     private final Pose flowerNearFromFar = poseFactory.of(13, 50.0, 180);
     private final Pose flowerNearFromFarControl1 = poseFactory.of(33.0104, 80.6213, 0);
     private final Pose flowerNearFromFarControl2 = poseFactory.of(36.8512, 49.0427, 0);
-    private final Pose flowerNearFromFarSegment1Start = poseFactory.of(13, 50.0, 125);
+    private final Pose flowerNearFromFarSegment1Start = poseFactory.of(13, 50.0, 117);
     private final Pose flowerNearFromFarSegment1End = poseFactory.of(13, 50.0, 180);
     private final Pose flowerNearFromFarSegment2Heading = poseFactory.of(13, 50.0, 180);
     private final Pose closeShootingFromFlowerStart = poseFactory.of(13, 50.0, 180);
-    private final Pose closeShootingFromFlower = poseFactory.of(42.924, 14.3419, 247);
+    private final Pose closeShootingFromFlower = poseFactory.of(42.924, 14.3419, 250);
     private final Pose closeShootingFromFlowerControl1 = poseFactory.of(36.8512, 30, 0);
-    private final Pose parkingStart = poseFactory.of(42.924, 14.3419, 247);
+    private final Pose parkingStart = poseFactory.of(42.924, 14.3419, 250);
     private final Pose parking = poseFactory.of(13, 95.3931, 0);
     private final Pose parkingControl1 = poseFactory.of(8.1788, 74.5683, 0);
 
@@ -183,6 +185,8 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     // D-pad up/down selects this manually only while Limelight decisions are disabled.
     private boolean shootLastBallsFromFar = true;
     private final HiveTipDecision2026 lastShotHiveDecision = new HiveTipDecision2026();
+    private int farBallsFed;
+    private long lastFarFeedCompletedNanos;
 
     private boolean autonStarted;
     private int loggedHiveStateChanges;
@@ -226,8 +230,11 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     @Override
     public void onInit() {
         autonHandoff.reset();
-        HiveTipDecision2026.validateTimeout(LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS);
+        HiveTipDecision2026.validateSettings(LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS,
+                LAST_SHOT_HIVE_MIN_UP_SECONDS, HiveVisionSubsystem2026.DOWN_CONFIRM_SECONDS);
         lastShotHiveDecision.reset();
+        farBallsFed = 0;
+        lastFarFeedCompletedNanos = 0L;
         useLimelight = DEFAULT_USE_LIMELIGHT;
         shootLastBallsFromFar = true;
         AutonomousShooterRpm2026.validateFixedTargets(SHOT_1_PRELOAD_RPM, SHOT_2_FAR_RPM, SHOT_3_FAR_RPM, SHOT_4_FAR_RPM, SHOT_4_CLOSE_RPM);
@@ -442,14 +449,14 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 // Turret aiming runs in onUpdate while the stationary shooter spins up.
                 waitForOpeningShooter(),
                 enterStage(AutonStage.SHOOT_PRELOADS),
-                shoot(0.8, shooterRpm::finishFirstVolley),
+                shoot(0.5, shooterRpm::finishFirstVolley),
 
                 collectFromGarden(),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
                 new InstantCommand(() -> startShooter(SHOT_2_FAR_RPM)),
                 new FollowPath(gardenToFarPath),
                 enterStage(AutonStage.SHOOT),
-                shoot(0.8),
+                shoot(0.5, this::recordFarVolley),
 
                 enterStage(AutonStage.DRIVE_TO_FLOWER),
                 collectFlower(flowerFarPath, 2.5),
@@ -458,7 +465,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 returnFromFlower(farReturnPath),
                 //new Delay(0.75),
                 enterStage(AutonStage.SHOOT),
-                shoot(0.8),
+                shoot(0.5, this::recordFarVolley),
 
                 // Second FAR volley (third overall): finish feeding, then observe the FAR face.
                 // Manual mode skips this wait and retains the D-pad up/down choice.
@@ -473,7 +480,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                         returnFromFlower(lastFarReturnPath), returnFromFlower(closeReturnPath)),
                 //new Delay(0.75),
                 enterStage(AutonStage.SHOOT),
-                shoot(0.8),
+                shoot(0.5),
 
                 enterStage(AutonStage.PARK),
                 new IfElseCommand(() -> shootLastBallsFromFar,
@@ -487,7 +494,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
 
     /**
      * Limelight decision for the final volley, made while still at the FAR shooting spot.
-     * A fresh debounced DOWN releases early to CLOSE; UP or UNKNOWN at timeout selects FAR.
+     * Eight counted FAR balls and a late UP-to-missing transition are required for CLOSE.
      */
     private Command waitForFarHiveTipOrTimeout() {
         return new Command() {
@@ -498,6 +505,8 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 done = !useLimelight;
                 if (done) {
                     logging.event("LAST_SHOT_ROUTE", "source=MANUAL shoot_last_from_far=" + shootLastBallsFromFar);
+                } else if (farBallsFed < 8 && !shotSequence.isActive()) {
+                    chooseFarForInsufficientBalls();
                 } else {
                     autonStage = AutonStage.CHECK_FAR_HIVE_TIP;
                     stageStartNanos = System.nanoTime();
@@ -510,17 +519,21 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 long now = System.nanoTime();
                 HiveVisionSubsystem2026 hive = HiveVisionSubsystem2026.INSTANCE;
                 if (!observing) {
-                    // The path can normally depart at 0.8 s, while feeding continues to 1.0 s.
+                    // The path can depart before the trailing feed finishes.
                     // Start the observation timeout only after that feed has finished.
                     if (shotSequence.isActive()) return;
-                    lastShotHiveDecision.start(now, LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS);
+                    if (farBallsFed < 8) {
+                        chooseFarForInsufficientBalls();
+                        return;
+                    }
+                    lastShotHiveDecision.start(lastFarFeedCompletedNanos, LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS,
+                            LAST_SHOT_HIVE_MIN_UP_SECONDS, HiveVisionSubsystem2026.DOWN_CONFIRM_SECONDS);
                     // Stationary at the shooting spot: missing tags can now confirm DOWN.
                     hive.setClearHiveView(true);
                     observing = true;
                     logging.event("LAST_SHOT_HIVE_DECISION_START", lastShotHiveDecision.describe());
                 }
-                lastShotHiveDecision.update(now, HiveTipDecision2026.Observation.valueOf(
-                        hive.getCurrentConfirmedState(Face.FAR).name()));
+                lastShotHiveDecision.update(now, hive.getCurrentTipObservation(Face.FAR));
                 if (lastShotHiveDecision.isFinished()) {
                     shootLastBallsFromFar = lastShotHiveDecision.shouldShootLastFromFar();
                     done = true;
@@ -532,6 +545,13 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
 
             @Override public boolean isDone() { return done; }
 
+            private void chooseFarForInsufficientBalls() {
+                shootLastBallsFromFar = true;
+                done = true;
+                logging.event("LAST_SHOT_ROUTE", "source=BALL_COUNT shoot_last_from_far=true far_balls_fed="
+                        + farBallsFed + " required=8 reason=INSUFFICIENT_FAR_BALLS");
+            }
+
             @Override public void stop(boolean interrupted) {
                 done = true;
                 if (!observing) return;
@@ -542,6 +562,17 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 }
             }
         }.named("Choose final shot after second far volley");
+    }
+
+    /** Count the load latched before feeding clears the count, not unverified scored balls. */
+    private void recordFarVolley() {
+        if (shotSequence.getFeedStartNanos() == 0L
+                || !ShotSequenceController2026.isNormalCompletionReason(shotSequence.getEndReason())) return;
+        int loaded = Math.max(0, Math.min(4, shotSequence.getStartBallCount()));
+        farBallsFed += loaded;
+        lastFarFeedCompletedNanos = System.nanoTime();
+        logging.event("FAR_VOLLEY_COUNT", "sequence=" + shotSequence.getSequenceCount()
+                + " loaded_count=" + loaded + " far_balls_fed=" + farBallsFed + " required=8");
     }
 
     private Command collectFromGarden() {
@@ -673,9 +704,11 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     private void addPlanTelemetry() {
         telemetry.addData("Limelight decision (dpad L=OFF / R=ON)", useLimelight ? "ON" : "OFF");
         telemetry.addData("Last volley", useLimelight
-                ? "VISION: tipped DOWN -> CLOSE; UP/UNKNOWN at timeout -> FAR"
+                ? "VISION: 8 FAR balls + late UP-to-missing -> CLOSE; otherwise FAR"
                 : shootLastBallsFromFar ? "FAR (dpad up)" : "CLOSE (dpad down)");
         telemetry.addData("Hive tip timeout after far volley 2", "%.2f sec", LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS);
+        telemetry.addData("Hive expected UP after feed", "%.2f sec", LAST_SHOT_HIVE_MIN_UP_SECONDS);
+        telemetry.addData("Counted FAR balls fed", "%d / 8", farBallsFed);
         if (lastShotHiveDecision.getResult() != HiveTipDecision2026.Result.IDLE) {
             telemetry.addData("Last-shot hive decision", lastShotHiveDecision.describe());
             telemetry.addData("Selected final shot", shootLastBallsFromFar ? "FAR" : "CLOSE");

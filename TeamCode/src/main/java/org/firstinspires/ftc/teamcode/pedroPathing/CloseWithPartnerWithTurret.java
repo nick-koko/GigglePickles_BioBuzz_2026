@@ -110,7 +110,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(54.178, 8.75, 270);
-    private final Pose farShooting = poseFactory.of(35, 120, 125);
+    private final Pose farShooting = poseFactory.of(35, 120, 117);
     private final Pose gardenintakeFromClose = poseFactory.of(7.5, 6.33, 270);
     private final Pose gardenintakeFromCloseControl1 = poseFactory.of(31.5941, 24.4275, 0);
     private final Pose gardenintakeFromCloseControl2 = poseFactory.of(9.9048, 21.8446, 0);
@@ -122,20 +122,20 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
     private final Pose gardenBackup = poseFactory.of(7.5532, 13.3203, 270);
     private final Pose gardenReturn = poseFactory.of(7.5, 6.33, 270);
     private final Pose closeShoot2Start = poseFactory.of(7.5, 6.33, 270);
-    private final Pose closeShoot2 = poseFactory.of(42.924, 14.3419, 247);
+    private final Pose closeShoot2 = poseFactory.of(42.924, 14.3419, 250);
     private final Pose closeShoot2Control1 = poseFactory.of(11.0166, 33.287, 0);
     private final Pose flowerNearFromClose = poseFactory.of(13, 45.633, 180);
     private final Pose flowerNearFromCloseControl1 = poseFactory.of(48.1286, 20.3037, 0);
     private final Pose flowerNearFromCloseControl2 = poseFactory.of(36.8512, 49.0427, 0);
-    private final Pose flowerNearFromCloseSegment1Start = poseFactory.of(13, 45.633, 247);
+    private final Pose flowerNearFromCloseSegment1Start = poseFactory.of(13, 45.633, 250);
     private final Pose flowerNearFromCloseSegment1End = poseFactory.of(13, 45.633, 180);
     private final Pose flowerNearFromCloseSegment2Start = poseFactory.of(13, 45.633, 180);
     private final Pose flowerNearFromCloseSegment2End = poseFactory.of(13, 45.633, 180);
     private final Pose flowerNearFromCloseSegment3Heading = poseFactory.of(13, 45.633, 180);
     private final Pose closeShoot3FromFlowerNearStart = poseFactory.of(13, 45.633, 180);
-    private final Pose closeShoot3FromFlowerNear = poseFactory.of(42.924, 14.3419, 247);
+    private final Pose closeShoot3FromFlowerNear = poseFactory.of(42.924, 14.3419, 250);
     private final Pose closeShoot3FromFlowerNearControl1 = poseFactory.of(36.8512, 30, 0);
-    private final Pose parkingStart = poseFactory.of(42.924, 14.3419, 247);
+    private final Pose parkingStart = poseFactory.of(42.924, 14.3419, 250);
     private final Pose parking = poseFactory.of(13, 95.3931, 0);
     private final Pose parkingControl1 = poseFactory.of(8.1788, 74.5683, 0);
     private final Pose parkingFromFlowerNearStart = poseFactory.of(14, 45.633, 180);
@@ -146,11 +146,11 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
     private final Pose gardenToFarSegment1Start = poseFactory.of(35, 120, 270);
     private final Pose gardenToFarSegment1End = poseFactory.of(35, 120, 270);
     private final Pose gardenToFarSegment2Start = poseFactory.of(35, 120, 270);
-    private final Pose gardenToFarSegment2End = poseFactory.of(35, 120, 125);
-    private final Pose gardenToFarSegment3Heading = poseFactory.of(35, 120, 125);
+    private final Pose gardenToFarSegment2End = poseFactory.of(35, 120, 117);
+    private final Pose gardenToFarSegment3Heading = poseFactory.of(35, 120, 117);
     private final Pose flowerNearFromFarControl1 = poseFactory.of(33.0104, 80.6213, 0);
     private final Pose flowerNearFromFarControl2 = poseFactory.of(36.8512, 49.0427, 0);
-    private final Pose flowerNearFromFarHeadingStart = poseFactory.of(14, 45.633, 125);
+    private final Pose flowerNearFromFarHeadingStart = poseFactory.of(14, 45.633, 117);
     private final Pose flowerNearFromFarHeadingEnd = poseFactory.of(14, 45.633, 180);
 
     public Path gardenToFarShooting() {
@@ -587,9 +587,9 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
                 new Delay(0.75),
                 enterStage(AutonStage.WAIT_FOR_PARTNER),
                 // Optional: replace this timer-only WaitUntil with waitForHiveUpOrPartnerTimeout().
-               // new WaitUntil(() ->
+                //new WaitUntil(() ->
                 waitForHiveUpOrPartnerTimeout(),
-                        //secondsSinceFirstVolley() >= partnerDelaySeconds),
+                //        secondsSinceFirstVolley() >= partnerDelaySeconds),
                 enterStage(AutonStage.SHOOT),
                 shoot(0.8),
 

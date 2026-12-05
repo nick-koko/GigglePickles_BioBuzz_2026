@@ -5,16 +5,16 @@ Owner: BioBuzz autonomous/pathing (2026 autonomous sequencing, Pedro paths, turr
 Source: `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/pedroPathing/CloseWithPartnerWithTurret.java`.
 Driver Station: **Start Close With Partner With Turret**, Autonomous / Comp.
 
-This is a separate turret version of `CloseWithPartner`. It starts at the current `CloseShootingAloneWithTurret` start pose, facing 270 degrees, and shoots preloads without a chassis move. Shooting headings are 125 degrees at the far spot and 247 degrees at the later close spot. Flower pickups still face 180 degrees. Tracking aims at the selected goal throughout the run; each volley uses the same bounded turret-alignment wait as the close-alone turret auto.
+This is a separate turret version of `CloseWithPartner`. It starts at the current `CloseShootingAloneWithTurret` start pose, facing 270 degrees, and shoots preloads without a chassis move. Shooting headings are 117 degrees at the far spot and 250 degrees at the later close spot. Flower pickups still face 180 degrees. Tracking aims at the selected goal throughout the run; each volley uses the same bounded turret-alignment wait as the close-alone turret auto.
 
 Both partner strategies pick up from the garden first after shooting preloads:
 
-- D-pad up: help far — preloads, garden, far shot, near flower, close shot, park.
-- D-pad down: trust partner — preloads, garden, close shot after the partner delay, near flower, final close shot if time permits, park.
+- D-pad up: help far â€” preloads, garden, far shot, near flower, close shot, park.
+- D-pad down: trust partner â€” preloads, garden, close shot after the partner delay, near flower, final close shot if time permits, park.
 - D-pad left/right adjusts the partner delay. This delay is measured from completion of the preload feed, not from Play. The help-far branch retains its existing 4.75-second close-shot delay.
 - X selects Blue and B selects Red during Init. Hive vision observes state; it does not gate paths or shooting.
 
-The direct garden curve, start, pickup endpoint, and retry paths are copied from the current `CloseShootingAloneWithTurret`. The team's `closeShoot2` exit is a curve with a looping control point. The help route shares that first control point on its garden-to-far-shot curve, so both strategies initially back away along the same intake-friendly direction. It then uses the close-alone turret route's left corridor to the far shot, and its far-to-near-flower controls to return for the close shot. Shooting and flower XY positions retain the partner auto’s locations. The old flower-first help paths are removed from this opmode.
+The direct garden curve, start, pickup endpoint, and retry paths are copied from the current `CloseShootingAloneWithTurret`. The team's `closeShoot2` exit is a curve with a looping control point. The help route shares that first control point on its garden-to-far-shot curve, so both strategies initially back away along the same intake-friendly direction. It then uses the close-alone turret route's left corridor to the far shot, and its far-to-near-flower controls to return for the close shot. Shooting and flower XY positions retain the partner autoâ€™s locations. The old flower-first help paths are removed from this opmode.
 
 `USE_SHOT_MAP=true` and `USE_FIRST_SHOT_LOW_RPM_OVERRIDE=false` match the current close-alone turret settings. Shared map rows, controller gains, and intake speeds are not copied into this file. Full-load collection interruption, feed-relative departure timing, logging, and validated autonomous handoff use the shared implementations.
 

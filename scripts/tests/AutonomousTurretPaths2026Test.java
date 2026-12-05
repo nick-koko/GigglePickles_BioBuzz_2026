@@ -38,8 +38,8 @@ public final class AutonomousTurretPaths2026Test {
         sameHeading("garden turns to 250 at first visualizer boundary",route[0].getHeadingGoal(.5783),Math.toRadians(250));
         sameHeading("garden holds 250 through second boundary",route[0].getHeadingGoal(.8468),Math.toRadians(250));
         sameHeading("garden departure holds 270 through 67.52 percent",route[1].getHeadingGoal(.6752),Math.toRadians(270));
-        sameHeading("garden departure finishes turn at 83.76 percent",route[1].getHeadingGoal(.8376),Math.toRadians(125));
-        sameHeading("garden departure heading midpoint",route[1].getHeadingGoal((.6752+.8376)/2),Math.toRadians(197.5));
+        sameHeading("garden departure finishes turn at 83.76 percent",route[1].getHeadingGoal(.8376),Math.toRadians(117));
+        sameHeading("garden departure heading midpoint",route[1].getHeadingGoal((.6752+.8376)/2),Math.toRadians(193.5));
         sameHeading("far flower intake unchanged",route[2].getHeadingGoal(1),Math.PI/2);
         sameHeading("close flower intake unchanged",route[4].getHeadingGoal(1),Math.PI);
         for(int i:new int[]{0,2,4}) {
@@ -49,9 +49,9 @@ public final class AutonomousTurretPaths2026Test {
             check("pickup approaches through front intake",Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))<Math.toRadians(20));
         }
         sameLocation("far shooting location unchanged",route[1].getPoint(1),original.farShooting().getPoint(1));
-        sameHeading("far shooter faces opposite direction",route[1].getHeadingGoal(1),original.farShooting().getHeadingGoal(1)+Math.PI);
+        sameHeading("far shooter faces opposite direction",route[1].getHeadingGoal(1),Math.toRadians(117));
         sameLocation("close shooting location unchanged",route[5].getPoint(1),original.closeShoot2().getPoint(1));
-        sameHeading("close shooter faces opposite direction",route[5].getHeadingGoal(1),original.closeShoot2().getHeadingGoal(1)+Math.PI);
+        sameHeading("close shooter faces opposite direction",route[5].getHeadingGoal(1),Math.toRadians(250));
         near("visualizer garden cubic midpoint X",route[0].getPoint(.5).getX(),(54.178+3*31.5941+3*11.6133+9.5532)/8);
         near("visualizer garden cubic midpoint Y",route[0].getPoint(.5).getY(),(7.7849+3*24.4275+3*18.9712+7.3203)/8);
         sameLocation("garden backup connects",auto.gardenBackup().getPoint(0),route[0].getPoint(1));

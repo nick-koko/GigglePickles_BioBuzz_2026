@@ -115,12 +115,12 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(63, 134, 90);
-    private final Pose farShootingFromStart = poseFactory.of(35, 120, 125);
+    private final Pose farShootingFromStart = poseFactory.of(35, 120, 117);
     private final Pose farShootingFromStartControl1 = poseFactory.of(61.42, 112, 0);
     private final Pose farShootingFromStartControl2 = poseFactory.of(45, 112, 0);
     private final Pose flowerfar = poseFactory.of(46.22, 128.8, 90);
     private final Pose flowerfarControl1 = poseFactory.of(46.3382, 101.403, 0);
-    private final Pose flowerfarSegment1Start = poseFactory.of(46.22, 128.8, 125);
+    private final Pose flowerfarSegment1Start = poseFactory.of(46.22, 128.8, 117);
     private final Pose flowerfarSegment1End = poseFactory.of(46.22, 128.8, 90);
     private final Pose flowerfarSegment2Start = poseFactory.of(46.22, 128.8, 90);
     private final Pose flowerfarSegment2End = poseFactory.of(46.22, 128.8, 90);
@@ -134,18 +134,18 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     private final Pose gardenBackup = poseFactory.of(7.5532, 13.3203, 270);
     private final Pose gardenReturn = poseFactory.of(7.5, 6.33, 270);
     private final Pose closeShoot2Start = poseFactory.of(7.5, 6.33, 270);
-    private final Pose closeShoot2 = poseFactory.of(42.924, 14.3419, 247);
+    private final Pose closeShoot2 = poseFactory.of(42.924, 14.3419, 250);
     private final Pose closeShoot2Control1 = poseFactory.of(11.0166, 33.287, 0);
     private final Pose flowerNearFromClose = poseFactory.of(13, 45.633, 180);
     private final Pose flowerNearFromCloseControl1 = poseFactory.of(48.1286, 20.3037, 0);
     private final Pose flowerNearFromCloseControl2 = poseFactory.of(36.8512, 49.0427, 0);
-    private final Pose flowerNearFromCloseSegment1Start = poseFactory.of(13, 45.633, 247);
+    private final Pose flowerNearFromCloseSegment1Start = poseFactory.of(13, 45.633, 250);
     private final Pose flowerNearFromCloseSegment1End = poseFactory.of(13, 45.633, 180);
     private final Pose flowerNearFromCloseSegment2Start = poseFactory.of(13, 45.633, 180);
     private final Pose flowerNearFromCloseSegment2End = poseFactory.of(13, 45.633, 180);
     private final Pose flowerNearFromCloseSegment3Heading = poseFactory.of(13, 45.633, 180);
     private final Pose closeShoot3FromFlowerNearStart = poseFactory.of(13, 45.633, 180);
-    private final Pose closeShoot3FromFlowerNear = poseFactory.of(42.924, 14.3419, 247);
+    private final Pose closeShoot3FromFlowerNear = poseFactory.of(42.924, 14.3419, 250);
     private final Pose closeShoot3FromFlowerNearControl1 = poseFactory.of(36.8512, 30, 0);
     // The partner parks in the rear of the box (around 13, 95), so parking from
     // the close side loops out around it and comes in from above.
@@ -163,7 +163,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     private final Pose throughHiveSegment1Start = poseFactory.of(59.3063, 35.3987, 90);
     private final Pose throughHiveSegment1End = poseFactory.of(59.3063, 35.3987, 290);
     private final Pose throughHiveSegment3Heading = poseFactory.of(59.3063, 35.3987, 270);
-    private final Pose farParkingFromCloseSegment1Start = poseFactory.of(13, 119, 247);
+    private final Pose farParkingFromCloseSegment1Start = poseFactory.of(13, 119, 250);
     private final Pose farParkingFromCloseSegment1End = poseFactory.of(13, 119, 0);
 
     public Path farShootingFromStart() {

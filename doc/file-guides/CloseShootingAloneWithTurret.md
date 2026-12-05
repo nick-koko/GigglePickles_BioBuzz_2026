@@ -16,17 +16,21 @@ The sequence is close preloads, garden pickup, first FAR volley, far-flower pick
 
 ## Post-shot decision
 
-`waitForFarHiveTipOrTimeout()` is active immediately after the second FAR volley. It skips itself in manual mode. In vision mode it waits for the shared feed sequence to finish, then starts `LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS` (default 1.0 s). The chassis stays at the far shooting spot during this check. It asserts a clear stationary hive view only during the check and reads fresh confirmed `Face.FAR` observations.
+`waitForFarHiveTipOrTimeout()` is active immediately after the second FAR volley. Manual mode still skips the check and preserves the D-pad choice. In vision mode:
 
-- Confirmed DOWN before/at timeout latches CLOSE immediately.
-- Still UP at timeout latches FAR to help finish tipping.
-- UNKNOWN at timeout also latches FAR, as requested. Stale frames, wrong face/alliance, and camera faults cannot count as a tip.
+- Normal completion callbacks total the latched starting ball counts for the garden and far-flower volleys only. Preloads and the final volley are excluded. A cancelled feed contributes nothing. Each volley contributes at most four. This is a counted load sent through a completed feed, not proof of exits or scoring.
+- If that total is below eight, choose FAR immediately after the trailing feed completes. Do not start a camera observation timer. `LAST_SHOT_ROUTE` records `source=BALL_COUNT`, the total and `INSUFFICIENT_FAR_BALLS`.
+- With eight counted balls, the timeout is measured from the completion of the second FAR feed. `LAST_SHOT_HIVE_MIN_UP_SECONDS` defaults to **1.0 s**; `LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS` remains the team's tuned **3.25 s** total timeout. Init rejects a minimum larger than the timeout.
+- A fresh confirmed FAR-face UP must be observed at the stationary shooting position during this decision. No previous driving or historical observation arms it.
+- An UP-to-DOWN or fresh no-tag UNKNOWN transition can select CLOSE only if tag loss begins at/after the minimum UP time and lasts `HiveVisionSubsystem2026.DOWN_CONFIRM_SECONDS` (default 0.25 s). Reacquiring UP resets that loss timer. Loss before the minimum invalidates the UP baseline; waiting longer cannot turn an early disappearance into a valid tip.
+- Stale/frozen frames, wrong pipeline, wrong face/alliance, and unusable camera evidence invalidate the baseline and cannot count as a tip. The camera adapter distinguishes those conditions (`UNAVAILABLE`) from fresh images without tags (`UNKNOWN`). A visible tag still awaiting UP confirmation is not tag-loss evidence.
+- No qualifying transition by the deadline chooses FAR, including DOWN without a preceding qualified UP. A qualifying debounced transition exactly at the deadline can choose CLOSE.
 
-The camera's normal `DOWN_CONFIRM_SECONDS` debounce (default 0.25 s) confirms missing tags; a one-frame absence is not a tip. No historical DOWN state authorizes this choice. Once chosen, the route stays latched while collecting the near flower. The helper clears its clear-view assertion on completion or interruption. `HiveTipDecision2026` is the pure clock/decision helper; it does not drive, shoot, or query hardware. It is separate from `HiveUpWait2026`, which waits for UP to authorize a partner shot.
+The chassis stays at the far shooting spot during the check. The helper asserts a clear stationary hive view only during observation, and clears it on completion or interruption. Once selected, the final route remains latched through near-flower collection. `HiveTipDecision2026` is the pure clock/decision helper; it does not drive, shoot, or query hardware. It is separate from `HiveUpWait2026`, which waits for UP to authorize a partner shot. Normal vision state reporting and partner waits keep their existing behavior.
 
-`LAST_SHOT_HIVE_DECISION_START`, `LAST_SHOT_ROUTE`, and cancellation events record the decision and reason. Init and runtime telemetry show the mode, timeout and selected route.
+`FAR_VOLLEY_COUNT`, `LAST_SHOT_HIVE_DECISION_START`, `LAST_SHOT_ROUTE`, and cancellation events record the counted loads, decision timing, minimum UP period, UP baseline and missing-tag duration. Init and runtime telemetry show the mode, counts, timeout and selected route.
 
-The FAR final route reverses the existing far-to-near corridor (its two control points in reverse order) from the near flower to the existing far shooting location at heading 125 degrees, then uses `parkingFromFar()`. The CLOSE final route and its parking path remain unchanged. These choices use `IfElseCommand` evaluated at runtime; do not replace them with Java ternaries constructed before the vision decision.
+The FAR final route reverses the existing far-to-near corridor (its two control points in reverse order) from the near flower to the existing far shooting location at heading 117 degrees, then uses `parkingFromFar()`. The CLOSE final route and its parking path remain unchanged. These choices use `IfElseCommand` evaluated at runtime; do not replace them with Java ternaries constructed before the vision decision.
 
 ## Checks and exports
 

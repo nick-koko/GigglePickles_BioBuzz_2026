@@ -49,8 +49,8 @@ public final class PartnerTurretAuto2026Test {
         sameLocation("close shooting XY preserved", auto.closeShoot2().getPoint(1), original.closeShoot2().getPoint(1));
         sameLocation("near flower XY preserved", auto.flowerNearFromFar().getPoint(1), original.flowerNear().getPoint(1));
         sameLocation("final pickup XY preserved", auto.flowerNearFromClose().getPoint(1), original.flowerNearFromClose().getPoint(1));
-        sameHeading("far shot rear-facing chassis", auto.gardenToFarShooting().getHeadingGoal(1), Math.toRadians(125));
-        sameHeading("close shot rear-facing chassis", auto.closeShoot2().getHeadingGoal(1), Math.toRadians(247));
+        sameHeading("far shot rear-facing chassis", auto.gardenToFarShooting().getHeadingGoal(1), Math.toRadians(117));
+        sameHeading("close shot rear-facing chassis", auto.closeShoot2().getHeadingGoal(1), Math.toRadians(250));
         for (Path pickup : new Path[]{auto.flowerNearFromFar(), auto.flowerNearFromClose(), auto.gardenintakeFromClose()}) {
             Pose before=pickup.getPoint(.999),end=pickup.getPoint(1);
             double tangent=Math.atan2(end.getY()-before.getY(),end.getX()-before.getX());
