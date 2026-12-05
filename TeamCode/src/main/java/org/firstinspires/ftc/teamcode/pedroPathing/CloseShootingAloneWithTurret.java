@@ -61,7 +61,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     public static double GARDEN_RETURN_TIMEOUT_SECONDS = 1.5;
     public static boolean DEFAULT_USE_LIMELIGHT = true;
     // Starts after the second FAR volley (third volley overall) finishes feeding.
-    public static double LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS = 3.25;
+    public static double LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS = 5.25;
     // FAR must remain observed UP through this time after the second FAR feed ends.
     public static double LAST_SHOT_HIVE_MIN_UP_SECONDS = 1.0;
 
