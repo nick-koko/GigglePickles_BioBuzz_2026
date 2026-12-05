@@ -60,12 +60,12 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     // Shared TeleOp RPM/feed map takes priority over regression; independent of ShotTable.ENABLED.
     public static boolean USE_SHOT_MAP = true;
     // Hold Low RPM through preload spin-up and the full first volley, even in regression mode.
-    public static boolean USE_FIRST_SHOT_LOW_RPM_OVERRIDE = false;
+    public static boolean USE_FIRST_SHOT_LOW_RPM_OVERRIDE = true;
 
     // Fixed targets for later volleys, selected by the shooting waypoint.
     public static double SHOOTER_FLYWHEEL_RPM_CLOSE = AutonomousShooterRpm2026.DEFAULT_CLOSE_RPM;
     public static double SHOOTER_FLYWHEEL_RPM_FAR = AutonomousShooterRpm2026.DEFAULT_FAR_RPM;
-    public static double SHOOTER_FLYWHEEL_RPM_Low = AutonomousShooterRpm2026.DEFAULT_LOW_RPM;
+    public static double SHOOTER_FLYWHEEL_RPM_Low = 2986.7892006054585; // Fixed preload: last explicit 2961.7892006054585 +25 RPM.
     // Optional minimum wait from shooter start, alongside RPM readiness.
     public static double SHOOTER_SPINUP_SECONDS = 0.0;
     public static double FLOWERY_WAIT_SECONDS = 1.0;
@@ -200,6 +200,9 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     @Override
     public void onInit() {
         autonHandoff.reset();
+        if (USE_FIRST_SHOT_LOW_RPM_OVERRIDE && (!Double.isFinite(SHOOTER_FLYWHEEL_RPM_Low)
+                || SHOOTER_FLYWHEEL_RPM_Low <= 0))
+            throw new IllegalArgumentException("Fixed preload RPM must be finite and positive");
         AutonomousShooterRpm2026.validateConfiguration(USE_SHOT_MAP);
         logging.registerConfigurationClass(ShotTable.class);
         HiveVisionSubsystem2026.INSTANCE.setRobotYSupplier(() -> PedroComponent.follower().getPose().getY());

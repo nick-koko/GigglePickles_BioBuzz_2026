@@ -82,7 +82,10 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     // Keeps ball-count LEDs visible while collecting. False warns anywhere out of range.
     public static boolean SHOOT_RANGE_WARNING_ONLY_WHILE_AIMING_OR_FIRING = true;
     // TeleOp feeding permission, separate from the tighter white alignment LED.
-    public static double SHOOT_AIM_TOLERANCE_DEGREES = 8.0;
+    public static double SHOOT_AIM_TOLERANCE_DEGREES = 6.0;
+    public static double MAX_SHOOT_TRANSLATION_IPS = 3.0;
+    public static double MAX_SHOOT_ROTATION_DEGREES_PER_SECOND = 10.0;
+    public static double SHOOT_MOTION_SETTLE_SECONDS = 0.10;
     public static double TURRET_CHASSIS_ASSIST_MARGIN_DEGREES = 5.0;
     public static double LED_AIM_TOLERANCE_DEGREES = 2.0;
     public static double LED_AIM_MAX_YAW_DEGREES_PER_SECOND = 10.0;
@@ -126,6 +129,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     private double previousAimTargetY;
     private double automaticTurnRawPower;
     private long ledAimAlignedSinceNanos;
+    private long shootMotionWithinLimitsSinceNanos;
     private final ShotSequenceController2026 shotSequence =
             new ShotSequenceController2026();
     private final RobotLogging2026 logging = new RobotLogging2026();
@@ -156,6 +160,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         TurretSubsystem2026.INSTANCE.prepareTeleop();
         LEDControlSubsystem2026.INSTANCE.setShootingFeedback(false, false);
         ledAimAlignedSinceNanos = 0L;
+        shootMotionWithinLimitsSinceNanos = 0L;
         IntakeWithSensorsSubsystem2026.INSTANCE.stopAll();
         ShooterSubsystem2026.INSTANCE.stop();
         shotSequence.reset();
@@ -275,6 +280,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
                 PedroComponent.follower().getConstants()
         );
         automaticTurnWasActive = false;
+        shootMotionWithinLimitsSinceNanos = 0L;
         FlowerIntakeSubsystem2026.INSTANCE.moveUp();
         IntakeWithSensorsSubsystem2026.INSTANCE.intakeForward();
         ShooterSubsystem2026.INSTANCE.spinUp(calculateShotSettings(startingPose).rpm);
@@ -460,9 +466,17 @@ public class Pickles2026Teleop extends NextFTCOpMode {
                 !trackingTurret || turret.isTargetReachable(), shootingAimError);
         telemetry.addData("Shooting aim gate", "%s / error %.1f deg / limit %.1f deg",
                 aimAllowsFeed ? "ALLOWED" : "BLOCKED", shootingAimError, SHOOT_AIM_TOLERANCE_DEGREES);
-        // Feeding requires current target alignment; flywheel spin-up remains independent.
+        double shootingVelocityX = PedroComponent.follower().getVelocity().getXComponent();
+        double shootingVelocityY = PedroComponent.follower().getVelocity().getYComponent();
+        boolean motionAllowsFeed = shootingMotionAllowsFeed(shootingVelocityX, shootingVelocityY,
+                angularVelocityRadiansPerSecond, System.nanoTime());
+        telemetry.addData("Shooting motion gate", "%s / %.1f of %.1f in/s / %.1f of %.1f deg/s",
+                motionAllowsFeed ? "ALLOWED" : "WAITING/BLOCKED",
+                Math.hypot(shootingVelocityX, shootingVelocityY), MAX_SHOOT_TRANSLATION_IPS,
+                Math.abs(Math.toDegrees(angularVelocityRadiansPerSecond)), MAX_SHOOT_ROTATION_DEGREES_PER_SECOND);
+        // Aim and chassis motion gate feeding only; flywheel spin-up remains independent.
         boolean distanceValid = limitsValid && Double.isFinite(targetDistanceInches);
-        boolean canFire = distanceValid && !tooClose && !tooFar && turret.canShoot() && aimAllowsFeed
+        boolean canFire = distanceValid && !tooClose && !tooFar && turret.canShoot() && aimAllowsFeed && motionAllowsFeed
                 && !stopFeedWasPressed && !intake.isJamReversing();
         if (!canFire) {
             shotSequence.cancel();
@@ -473,6 +487,8 @@ public class Pickles2026Teleop extends NextFTCOpMode {
                         gamepad2.right_trigger
                 ), selectedFeedPowers(shot)
         );
+        intake.setWaitingForShotPermission(firingRequested && !canFire);
+        telemetry.addData("Waiting to shoot / collection paused", intake.isWaitingForShotPermission());
 
         boolean rangeWarning = SHOOT_RANGE_WARNINGS_ENABLED && (!distanceValid || tooClose || tooFar)
                 && (!SHOOT_RANGE_WARNING_ONLY_WHILE_AIMING_OR_FIRING
@@ -776,6 +792,26 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         return aimBumper || (trackingTurret && fireTrigger && !stopHeld && !reverseHeld);
     }
 
+    private static boolean validShootingMotionSettings() {
+        return Double.isFinite(MAX_SHOOT_TRANSLATION_IPS) && MAX_SHOOT_TRANSLATION_IPS >= 0
+                && Double.isFinite(MAX_SHOOT_ROTATION_DEGREES_PER_SECOND)
+                && MAX_SHOOT_ROTATION_DEGREES_PER_SECOND >= 0
+                && Double.isFinite(SHOOT_MOTION_SETTLE_SECONDS) && SHOOT_MOTION_SETTLE_SECONDS >= 0;
+    }
+
+    boolean shootingMotionAllowsFeed(double vx, double vy, double angularVelocityRadians, long nowNanos) {
+        if (!validShootingMotionSettings() || !Double.isFinite(vx) || !Double.isFinite(vy)
+                || !Double.isFinite(angularVelocityRadians)
+                || Math.hypot(vx, vy) > MAX_SHOOT_TRANSLATION_IPS
+                || Math.abs(Math.toDegrees(angularVelocityRadians)) > MAX_SHOOT_ROTATION_DEGREES_PER_SECOND) {
+            shootMotionWithinLimitsSinceNanos = 0L;
+            return false;
+        }
+        if (shootMotionWithinLimitsSinceNanos == 0L || nowNanos < shootMotionWithinLimitsSinceNanos)
+            shootMotionWithinLimitsSinceNanos = nowNanos;
+        return (nowNanos - shootMotionWithinLimitsSinceNanos) / 1e9 >= SHOOT_MOTION_SETTLE_SECONDS;
+    }
+
     static boolean shootingAimAllowsFeed(boolean reachable, double errorDegrees) {
         return reachable && Double.isFinite(errorDegrees)
                 && Double.isFinite(SHOOT_AIM_TOLERANCE_DEGREES)
@@ -784,6 +820,8 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     }
 
     private static void validateShootingFeedbackSettings() {
+        if (!validShootingMotionSettings())
+            throw new IllegalArgumentException("Shooting motion limits and settle time must be finite and nonnegative");
         if (!Double.isFinite(TURRET_CHASSIS_ASSIST_MARGIN_DEGREES)
                 || TURRET_CHASSIS_ASSIST_MARGIN_DEGREES < 0
                 || (TurretSubsystem2026.MODE == org.firstinspires.ftc.teamcode.util.TurretController2026.Mode.TRACKING
