@@ -338,7 +338,7 @@ public final class ShotTable2026Test {
         fixtures();
         org.firstinspires.ftc.teamcode.subsystems.AutonomousShooterRpm2026 selector =
                 new org.firstinspires.ftc.teamcode.subsystems.AutonomousShooterRpm2026();
-        double fixed = org.firstinspires.ftc.teamcode.pedroPathing.CloseShootingAloneWithTurret.SHOOTER_FLYWHEEL_RPM_Low;
+        double fixed = org.firstinspires.ftc.teamcode.pedroPathing.CloseShootingAloneWithTurret.SHOT_1_PRELOAD_RPM;
         boolean override = org.firstinspires.ftc.teamcode.pedroPathing.CloseShootingAloneWithTurret.USE_FIRST_SHOT_LOW_RPM_OVERRIDE;
         selector.reset(fixed, override);
         selector.start(fixed, false, true, new Pose(54.178, 8.75, 0), override);

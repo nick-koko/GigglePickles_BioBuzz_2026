@@ -298,9 +298,7 @@ public class CloseWithPartner extends NextFTCOpMode {
 
         // Clear any handoff left from an earlier run. This autonomous publishes
         // a fresh final pose only after Play has actually been pressed.
-        GlobalRobotData.hasAutonRun = false;
-        GlobalRobotData.endAutonPose = null;
-        GlobalRobotData.endAutonBallCount = -1;
+        GlobalRobotData.clearAutonomousReference();
 
         ShooterSubsystem2026.INSTANCE.stop();
         IntakeWithSensorsSubsystem2026.INSTANCE.stopAll();

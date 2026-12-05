@@ -119,6 +119,8 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     public static double MAX_MOVING_RPM_COMPENSATION = 120.0;
 
     private Pose startingPose, resetPose;
+    private GlobalRobotData.AutonomousReference startingAutonomousReference;
+    private String startingReferenceInput;
     private boolean selectAllianceSide;
     private boolean startedFromAuton;
     private HeadingTurnController2026 headingTurnController;
@@ -156,9 +158,10 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         ShotTable.validateConfiguration();
         logging.registerConfigurationClass(ShotTable.class);
         logging.registerConfigurationClass(org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.class);
-        // Restore the turret reference before consuming the autonomous handoff.
-        // This only reads sensors; even a missing reference cannot move the turret in Init.
-        TurretSubsystem2026.INSTANCE.prepareTeleop();
+        selectStartingReference();
+        // Init only reads/verifies; neither pose nor turret handoff is consumed before Play.
+        TurretSubsystem2026.INSTANCE.prepareTeleop(
+                startingAutonomousReference == null ? null : startingAutonomousReference.turret);
         LEDControlSubsystem2026.INSTANCE.setShootingFeedback(false, false);
         ledAimAlignedSinceNanos = 0L;
         shootMotionWithinLimitsSinceNanos = 0L;
@@ -167,40 +170,37 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         shotSequence.reset();
         resetPose = new Pose(8.5, 57.15, Math.toRadians(0));
 
-        startedFromAuton =
-                GlobalRobotData.hasAutonRun && GlobalRobotData.endAutonPose != null;
-
-        if (startedFromAuton) {
-            startingPose = GlobalRobotData.endAutonPose.copy();
-            selectAllianceSide = false;
-            if (GlobalRobotData.endAutonBallCount >= 0) {
+        if (startingAutonomousReference != null) {
+            if (startingAutonomousReference.ballCount >= 0) {
                 IntakeWithSensorsSubsystem2026.INSTANCE.setBallCount(
-                        GlobalRobotData.endAutonBallCount
+                        startingAutonomousReference.ballCount
                 );
             }
-
-            // Consume the handoff so another TeleOp cannot accidentally reuse it.
-            GlobalRobotData.hasAutonRun = false;
-            GlobalRobotData.endAutonPose = null;
-            GlobalRobotData.endAutonBallCount = -1;
-            GlobalRobotData.endAutonTurretAngleDegrees = Double.NaN;
-            GlobalRobotData.endAutonTurretServoCommandAngleDegrees = Double.NaN;
-            GlobalRobotData.endAutonTurretServoOffsetDegrees = Double.NaN;
-        } else {
-            startingPose = configuredStartingPose();
-            selectAllianceSide = true;
-
-            // Clear an incomplete handoff (flag set without a valid pose).
-            GlobalRobotData.hasAutonRun = false;
-            GlobalRobotData.endAutonPose = null;
         }
 
         //PedroComponent.follower().setStartingPose(startingPose);
     }
 
+    /** Hardware-free selection, deliberately read-only across repeated Init. */
+    private void selectStartingReference() {
+        startingReferenceInput = GlobalRobotData.describeAutonomousReference();
+        startingAutonomousReference = GlobalRobotData.peekAutonomousReference();
+        startedFromAuton = startingAutonomousReference != null;
+        startingPose = startedFromAuton ? startingAutonomousReference.pose() : configuredStartingPose();
+        selectAllianceSide = !startedFromAuton;
+    }
+
+    private String startingReferenceDescription() {
+        return "source=" + (startedFromAuton ? "AUTONOMOUS" : "PRACTICE_DEFAULT")
+                + " selected_pose=" + startingPose
+                + " " + (startingAutonomousReference == null ? "reference=NONE" : startingAutonomousReference.describe())
+                + " init_input={" + startingReferenceInput + "}";
+    }
+
     @Override
     public void onWaitForStart() {
         IntakeWithSensorsSubsystem2026 intake = IntakeWithSensorsSubsystem2026.INSTANCE;
+        telemetry.addData("Starting pose source", startedFromAuton ? "AUTONOMOUS HANDOFF" : "PRACTICE DEFAULT");
 
         if (selectAllianceSide) {
             if (gamepad1.xWasPressed()) {
@@ -277,6 +277,9 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         TurretSubsystem2026.INSTANCE.startTeleop();
         PedroComponent.follower().setStartingPose(startingPose);
         PedroComponent.follower().startTeleopDrive();
+        boolean consumed = GlobalRobotData.consumeAutonomousReference(startingAutonomousReference);
+        logging.event("TELEOP_POSE_HANDOFF", startingReferenceDescription() + " consumed=" + consumed
+                + " applied_pose=" + PedroComponent.follower().getPose());
         headingTurnController = new HeadingTurnController2026(
                 PedroComponent.follower().getConstants()
         );
