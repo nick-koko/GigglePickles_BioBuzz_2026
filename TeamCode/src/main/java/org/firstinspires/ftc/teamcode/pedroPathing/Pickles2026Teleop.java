@@ -65,7 +65,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     public static double SHOOT_TARGET_Y_SPLIT = 72.0;
 
     // Aim points, independently adjustable in Panels.
-    public static double SHOOT_TARGET_X = 58.5;
+    public static double SHOOT_TARGET_X = 59.5;
     public static double SHOOT_TARGET_X_AFTER = 53;
     public static double SHOOT_TARGET_Y = 60.0;
     public static double SHOOT_TARGET_Y_ABOVE_SPLIT = 84.0;

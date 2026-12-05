@@ -61,7 +61,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     public static double GARDEN_RETURN_TIMEOUT_SECONDS = 1.5;
     public static boolean DEFAULT_USE_LIMELIGHT = true;
     // Starts after the second FAR volley (third volley overall) finishes feeding.
-    public static double LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS = 1.7;
+    public static double LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS = 4.0;
 
     // False preserves the tested fixed targets. True follows TeleOp's live regression/targets.
     public static boolean USE_DISTANCE_BASED_RPM = false;

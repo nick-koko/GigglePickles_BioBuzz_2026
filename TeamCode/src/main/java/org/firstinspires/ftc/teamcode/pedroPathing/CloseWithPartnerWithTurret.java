@@ -64,13 +64,13 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
     // False preserves the tested fixed targets. True follows TeleOp's live regression/targets.
     public static boolean USE_DISTANCE_BASED_RPM = false;
     // Shared TeleOp RPM/feed map takes priority over regression; independent of ShotTable.ENABLED.
-    public static boolean USE_SHOT_MAP = true;
+    public static boolean USE_SHOT_MAP = false;
     // Optional fixed opening RPM instead of the shared shot map/regression.
-    public static boolean USE_FIRST_SHOT_LOW_RPM_OVERRIDE = false;
+    public static boolean USE_FIRST_SHOT_LOW_RPM_OVERRIDE = true;
 
     // Independent fixed RPMs for this opmode, numbered by volley (including preloads).
     // Used when map/regression is off, and as each volley's fixed fallback.
-    public static double SHOT_1_PRELOAD_RPM = 2941.0;
+    public static double SHOT_1_PRELOAD_RPM = 2985.0;
     public static double HELP_SHOT_2_FAR_RPM = 2945.0;
     public static double HELP_SHOT_3_CLOSE_RPM = 2933.0;
     public static double TRUST_SHOT_2_CLOSE_RPM = 2933.0;
@@ -124,15 +124,15 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
     private final Pose closeShoot2Start = poseFactory.of(7.5, 6.33, 270);
     private final Pose closeShoot2 = poseFactory.of(42.924, 14.3419, 247);
     private final Pose closeShoot2Control1 = poseFactory.of(11.0166, 33.287, 0);
-    private final Pose flowerNearFromClose = poseFactory.of(14, 45.633, 180);
+    private final Pose flowerNearFromClose = poseFactory.of(13, 45.633, 180);
     private final Pose flowerNearFromCloseControl1 = poseFactory.of(48.1286, 20.3037, 0);
     private final Pose flowerNearFromCloseControl2 = poseFactory.of(36.8512, 49.0427, 0);
-    private final Pose flowerNearFromCloseSegment1Start = poseFactory.of(14, 45.633, 247);
-    private final Pose flowerNearFromCloseSegment1End = poseFactory.of(14, 45.633, 180);
-    private final Pose flowerNearFromCloseSegment2Start = poseFactory.of(14, 45.633, 180);
-    private final Pose flowerNearFromCloseSegment2End = poseFactory.of(14, 45.633, 180);
-    private final Pose flowerNearFromCloseSegment3Heading = poseFactory.of(14, 45.633, 180);
-    private final Pose closeShoot3FromFlowerNearStart = poseFactory.of(14, 45.633, 180);
+    private final Pose flowerNearFromCloseSegment1Start = poseFactory.of(13, 45.633, 247);
+    private final Pose flowerNearFromCloseSegment1End = poseFactory.of(13, 45.633, 180);
+    private final Pose flowerNearFromCloseSegment2Start = poseFactory.of(13, 45.633, 180);
+    private final Pose flowerNearFromCloseSegment2End = poseFactory.of(13, 45.633, 180);
+    private final Pose flowerNearFromCloseSegment3Heading = poseFactory.of(13, 45.633, 180);
+    private final Pose closeShoot3FromFlowerNearStart = poseFactory.of(13, 45.633, 180);
     private final Pose closeShoot3FromFlowerNear = poseFactory.of(42.924, 14.3419, 247);
     private final Pose closeShoot3FromFlowerNearControl1 = poseFactory.of(36.8512, 30, 0);
     private final Pose parkingStart = poseFactory.of(42.924, 14.3419, 247);

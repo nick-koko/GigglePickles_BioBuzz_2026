@@ -67,15 +67,15 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     // False preserves the tested fixed targets. True follows TeleOp's live regression/targets.
     public static boolean USE_DISTANCE_BASED_RPM = false;
     // Shared TeleOp RPM/feed map takes priority over regression; independent of ShotTable.ENABLED.
-    public static boolean USE_SHOT_MAP = true;
+    public static boolean USE_SHOT_MAP = false;
 
     // Independent fixed RPMs for this opmode, numbered by volley (including preloads).
     // Used when map/regression is off, and as each volley's fixed fallback.
     public static double SHOT_1_PRELOAD_RPM = 2945.0;
-    public static double SHOT_2_FAR_RPM = 2945.0;
+    public static double SHOT_2_FAR_RPM = 2923.0;
     public static double SHOT_3_CLOSE_RPM = 2933.0;
     public static double SHOT_4_CLOSE_RPM = 2933.0;
-    public static boolean USE_FIRST_SHOT_LOW_RPM_OVERRIDE = false;
+    public static boolean USE_FIRST_SHOT_LOW_RPM_OVERRIDE = true;
     // Optional minimum wait from shooter start, alongside RPM readiness.
     public static double SHOOTER_SPINUP_SECONDS = 0.0;
     public static double FLOWERY_WAIT_SECONDS = 1.0;
@@ -118,13 +118,12 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     private final Pose farShootingFromStart = poseFactory.of(35, 120, 125);
     private final Pose farShootingFromStartControl1 = poseFactory.of(61.42, 112, 0);
     private final Pose farShootingFromStartControl2 = poseFactory.of(45, 112, 0);
-    private final Pose flowerfar = poseFactory.of(46.72, 128.8, 90);
+    private final Pose flowerfar = poseFactory.of(46.22, 128.8, 90);
     private final Pose flowerfarControl1 = poseFactory.of(46.3382, 101.403, 0);
-    private final Pose flowerfarSegment1Start = poseFactory.of(46.72, 128.8, 125);
-    private final Pose flowerfarSegment1End = poseFactory.of(46.72, 128.8, 90);
-    private final Pose flowerfarSegment2Start = poseFactory.of(46.72, 128.8, 90);
-    private final Pose flowerfarSegment2End = poseFactory.of(46.72, 128.8, 90);
-    private final Pose flowerRetreat = poseFactory.of(46.72, 122.8, 90);
+46.22    private final Pose flowerfarSegment1End = poseFactory.of(46.22, 128.8, 90);
+    private final Pose flowerfarSegment2Start = poseFactory.of(46.22, 128.8, 90);
+    private final Pose flowerfarSegment2End = poseFactory.of(46.22, 128.8, 90);
+    private final Pose flowerRetreat = poseFactory.of(46.22, 122.8, 90);
     private final Pose throughHive = poseFactory.of(59.3063, 35.3987, -90);
     private final Pose throughHiveControl1 = poseFactory.of(68.3998, 120.9034, 0);
     private final Pose throughHiveControl2 = poseFactory.of(58.2524, 48.7004, 0);
@@ -136,15 +135,15 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     private final Pose closeShoot2Start = poseFactory.of(7.5, 6.33, 270);
     private final Pose closeShoot2 = poseFactory.of(42.924, 14.3419, 247);
     private final Pose closeShoot2Control1 = poseFactory.of(11.0166, 33.287, 0);
-    private final Pose flowerNearFromClose = poseFactory.of(14, 45.633, 180);
+    private final Pose flowerNearFromClose = poseFactory.of(13, 45.633, 180);
     private final Pose flowerNearFromCloseControl1 = poseFactory.of(48.1286, 20.3037, 0);
     private final Pose flowerNearFromCloseControl2 = poseFactory.of(36.8512, 49.0427, 0);
-    private final Pose flowerNearFromCloseSegment1Start = poseFactory.of(14, 45.633, 247);
-    private final Pose flowerNearFromCloseSegment1End = poseFactory.of(14, 45.633, 180);
-    private final Pose flowerNearFromCloseSegment2Start = poseFactory.of(14, 45.633, 180);
-    private final Pose flowerNearFromCloseSegment2End = poseFactory.of(14, 45.633, 180);
-    private final Pose flowerNearFromCloseSegment3Heading = poseFactory.of(14, 45.633, 180);
-    private final Pose closeShoot3FromFlowerNearStart = poseFactory.of(14, 45.633, 180);
+    private final Pose flowerNearFromCloseSegment1Start = poseFactory.of(13, 45.633, 247);
+    private final Pose flowerNearFromCloseSegment1End = poseFactory.of(13, 45.633, 180);
+    private final Pose flowerNearFromCloseSegment2Start = poseFactory.of(13, 45.633, 180);
+    private final Pose flowerNearFromCloseSegment2End = poseFactory.of(13, 45.633, 180);
+    private final Pose flowerNearFromCloseSegment3Heading = poseFactory.of(13, 45.633, 180);
+    private final Pose closeShoot3FromFlowerNearStart = poseFactory.of(13, 45.633, 180);
     private final Pose closeShoot3FromFlowerNear = poseFactory.of(42.924, 14.3419, 247);
     private final Pose closeShoot3FromFlowerNearControl1 = poseFactory.of(36.8512, 30, 0);
     // The partner parks in the rear of the box (around 13, 95), so parking from
