@@ -48,6 +48,7 @@ DEFAULT_OPMODES = ["CloseShootingAlone.java", "CloseWithPartner.java", "FarWithP
 # Readable names for branch conditions: key -> (name when true, name when false).
 BRANCH_LABELS = {
     "shootGardenBallsFromFar": ("GardenShotFar", "GardenShotClose"),
+    "shootLastBallsFromFar": ("LastShotFar", "LastShotClose"),
     "helpShootFar": ("HelpFar", "TrustPartner"),
     "partnerOnlyShootsPreloads": ("PartnerPreloadsOnly", "TwoFarShotsPark"),
     "hasTimeForFinalCloseShot": ("FinalCloseShot", "SkipFinalShot"),

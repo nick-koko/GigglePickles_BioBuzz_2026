@@ -49,9 +49,9 @@ public final class AutonShotSpotTest2026 extends NextFTCOpMode {
         if(!turret.usesTurretAim())throw new IllegalArgumentException("Shot spot test requires turret MODE=TRACKING");
         settingsFile=AppUtil.getInstance().getSettingsFile("auton-shot-spots-2026.json");
         book=AutonShotSpotStore2026.load(settingsFile,defaults(
-                CloseShootingAloneWithTurret.SHOOTER_FLYWHEEL_RPM_Low,
-                CloseShootingAloneWithTurret.SHOOTER_FLYWHEEL_RPM_CLOSE,
-                CloseShootingAloneWithTurret.SHOOTER_FLYWHEEL_RPM_FAR));
+                CloseShootingAloneWithTurret.SHOT_1_PRELOAD_RPM,
+                CloseShootingAloneWithTurret.SHOT_4_CLOSE_RPM,
+                CloseShootingAloneWithTurret.SHOT_2_FAR_RPM));
         saveStatus=settingsFile.exists()?"Loaded saved profiles":new File(settingsFile.getPath()+".bak").exists()
                 ?"Recovered saved profiles from backup":"Source defaults; not saved yet";
         incoming=GlobalRobotData.shotSpotPoseHandoff;GlobalRobotData.shotSpotPoseHandoff=null;

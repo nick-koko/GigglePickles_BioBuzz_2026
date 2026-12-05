@@ -60,9 +60,9 @@ public final class MoveToShootingTestSpotAuto extends NextFTCOpMode {
             throw new IllegalArgumentException("Positioning for turret shot tests requires MODE=TRACKING");
         AutonShotSpot2026.Book settings=AutonShotSpotStore2026.load(
                 AppUtil.getInstance().getSettingsFile("auton-shot-spots-2026.json"),AutonShotSpot2026.defaults(
-                        CloseShootingAloneWithTurret.SHOOTER_FLYWHEEL_RPM_Low,
-                        CloseShootingAloneWithTurret.SHOOTER_FLYWHEEL_RPM_CLOSE,
-                        CloseShootingAloneWithTurret.SHOOTER_FLYWHEEL_RPM_FAR));
+                        CloseShootingAloneWithTurret.SHOT_1_PRELOAD_RPM,
+                        CloseShootingAloneWithTurret.SHOT_4_CLOSE_RPM,
+                        CloseShootingAloneWithTurret.SHOT_2_FAR_RPM));
         selected=settings.selected==Spot.CUSTOM?Spot.OPENING:settings.selected;
         pinpoint=hardwareMap.get(GoBildaPinpointDriver.class,Constants.localizerConstants.hardwareMapName);
         TurretSubsystem2026.INSTANCE.prepareAutonomous();

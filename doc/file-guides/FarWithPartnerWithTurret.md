@@ -35,3 +35,7 @@ The Dec 4 visualizer update changes `throughHive` to a piecewise heading: 90° to
 `waitForHiveUpOrPartnerTimeout()` is available but not called by the active sequence. The replacement comment is next to the opening `WaitUntil(() -> secondsSinceStart() >= firstShotDelaySeconds)`. Replace that one timer line with `waitForHiveUpOrPartnerTimeout(),` to opt in. It uses the FAR face, the existing delay measured from Play, and 0.30 seconds of confirmed-UP settling. Settings are `USE_HIVE_VISION_WAIT` and `HIVE_UP_SETTLE_SECONDS`. The existing startup readiness and turret alignment gates still apply. The 27-second parking override also interrupts the optional wait. See [the shared hive wait guide](HiveUpWait2026.md).
 
 The far-flower approach already has `.endAfter(2.5)`. The unbounded near-flower approach retains its `// TODO: Add a timeout...` comment.
+
+## Per-volley fixed RPMs
+
+Fixed RPMs now live in this opmode as independent per-volley values. See [the per-shot RPM guide](AutonomousShooterRpm2026.md) for parameter names and map/regression precedence. Changing one volley does not change another or a different autonomous opmode.

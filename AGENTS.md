@@ -15,6 +15,8 @@
 
 ## File ownership and guides
 
+- `AutonomousShooterRpm2026.java` and competition-auto fixed RPM settings: BioBuzz shooting/autonomous. Read the [per-shot RPM guide](doc/file-guides/AutonomousShooterRpm2026.md) before changing selection priority, volley holds, or opmode-owned targets.
+- `CloseShootingAloneWithTurret.java` and `HiveTipDecision2026.java`: BioBuzz autonomous/pathing and vision. Read the [close-alone turret guide](doc/file-guides/CloseShootingAloneWithTurret.md) before changing final-volley selection or post-shot tip detection.
 - `CloseWithPartnerWithTurret.java`: BioBuzz autonomous/pathing. Read its [file guide](doc/file-guides/CloseWithPartnerWithTurret.md) before changing the turret partner routes or strategy timing.
 - `FarWithPartnerWithTurret.java`: BioBuzz autonomous/pathing. Read its [file guide](doc/file-guides/FarWithPartnerWithTurret.md) before changing flower departures, garden interruption, or the global parking deadline.
 - `HiveUpWait2026.java` and its `HiveVisionSubsystem2026` adapter: BioBuzz vision/autonomous. Read the [hive wait guide](doc/file-guides/HiveUpWait2026.md) before changing optional vision gating, timeout clocks, or result-driven branching.

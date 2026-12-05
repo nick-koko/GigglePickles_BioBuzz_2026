@@ -7,9 +7,15 @@ import org.firstinspires.ftc.teamcode.subsystems.shot.ShotTable;
 
 /** Chooses autonomous RPM/feed profiles without owning paths, timing, boost, or stop commands. */
 public final class AutonomousShooterRpm2026 {
-    public static final double DEFAULT_LOW_RPM = 2946.0;
-    public static final double DEFAULT_CLOSE_RPM = 2946.0;
-    public static final double DEFAULT_FAR_RPM = 2946.0;//2900 if shooting in front of flower
+
+    /** Validate the opmode-owned values before Play, even when they serve as map/regression fallbacks. */
+    public static void validateFixedTargets(double... targets) {
+        for (double rpm : targets) {
+            if (!Double.isFinite(rpm) || rpm <= 0) {
+                throw new IllegalArgumentException("Autonomous fixed shot RPM must be finite and positive: " + rpm);
+            }
+        }
+    }
 
     private double fixedRpm;
     private boolean started;
@@ -43,7 +49,7 @@ public final class AutonomousShooterRpm2026 {
         start(fixedRpm, useRegression, pose, false);
     }
 
-    /** Captures the close preload override for the entire first volley, including spin-up. */
+    /** Captures the opmode preload override for the entire first volley, including spin-up. */
     public void start(double fixedRpm, boolean useRegression, Pose pose, boolean firstVolleyOverride) {
         start(fixedRpm, useRegression, false, pose, firstVolleyOverride);
     }
@@ -154,7 +160,7 @@ public final class AutonomousShooterRpm2026 {
 
     public String getMode(boolean useRegression, boolean useShotMap, Pose pose) {
         if (volleyHeld) return heldFeedPowers == null ? "VOLLEY RPM HOLD" : "VOLLEY RPM HOLD (SHOT MAP)";
-        if ((useRegression || useShotMap) && firstVolleyOverride) return "FIRST VOLLEY LOW OVERRIDE";
+        if ((useRegression || useShotMap) && firstVolleyOverride) return "FIRST VOLLEY FIXED OVERRIDE";
         ShotTable.Solution map = lookupMap(useShotMap, pose);
         if (map != null) return map.clamped ? "SHOT MAP (endpoint hold)" : "SHOT MAP";
         double regression = regressionRpm(pose);

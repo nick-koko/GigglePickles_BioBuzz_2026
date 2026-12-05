@@ -25,3 +25,7 @@ The converted routes need a field run before competition use.
 ## Optional vision wait
 
 `waitForHiveUpOrPartnerTimeout()` is available but is not called by the active sequence. Replace the timer-only Trust Partner wait with that one line to opt in. It returns settled-UP or timeout evidence through `partnerHiveWait`; the following sequence decides whether to shoot or take another action. See [the hive wait guide](HiveUpWait2026.md) for the per-point clocks, settings, and future timeout-to-help structure.
+
+## Per-volley fixed RPMs
+
+Fixed RPMs now live in this opmode as independent per-volley values. See [the per-shot RPM guide](AutonomousShooterRpm2026.md) for parameter names and map/regression precedence. Changing one volley does not change another or a different autonomous opmode.

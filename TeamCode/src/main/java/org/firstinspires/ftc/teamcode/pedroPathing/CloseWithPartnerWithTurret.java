@@ -68,10 +68,13 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
     // Optional fixed opening RPM instead of the shared shot map/regression.
     public static boolean USE_FIRST_SHOT_LOW_RPM_OVERRIDE = false;
 
-    // Fixed targets for later volleys, selected by the shooting waypoint.
-    public static double SHOOTER_FLYWHEEL_RPM_CLOSE = AutonomousShooterRpm2026.DEFAULT_CLOSE_RPM;
-    public static double SHOOTER_FLYWHEEL_RPM_FAR = AutonomousShooterRpm2026.DEFAULT_FAR_RPM;
-    public static double SHOOTER_FLYWHEEL_RPM_Low = AutonomousShooterRpm2026.DEFAULT_LOW_RPM;
+    // Independent fixed RPMs for this opmode, numbered by volley (including preloads).
+    // Used when map/regression is off, and as each volley's fixed fallback.
+    public static double SHOT_1_PRELOAD_RPM = 2941.0;
+    public static double HELP_SHOT_2_FAR_RPM = 2945.0;
+    public static double HELP_SHOT_3_CLOSE_RPM = 2933.0;
+    public static double TRUST_SHOT_2_CLOSE_RPM = 2933.0;
+    public static double TRUST_SHOT_3_CLOSE_RPM = 2933.0;
     // Optional minimum wait from shooter start, alongside RPM readiness.
     public static double SHOOTER_SPINUP_SECONDS = 0.0;
     public static double FLOWERY_WAIT_SECONDS = 1.0;
@@ -271,13 +274,14 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
         if (!Double.isFinite(TURRET_AIM_MAX_WAIT_SECONDS) || TURRET_AIM_MAX_WAIT_SECONDS < 0) {
             throw new IllegalArgumentException("Turret aim wait must be finite and nonnegative");
         }
+        AutonomousShooterRpm2026.validateFixedTargets(SHOT_1_PRELOAD_RPM, HELP_SHOT_2_FAR_RPM, HELP_SHOT_3_CLOSE_RPM, TRUST_SHOT_2_CLOSE_RPM, TRUST_SHOT_3_CLOSE_RPM);
         AutonomousShooterRpm2026.validateConfiguration(USE_SHOT_MAP);
         logging.registerConfigurationClass(ShotTable.class);
         HiveVisionSubsystem2026.INSTANCE.setRobotYSupplier(() -> PedroComponent.follower().getPose().getY());
         AutonomousShooterStartup2026.validateConfiguration(SHOOTER_SPINUP_SECONDS);
         startupReady.reset();
         logging.registerConfigurationClass(AutonomousShooterStartup2026.class);
-        shooterRpm.reset(SHOOTER_FLYWHEEL_RPM_Low, USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
+        shooterRpm.reset(SHOT_1_PRELOAD_RPM, USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
         TurretSubsystem2026.INSTANCE.prepareAutonomous();
         autonStarted = false;
         helpShootFar = true;
@@ -527,7 +531,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
                 new InstantCommand(() -> {
                     startupReady.start(System.nanoTime(), SHOOTER_SPINUP_SECONDS);
                     shooterRpm.start(
-                            SHOOTER_FLYWHEEL_RPM_Low,
+                            SHOT_1_PRELOAD_RPM,
                             USE_DISTANCE_BASED_RPM, USE_SHOT_MAP,
                             PedroComponent.follower().getPose(),
                             USE_FIRST_SHOT_LOW_RPM_OVERRIDE
@@ -539,7 +543,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
                     shooterRpm.finishFirstVolley();
                     firstVolleyDoneNanos = System.nanoTime();
                     startShooter(helpShootFar
-                            ? SHOOTER_FLYWHEEL_RPM_FAR : SHOOTER_FLYWHEEL_RPM_CLOSE);
+                            ? HELP_SHOT_2_FAR_RPM : TRUST_SHOT_2_CLOSE_RPM);
                 })
         );
     }
@@ -549,7 +553,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
                 // Garden first on both close-start strategies. Help still shoots FAR then CLOSE.
                 collectFromGarden(gardenintakeFromClosePath),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
-                new InstantCommand(() -> startShooter(SHOOTER_FLYWHEEL_RPM_FAR)),
+                new InstantCommand(() -> startShooter(HELP_SHOT_2_FAR_RPM)),
                 new FollowPath(gardenToFarPath),
                 enterStage(AutonStage.SHOOT),
                 shoot(0.8),
@@ -564,7 +568,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
                         enterStage(AutonStage.COLLECT),
                         new Delay(FLOWERY_WAIT_SECONDS))),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
-                new InstantCommand(() -> startShooter(SHOOTER_FLYWHEEL_RPM_CLOSE)),
+                new InstantCommand(() -> startShooter(HELP_SHOT_3_CLOSE_RPM)),
                 new ParallelGroup(
                         new FollowPath(closeShoot3FromFlowerNearPath),
                         new SequentialGroup(new Delay(0.5),
@@ -580,13 +584,14 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
         return new SequentialGroup(
                 collectFromGarden(gardenintakeFromClosePath),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
-                new InstantCommand(() -> startShooter(SHOOTER_FLYWHEEL_RPM_CLOSE)),
+                new InstantCommand(() -> startShooter(TRUST_SHOT_2_CLOSE_RPM)),
                 new FollowPath(closeshoot2Path),
                 new Delay(0.75),
                 enterStage(AutonStage.WAIT_FOR_PARTNER),
                 // Optional: replace this timer-only WaitUntil with waitForHiveUpOrPartnerTimeout().
-                new WaitUntil(() ->
-                        secondsSinceFirstVolley() >= partnerDelaySeconds),
+               // new WaitUntil(() ->
+                waitForHiveUpOrPartnerTimeout(),
+                        //secondsSinceFirstVolley() >= partnerDelaySeconds),
                 enterStage(AutonStage.SHOOT),
                 shoot(0.8),
 
@@ -607,7 +612,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
                         this::hasTimeForFinalCloseShot,
                         new SequentialGroup(
                                 enterStage(AutonStage.DRIVE_TO_SHOOT),
-                                new InstantCommand(() -> startShooter(SHOOTER_FLYWHEEL_RPM_CLOSE)),
+                                new InstantCommand(() -> startShooter(TRUST_SHOT_3_CLOSE_RPM)),
                                 new ParallelGroup(
                                         new FollowPath(closeShoot3FromFlowerNearPath),
                                         new SequentialGroup(
@@ -815,8 +820,11 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
         addPlanTelemetry();
         addStageTelemetry();
         telemetry.addData("Minimum spin-up wait", "%.2f sec", SHOOTER_SPINUP_SECONDS);
-        telemetry.addData("Fixed preload / close / far RPM", "%.0f / %.0f / %.0f RPM",
-                SHOOTER_FLYWHEEL_RPM_Low, SHOOTER_FLYWHEEL_RPM_CLOSE, SHOOTER_FLYWHEEL_RPM_FAR);
+        telemetry.addData("Fixed preload RPM", "%.0f", SHOT_1_PRELOAD_RPM);
+        telemetry.addData("Fixed HELP RPMs: shots 2 / 3", "%.0f / %.0f",
+                HELP_SHOT_2_FAR_RPM, HELP_SHOT_3_CLOSE_RPM);
+        telemetry.addData("Fixed TRUST RPMs: shots 2 / 3", "%.0f / %.0f",
+                TRUST_SHOT_2_CLOSE_RPM, TRUST_SHOT_3_CLOSE_RPM);
         telemetry.addData(
                 "Flower intake",
                 FlowerIntakeSubsystem2026.INSTANCE.getPosition()

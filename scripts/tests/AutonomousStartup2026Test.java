@@ -10,17 +10,14 @@ public final class AutonomousStartup2026Test {
     private static final AutonomousShooterStartup2026 gate = new AutonomousShooterStartup2026();
 
     public static void main(String[] args) {
-        check("close alone preload", CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_Low == 3100);
-        check("close partner preload", CloseWithPartner.SHOOTER_FLYWHEEL_RPM_Low == 3100);
-        check("far preload", FarWithPartner.SHOOTER_PRELOAD_RPM == 3100);
-        check("later close default", AutonomousShooterRpm2026.DEFAULT_CLOSE_RPM == 3150);
-        check("later far default", AutonomousShooterRpm2026.DEFAULT_FAR_RPM == 3150);
-        check("close alone has independent targets", CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_CLOSE == 3150
-                && CloseShootingAlone.SHOOTER_FLYWHEEL_RPM_FAR == 3150);
-        check("close partner has independent targets", CloseWithPartner.SHOOTER_FLYWHEEL_RPM_CLOSE == 3150
-                && CloseWithPartner.SHOOTER_FLYWHEEL_RPM_FAR == 3150);
-        check("far partner has independent targets", FarWithPartner.SHOOTER_FLYWHEEL_RPM_CLOSE == 3150
-                && FarWithPartner.SHOOTER_FLYWHEEL_RPM_FAR == 3150);
+        AutonomousShooterRpm2026.validateFixedTargets(CloseShootingAlone.SHOT_1_PRELOAD_RPM,
+                CloseShootingAlone.SHOT_2_FAR_RPM, CloseShootingAlone.SHOT_3_FAR_RPM,
+                CloseShootingAlone.SHOT_4_FAR_RPM, CloseShootingAlone.SHOT_4_CLOSE_RPM);
+        AutonomousShooterRpm2026.validateFixedTargets(CloseWithPartner.SHOT_1_PRELOAD_RPM,
+                CloseWithPartner.HELP_SHOT_2_FAR_RPM, CloseWithPartner.HELP_SHOT_3_CLOSE_RPM,
+                CloseWithPartner.TRUST_SHOT_2_CLOSE_RPM, CloseWithPartner.TRUST_SHOT_3_CLOSE_RPM);
+        AutonomousShooterRpm2026.validateFixedTargets(FarWithPartner.SHOT_1_PRELOAD_RPM,
+                FarWithPartner.SHOT_2_FAR_RPM, FarWithPartner.SHOT_3_CLOSE_RPM, FarWithPartner.SHOT_4_CLOSE_RPM);
         gate.start(START, 0);
         sample(800, 3100);
         sample(875, 3100);
