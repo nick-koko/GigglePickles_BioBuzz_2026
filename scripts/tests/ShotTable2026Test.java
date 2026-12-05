@@ -37,6 +37,7 @@ public final class ShotTable2026Test {
         fixedAutonomousPreload();
         chassisMotionGate();
         waitingForShotPermission();
+        committedTeleopVolley();
         System.out.println("Passed " + checks + " unified shot-table and feed integration checks.");
     }
 
@@ -272,13 +273,13 @@ public final class ShotTable2026Test {
         ShotSequenceController2026 sequence = new ShotSequenceController2026();
         sequence.reset();
         ShotFeedPowers feed = new ShotFeedPowers(.4, .5, .3);
-        // Actual TeleOp passes permission-filtered RT and cancels when aim is lost.
+        // Before actual feeding, permission-filtered RT cancels gate preparation on aim loss.
         sequence.update((boolean) gate.invoke(null, true, 0), feed);
         check("aligned held trigger starts", sequence.isActive());
         boolean allowed = (boolean) gate.invoke(null, true, 20);
         if (!allowed) sequence.cancel();
         sequence.update(allowed, feed); intake.periodic();
-        check("aim loss cancels volley", !sequence.isActive());
+        check("aim loss before feeding cancels gate preparation", !sequence.isActive());
         check("aim loss stops feeding", !intake.isFeedingToShooter());
         sequence.update((boolean) gate.invoke(null, true, 1), feed);
         check("held trigger resumes after alignment returns", sequence.isActive() && sequence.getSequenceCount() == 2);
@@ -382,7 +383,7 @@ public final class ShotTable2026Test {
         boolean allowed = (boolean)gate.invoke(teleop, 20., 0., 0., 1_210_000_000L);
         if (!allowed) shots.cancel();
         shots.update(allowed);
-        check("moving during volley cancels feeding", !shots.isActive() && !intake.isFeedingToShooter());
+        check("moving before feeding cancels gate preparation", !shots.isActive() && !intake.isFeedingToShooter());
         shots.update((boolean)gate.invoke(teleop, 0., 0., 0., 1_220_000_000L));
         shots.update((boolean)gate.invoke(teleop, 0., 0., 0., 1_330_000_000L));
         check("held request resumes after slowing and settling", shots.isActive() && shots.getSequenceCount() == 2);
@@ -429,6 +430,62 @@ public final class ShotTable2026Test {
         intake.stopAll(); intake.setWaitingForShotPermission(false); intake.periodic();
         check("releasing wait cannot restart a stopped intake", velocities[0] == 0 && velocities[1] == 0 && velocities[2] == 0);
         check("Stop clears stale wait state", !intake.isWaitingForShotPermission());
+    }
+
+    private static void committedTeleopVolley() throws Exception {
+        Pickles2026Teleop teleop = new Pickles2026Teleop();
+        ShotSequenceController2026 shots = (ShotSequenceController2026)get(teleop,"shotSequence");
+        Method permission = Pickles2026Teleop.class.getDeclaredMethod("updateShotPermission",
+                boolean.class,boolean.class,boolean.class,ShotFeedPowers.class);
+        permission.setAccessible(true);
+        ShotFeedPowers feed = new ShotFeedPowers(.4,.5,.3);
+        shots.reset();intake.stopAll();
+        permission.invoke(teleop,false,true,false,feed);intake.periodic();
+        check("blocked initial RT cannot start volley",!shots.isActive() && intake.isWaitingForShotPermission());
+        close("blocked initial RT keeps gate closed",IntakeWithSensorsSubsystem2026.GATE_CLOSED_POSITION,gatePosition);
+        permission.invoke(teleop,true,true,false,feed);intake.periodic();
+        check("initial permission begins gate preparation",shots.isWaitingForGate());
+        permission.invoke(teleop,false,true,false,feed);intake.periodic();
+        check("lost permission during preparation still cancels",!shots.isActive() && intake.isWaitingForShotPermission());
+
+        permission.invoke(teleop,true,true,false,feed);intake.periodic();
+        put(intake,"shotGateCommandNanos",System.nanoTime()-200_000_000L);
+        permission.invoke(teleop,true,true,false,feed);intake.periodic();
+        check("feeding commits after initial permission",shots.isActive() && shots.getFeedStartNanos()!=0 && intake.isFeedingToShooter());
+        long began=shots.getFeedStartNanos();int count=shots.getSequenceCount();
+        check("spatial permission loss cannot interrupt committed feed",(boolean)permission.invoke(teleop,false,true,false,feed));
+        intake.periodic();
+        check("motion range or aim loss preserves original sequence",shots.isActive() && shots.getFeedStartNanos()==began && shots.getSequenceCount()==count);
+        check("collection pause cannot stop committed feed",!intake.isWaitingForShotPermission() && intake.isFeedingToShooter());
+        close("committed gate stays open",IntakeWithSensorsSubsystem2026.GATE_OPEN_POSITION,gatePosition);
+        close("committed feeder keeps captured power",.3,powers[2]);
+        permission.invoke(teleop,false,false,false,feed);intake.periodic();
+        check("trigger release still lets committed volley finish",shots.isActive() && intake.isFeedingToShooter());
+
+        put(shots,"feedStartNanos",System.nanoTime()-2_000_000_000L);
+        permission.invoke(teleop,false,true,false,feed);intake.periodic();
+        check("committed volley still respects feed timer",!shots.isActive() && shots.getEndReason().equals("FEED_TIMER_COMPLETE"));
+        close("timed completion closes gate",IntakeWithSensorsSubsystem2026.GATE_CLOSED_POSITION,gatePosition);
+        check("held RT waits for next permission after completion",intake.isWaitingForShotPermission());
+        permission.invoke(teleop,false,true,false,feed);
+        check("held RT cannot restart while conditions remain blocked",!shots.isActive());
+        permission.invoke(teleop,true,true,false,feed);intake.periodic();
+        check("approved held RT restarts when permission returns",shots.isActive() && shots.getSequenceCount()==count+1);
+        put(intake,"shotGateCommandNanos",System.nanoTime()-200_000_000L);
+        permission.invoke(teleop,true,true,false,feed);intake.periodic();
+        permission.invoke(teleop,true,true,true,feed);intake.periodic();
+        check("explicit X cancels committed volley",!shots.isActive() && !intake.isFeedingToShooter());
+        close("X closes committed gate",IntakeWithSensorsSubsystem2026.GATE_CLOSED_POSITION,gatePosition);
+
+        permission.invoke(teleop,true,true,false,feed);intake.periodic();
+        put(intake,"shotGateCommandNanos",System.nanoTime()-200_000_000L);
+        permission.invoke(teleop,true,true,false,feed);intake.periodic();
+        intake.setJamReversing(true);
+        permission.invoke(teleop,true,true,false,feed);intake.periodic();
+        check("reverse cancels committed volley",!shots.isActive() && !intake.isFeedingToShooter());
+        close("reverse closes committed gate",IntakeWithSensorsSubsystem2026.GATE_CLOSED_POSITION,gatePosition);
+        check("reverse motors retain priority",velocities[0]<0 && velocities[1]<0 && velocities[2]<0);
+        intake.setJamReversing(false);shots.reset();intake.stopAll();
     }
 
     private static void setTrackedCount(int count) throws Exception {
