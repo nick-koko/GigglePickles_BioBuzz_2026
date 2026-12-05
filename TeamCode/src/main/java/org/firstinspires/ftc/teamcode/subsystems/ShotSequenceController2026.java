@@ -15,6 +15,11 @@ public final class ShotSequenceController2026 {
 
     public static double TRIGGER_THRESHOLD = 0.125;
     public static double FEED_SECONDS = 1.0;
+    // True: stop on four qualified shooter-beam passes OR the existing timer, whichever comes first.
+    public static boolean USE_SHOT_PASS_LIMIT = true;
+    public static final int SHOT_PASS_LIMIT = 4;
+    public static double SHOT_PASS_MIN_BLOCKED_SECONDS = 0.010;
+    public static double SHOT_PASS_MIN_CLEAR_SECONDS = 0.010;
     public static double GATE_OPEN_DELAY_SECONDS = 0.1;
     public static boolean ENABLE_TIMED_BOOST = true;
     public static double BOOST_DELAY_SECONDS = 0.04;
@@ -43,6 +48,8 @@ public final class ShotSequenceController2026 {
     private double elapsedSeconds;
     private int startBallCount, startBeamMask;
     private String endReason = "";
+    private boolean activeShotPassLimitEnabled;
+    private int detectedShotPasses;
 
     // Snapshot configuration at sequence start so a live Panels edit cannot
     // change the timing halfway through a shot.
@@ -73,6 +80,9 @@ public final class ShotSequenceController2026 {
         sequenceCount = 0;
         elapsedSeconds = 0.0;
         startBallCount = startBeamMask = 0;
+        activeShotPassLimitEnabled = false;
+        detectedShotPasses = 0;
+        IntakeWithSensorsSubsystem2026.INSTANCE.configureShotPassLimit(0, 0, 0);
         endReason = "";
         activeFeedPowers = null;
         stopSequenceOutputs();
@@ -159,10 +169,12 @@ public final class ShotSequenceController2026 {
             feedStartNanos = nowNanos;
         }
         elapsedSeconds = (nowNanos - feedStartNanos) / 1e9;
-        if (elapsedSeconds >= activeFeedSeconds) {
-            elapsedSeconds = activeFeedSeconds;
+        detectedShotPasses = intake.getDetectedShotPasses();
+        boolean passLimitReached = activeShotPassLimitEnabled && intake.isShotPassLimitReached();
+        if (passLimitReached || elapsedSeconds >= activeFeedSeconds) {
+            if (!passLimitReached) elapsedSeconds = activeFeedSeconds;
             active = false;
-            endReason = "FEED_TIMER_COMPLETE";
+            endReason = passLimitReached ? "SHOT_PASS_LIMIT_COMPLETE" : "FEED_TIMER_COMPLETE";
             completedThisUpdate = true;
             requireTriggerRelease = shootRequestStillHeld;
             stopSequenceOutputs();
@@ -208,6 +220,11 @@ public final class ShotSequenceController2026 {
     private void startSequence(IntakeWithSensorsSubsystem2026.ShotFeedPowers feedPowers) {
         validateConfiguration();
         activeFeedPowers = feedPowers;
+        activeShotPassLimitEnabled = USE_SHOT_PASS_LIMIT;
+        detectedShotPasses = 0;
+        IntakeWithSensorsSubsystem2026.INSTANCE.configureShotPassLimit(
+                activeShotPassLimitEnabled ? SHOT_PASS_LIMIT : 0,
+                SHOT_PASS_MIN_BLOCKED_SECONDS, SHOT_PASS_MIN_CLEAR_SECONDS);
         startBallCount = IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount();
         startBeamMask = IntakeWithSensorsSubsystem2026.INSTANCE.getCachedBeamMask();
         endReason = "";
@@ -287,6 +304,12 @@ public final class ShotSequenceController2026 {
         return sequenceCount;
     }
 
+    public boolean isActiveShotPassLimitEnabled() { return activeShotPassLimitEnabled; }
+    public int getDetectedShotPasses() { return detectedShotPasses; }
+    public static boolean isNormalCompletionReason(String reason) {
+        return "FEED_TIMER_COMPLETE".equals(reason) || "SHOT_PASS_LIMIT_COMPLETE".equals(reason);
+    }
+
     public int getStartBallCount() { return startBallCount; }
     public int getStartBeamMask() { return startBeamMask; }
     public long getSequenceStartNanos() { return sequenceStartNanos; }
@@ -345,7 +368,8 @@ public final class ShotSequenceController2026 {
     public IntakeWithSensorsSubsystem2026.ShotFeedPowers getActiveFeedPowers() { return activeFeedPowers; }
 
     public static void validateConfiguration() {
-        double[] times = {FEED_SECONDS, GATE_OPEN_DELAY_SECONDS, BOOST_DELAY_SECONDS, BOOST_DURATION_SECONDS, BOOST_OVERSPEED_TAPER_RPM};
+        double[] times = {FEED_SECONDS, GATE_OPEN_DELAY_SECONDS, BOOST_DELAY_SECONDS, BOOST_DURATION_SECONDS, BOOST_OVERSPEED_TAPER_RPM,
+                SHOT_PASS_MIN_BLOCKED_SECONDS, SHOT_PASS_MIN_CLEAR_SECONDS};
         for (double value : times) if (!Double.isFinite(value) || value < 0)
             throw new IllegalArgumentException("Shot feed/boost timing and overspeed taper must be finite and nonnegative");
         double[] powers = {BOOST_MINIMUM_POWER, BOOST_START_POWER, BOOST_END_POWER};

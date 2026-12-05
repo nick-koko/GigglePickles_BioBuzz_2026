@@ -96,6 +96,8 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
     private IntakeMode intakeMode = IntakeMode.STOPPED;
     private boolean feedingToShooter;
     private ShotFeedPowers shotFeedPowers;
+    private final org.firstinspires.ftc.teamcode.util.ShotPassCounter2026 shotPassCounter =
+            new org.firstinspires.ftc.teamcode.util.ShotPassCounter2026();
     private boolean preparingShotGate;
     private long shotGateCommandNanos;
     private boolean jamReversing;
@@ -204,6 +206,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         manualMotorTestMode = ManualMotorTestMode.NONE;
         feedingToShooter = false;
         shotFeedPowers = null;
+        shotPassCounter.reset(0, 0, 0);
         setPreparingShotGate(false);
         jamReversing = false;
         intakeMode = IntakeMode.STOPPED;
@@ -254,6 +257,13 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         feedingToShooter = feeding;
         shotFeedPowers = feeding ? powers : null;
     }
+
+    /** Arm a fresh per-volley counter; zero preserves the old timed feed output path. */
+    public void configureShotPassLimit(int limit, double blockedSeconds, double clearSeconds) {
+        shotPassCounter.reset(limit, blockedSeconds, clearSeconds);
+    }
+    public int getDetectedShotPasses() { return shotPassCounter.getPasses(); }
+    public boolean isShotPassLimitReached() { return shotPassCounter.isLimitReached(); }
 
     /** Open the blocker without feeding; all three motors are held at zero. */
     public void setPreparingShotGate(boolean preparing) {
@@ -329,6 +339,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         intakeMode = IntakeMode.STOPPED;
         feedingToShooter = false;
         shotFeedPowers = null;
+        shotPassCounter.reset(0, 0, 0);
         setPreparingShotGate(false);
         jamReversing = false;
         shooterPositionOccupied = false;
@@ -373,6 +384,9 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
 
         updateBallTracking(nowNanos);
         updateFeederSeat(nowNanos);
+        if (feedingToShooter && !preparingShotGate && !isJamReversing()
+                && manualMotorTestMode == ManualMotorTestMode.NONE)
+            shotPassCounter.sample((cachedBeamMask & 1) != 0, beamSampleNanos);
 
         appliedIntakeRpm = 0.0;
         appliedTransferRpm = 0.0;
@@ -414,6 +428,10 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         } else if (preparingShotGate) {
             appliedControlMode = "VELOCITY";
             setMotorVelocities(0.0, 0.0, 0.0);
+        } else if (feedingToShooter && shotPassCounter.isLimitReached()) {
+            // Close and stop in the same sensor/output update; do not wait for the OpMode loop.
+            appliedControlMode = "VELOCITY";
+            setMotorVelocities(0.0, 0.0, 0.0);
         } else if (feedingToShooter) {
             appliedControlMode = "POWER";
             appliedIntakePower = shotFeedPowers == null ? clippedPower(SHOOT_INTAKE_POWER) : shotFeedPowers.intake;
@@ -435,6 +453,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
 
         shooterGate.setPosition(clippedGatePosition(
                 (preparingShotGate || feedingToShooter) && !isJamReversing()
+                        && !(feedingToShooter && shotPassCounter.isLimitReached())
                         ? GATE_OPEN_POSITION
                         : GATE_CLOSED_POSITION
         ));
@@ -483,6 +502,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         intakeMode = IntakeMode.STOPPED;
         feedingToShooter = false;
         shotFeedPowers = null;
+        shotPassCounter.reset(0, 0, 0);
         setPreparingShotGate(false);
         jamReversing = false;
         simulatedUpperStorageFull = false;

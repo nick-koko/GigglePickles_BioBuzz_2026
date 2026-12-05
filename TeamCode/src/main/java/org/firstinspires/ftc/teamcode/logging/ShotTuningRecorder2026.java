@@ -136,7 +136,7 @@ public final class ShotTuningRecorder2026 implements AutoCloseable {
 
     public void finishVolley(int sequenceId, String reason) {
         if (candidate == null || candidate.sequenceId != sequenceId || completed || invalidated) return;
-        if ("FEED_TIMER_COMPLETE".equals(reason)) {
+        if (org.firstinspires.ftc.teamcode.subsystems.ShotSequenceController2026.isNormalCompletionReason(reason)) {
             completed = true;
             status = "Volley " + sequenceId + " ready: GP2 Y keeps tested settings";
         } else {

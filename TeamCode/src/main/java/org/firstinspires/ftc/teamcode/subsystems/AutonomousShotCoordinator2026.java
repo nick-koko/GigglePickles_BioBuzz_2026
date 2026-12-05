@@ -59,7 +59,7 @@ public final class AutonomousShotCoordinator2026 {
         Runnable finished = completion;
         completion = null;
         rpm.releaseVolleyRpm();
-        if (shots.getEndReason().equals("FEED_TIMER_COMPLETE") || shots.getActiveFeedSeconds() == 0) finished.run();
+        if (ShotSequenceController2026.isNormalCompletionReason(shots.getEndReason()) || shots.getActiveFeedSeconds() == 0) finished.run();
     }
 
     public void cancel() {

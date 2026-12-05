@@ -30,6 +30,7 @@ public final class ShotTable2026Test {
         singleBallTeleopFeeding();
         aimingPermission();
         chassisAssistControls();
+        continuouslyRunningShooter();
         System.out.println("Passed " + checks + " unified shot-table and feed integration checks.");
     }
 
@@ -300,6 +301,31 @@ public final class ShotTable2026Test {
         }
         Pickles2026Teleop.TURRET_CHASSIS_ASSIST_MARGIN_DEGREES = margin;
         check("invalid chassis assist settings fail Init", rejected);
+    }
+
+    private static void continuouslyRunningShooter() throws Exception {
+        org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem2026 shooter =
+                org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem2026.INSTANCE;
+        Method command = Pickles2026Teleop.class.getDeclaredMethod("updateShooter", double.class);
+        command.setAccessible(true);
+        fixtures(); ShotTable.ENABLED = true; ShotTable.TUNING_MODE = false;
+        shooter.stop();
+        double requested = value(shot(50, 20), "rpm");
+        command.invoke(null, requested);
+        check("TeleOp starts flywheel without aim or trigger", shooter.isEnabled());
+        close("always-running flywheel uses selected mapped RPM", requested, shooter.getTargetFlywheelRpm());
+        Method gate = Pickles2026Teleop.class.getDeclaredMethod("shootingAimAllowsFeed", boolean.class, double.class);
+        gate.setAccessible(true);
+        check("misaligned feed remains blocked", !(boolean) gate.invoke(null, false, 90));
+        double moved = value(shot(50, 10), "rpm");
+        command.invoke(null, moved);
+        close("blocked feeding still updates flywheel RPM", moved, shooter.getTargetFlywheelRpm());
+        check("blocked feeding leaves flywheel enabled", shooter.isEnabled());
+        shooter.stop();
+        command.invoke(null, moved);
+        check("next active update re-enables stopped flywheel", shooter.isEnabled());
+        shooter.stop();
+        check("explicit Stop still disables flywheel", !shooter.isEnabled());
     }
 
     private static void setTrackedCount(int count) throws Exception {

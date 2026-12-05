@@ -255,3 +255,11 @@ hub/SDK output behavior on the assembled robot.
 Invalid velocity or a gap over 0.25 seconds clears prediction. If ordinary or predicted aim is outside travel, the adapter clears the correction and uses ordinary aim. Unreachable endpoint selection has a 5-degree switching hysteresis to avoid full sweeps from small blind-arc fluctuations. These do not add a firing interlock.
 
 For a stationary comparison, set ENABLE_PREDICTIVE_AIM false in Panels; then compare slow lateral motion with it true. Check the reported prediction correction, mechanical motion, and scored shots. Desktop checks verify bounds and recovery, not physical accuracy. Current TeleOp aim X and RPM come from ShotTable; field-half target Y, driver RPM trim, and map-based moving RPM compensation remain active.
+
+## TeleOp chassis reach assistance
+
+With a tracking turret, hold either controller RT to request shooting and chassis reach assistance. GP1 LB or GP2 RB requests the same reach assistance without firing. The driver retains translation control; automatic heading control owns rotation while requested. Releasing all request buttons returns manual rotation. X/reverse suppresses RT-only assistance. Chassis/fixed modes retain their prior bumper-to-aim behavior.
+
+The controller projects the selected calibrated goal bearing into turret travel, using the captured front offset/sign and limits. It chooses a nearby feasible chassis heading, 5 degrees inside the turret limit (`Pickles2026Teleop.TURRET_CHASSIS_ASSIST_MARGIN_DEGREES`). Existing endpoint hysteresis prevents small blind-arc noise reversing the chosen side. If the bearing is already inside that interval, it requests the current chassis heading rather than recentering the turret. Existing heading PID/damping/output caps apply. Translation and goal-distance selection are unchanged.
+
+Holding RT still waits for current turret reachability and the 8-degree measured alignment gate before feeding; the 30–80-inch range gate remains independent. The assistant does not drive closer/farther, wait for flywheel RPM, or change autonomous behavior. Telemetry Chassis aim assist shows active mode and requested heading. First check bumper-only behavior stationary, then slow manual translation, then held RT with balls; verify actual chassis-turn direction on hardware.
