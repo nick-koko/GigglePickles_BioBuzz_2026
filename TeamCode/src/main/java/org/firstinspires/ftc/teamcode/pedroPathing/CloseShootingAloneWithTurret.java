@@ -61,7 +61,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     public static double GARDEN_RETURN_TIMEOUT_SECONDS = 1.5;
     public static boolean DEFAULT_USE_LIMELIGHT = true;
     // Starts after the second FAR volley (third volley overall) finishes feeding.
-    public static double LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS = 4.0;
+    public static double LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS = 3.25;
 
     // False preserves the tested fixed targets. True follows TeleOp's live regression/targets.
     public static boolean USE_DISTANCE_BASED_RPM = false;
@@ -115,13 +115,13 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     private final Pose farShootingFromFlowerSegment1Heading = poseFactory.of(35, 120, 90);
     private final Pose farShootingFromFlowerSegment2Start = poseFactory.of(35, 120, 90);
     private final Pose farShootingFromFlowerSegment2End = poseFactory.of(35, 120, 125);
-    private final Pose flowerNearFromFar = poseFactory.of(13, 48.63, 180);
+    private final Pose flowerNearFromFar = poseFactory.of(13, 50.0, 180);
     private final Pose flowerNearFromFarControl1 = poseFactory.of(33.0104, 80.6213, 0);
     private final Pose flowerNearFromFarControl2 = poseFactory.of(36.8512, 49.0427, 0);
-    private final Pose flowerNearFromFarSegment1Start = poseFactory.of(13, 48.63, 125);
-    private final Pose flowerNearFromFarSegment1End = poseFactory.of(13, 48.63, 180);
-    private final Pose flowerNearFromFarSegment2Heading = poseFactory.of(13, 48.63, 180);
-    private final Pose closeShootingFromFlowerStart = poseFactory.of(13, 48.63, 180);
+    private final Pose flowerNearFromFarSegment1Start = poseFactory.of(13, 50.0, 125);
+    private final Pose flowerNearFromFarSegment1End = poseFactory.of(13, 50.0, 180);
+    private final Pose flowerNearFromFarSegment2Heading = poseFactory.of(13, 50.0, 180);
+    private final Pose closeShootingFromFlowerStart = poseFactory.of(13, 50.0, 180);
     private final Pose closeShootingFromFlower = poseFactory.of(42.924, 14.3419, 247);
     private final Pose closeShootingFromFlowerControl1 = poseFactory.of(36.8512, 30, 0);
     private final Pose parkingStart = poseFactory.of(42.924, 14.3419, 247);
@@ -254,9 +254,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
 
         // Clear any handoff left from an earlier run. This autonomous publishes
         // a fresh final pose only after Play has actually been pressed.
-        GlobalRobotData.hasAutonRun = false;
-        GlobalRobotData.endAutonPose = null;
-        GlobalRobotData.endAutonBallCount = -1;
+        GlobalRobotData.clearAutonomousReference();
 
         ShooterSubsystem2026.INSTANCE.stop();
         IntakeWithSensorsSubsystem2026.INSTANCE.stopAll();

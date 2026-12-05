@@ -34,7 +34,7 @@ public final class ShotTable {
             new AimPoint(32.61036549966167, 60.296603904460284), // practice 20261204_204636_694 observation 3, log seq 3; latest accepted setting
             new AimPoint(32.640265517347444, 60.280380302202566), // practice 20261204_202301_677 TeleOp seq 2; latest accepted perfect setting
             new AimPoint(34.840090293583906, 60.08676621871288), // practice 20261204_212526_024 observation 16, log seq 17; user delta +1 from 59.086766
-            new AimPoint(36.02119265578863, 53.0), // practice 20261204_182355_304 TeleOp seq 16; user correction, previous 59.250446
+            // Disabled pending retest: new AimPoint(36.02119265578863, 53.0), // practice 20261204_182355_304 TeleOp seq 16; user correction, previous 59.250446
             new AimPoint(37.7772918460876, 59.6811278701509), // practice 20261204_182355_304 TeleOp seq 7; preserve user-reported perfect setting
             new AimPoint(37.78296763502707, 59.68251985134914), // practice 20261204_204636_694 observation 8, log seq 10; latest accepted setting
             new AimPoint(37.88873627429872, 59.708459497590255), // practice 20261204_195002_362 TeleOp seq 1; latest accepted setting
@@ -51,7 +51,7 @@ public final class ShotTable {
             new AimPoint(49.19701763964075, 60.92106386254944), // practice 20261204_202301_677 TeleOp seq 3; latest accepted perfect setting
             new AimPoint(49.22744871124508, 60.915100805603295), // practice 20261204_202301_677 TeleOp seq 4; latest accepted perfect setting
             new AimPoint(52.96617402805118, 60.18248671103672), // practice 20261204_195002_362 TeleOp seq 18; latest accepted setting
-            new AimPoint(53.236367533526085, 58.123449270918435), // practice 20261204_195002_362 TeleOp seq 14; user delta -2 from 60.123449270918435
+            // Disabled pending retest: new AimPoint(53.236367533526085, 58.123449270918435), // practice 20261204_195002_362 TeleOp seq 14; user delta -2 from 60.123449270918435
             new AimPoint(53.801351231852856, 60.0), // 20261203_194657_143_66876fd4, volley 163
             new AimPoint(54.85344834215059, 60.58456261358381), // practice 20261204_195002_362 TeleOp seq 11; latest accepted setting
             new AimPoint(54.88403800904281, 60.601558740131594), // practice 20261204_204636_694 observation 12, log seq 14; latest accepted setting
@@ -99,48 +99,59 @@ public final class ShotTable {
             new AimPoint(108.693328617126, 57.0), // practice 20261204_204636_694 observation 2, log seq 2; user delta -1 from 58.000000
     };
     public static Shot[] SHOTS = {
+            new Shot(40.346625853089925, 2965.48338381613, 0.4, 0.5, 0.3), // deliberate 20261205_010635_544 left note 12, log seq 12; accepted base RPM
+            new Shot(40.94115031940584, 2965.48338381613, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 9, log seq 10; latest accepted base RPM
+            new Shot(42.935121114088446, 2965.48338381613, 0.4, 0.5, 0.3), // deliberate 20261205_010234_278 right note 2; preserve logged base pending conflicting-distance retest
             new Shot(43.14239363461426, 2965.48338381613, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 14, log seq 16; latest accepted setting
-            new Shot(44.498398127991194, 2988.7313320845587, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 13, log seq 13; user delta +33 from 2955.731332
-            new Shot(46.4424671792368, 2906.005196840249, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 9, log seq 9; latest accepted setting
-            new Shot(47.46126542017686, 2966.31655537495, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 11, log seq 13; user delta +40 from 2926.316555
-            new Shot(48.21703593640836, 2970.4648811988745, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 12, log seq 14; user delta +40 from 2930.464881
-            new Shot(48.74681396368381, 2933.372763716511, 0.4, 0.5, 0.3), // Solo turret last shot (42.924,14.3419): +33 RPM from previous interpolation 2900.372763716511
-            new Shot(48.772211794172804, 2932.8891810965497, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 18, log seq 20; latest accepted setting
-            new Shot(49.15507740706414, 2925.59930032286, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 23, log seq 26; latest accepted setting
-            new Shot(49.75343855115408, 2914.206317372307, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 8, log seq 8; latest accepted setting
-            new Shot(50.18367848684248, 2914.3242175914656, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 15, log seq 15; latest accepted setting
-            new Shot(51.53180028304996, 2937.343871791226, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 13, log seq 15; latest accepted setting
+            new Shot(43.42452617949866, 2963.3137935151462, 0.4, 0.5, 0.3), // deliberate 20261205_010635_544 left note 11; preserve logged base pending conflicting-distance retest
+            new Shot(43.94772765106413, 2959.290390831724, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 11, log seq 13; user delta -20 from 2979.290391; optional suggestion confirmed
+            new Shot(44.458668350529386, 3013.050186988315, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 22, log seq 26; user delta +25 from 2988.050187; optional suggestion confirmed
+            new Shot(46.472394097227394, 2915.4252312426083, 0.4, 0.5, 0.3), // deliberate 20261205_010635_544 left note 15, log seq 15; accepted base RPM
+            new Shot(47.006963659866834, 2939.422558852418, 0.4, 0.5, 0.3), // deliberate 20261205_010635_544 left note 14, log seq 14; accepted base RPM
+            new Shot(47.27589916491616, 2955.343145496516, 0.4, 0.5, 0.3), // deliberate 20261205_010635_544 left note 4, log seq 4; accepted base RPM
+            new Shot(48.06318346925772, 2951.3419836710314, 0.4, 0.5, 0.3), // deliberate 20261205_010234_278 right note 7; preserve logged base pending conflicting-distance retest
+            new Shot(48.28068483771749, 2946.4990728957173, 0.4, 0.5, 0.3), // deliberate 20261205_010635_544 left note 5; preserve logged base pending conflicting-distance retest
+            new Shot(48.68927428453946, 2937.401372735455, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 12, log seq 14; latest accepted base RPM
+            // Disabled pending retest: new Shot(49.40315729781082, 2880.8757817696105, 0.4, 0.5, 0.3), // deliberate 20261205_010234_278 right note 14, log seq 14; user delta -40 from 2920.875782
+            new Shot(50.379386568780994, 2917.666001978452, 0.4, 0.5, 0.3), // deliberate 20261205_010234_278 right note 8, log seq 8; accepted base RPM
+            new Shot(50.51488952782506, 2919.9797627002313, 0.4, 0.5, 0.3), // deliberate 20261205_010234_278 right note 1, log seq 1; accepted base RPM
+            new Shot(51.18343750499955, 2971.462194109876, 0.4, 0.5, 0.3), // deliberate 20261205_010635_544 left note 10, log seq 10; user delta +33 from 2938.462194
+            new Shot(51.529688804791704, 2962.3078175567402, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 3, log seq 3; user delta +25 from 2937.307818
+            new Shot(51.56777028190499, 2961.737930272624, 0.4, 0.5, 0.3), // deliberate 20261205_010234_278 right note 6, log seq 6; accepted base RPM
             new Shot(52.224351785328466, 2951.912222916943, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 14, log seq 14; user delta +25 from 2926.912223
-            new Shot(52.532376563065775, 2960.861484483087, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 3, log seq 3; user delta +33 from 2927.861484
-            new Shot(53.04346618247371, 2987.4214565103857, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 4, log seq 4; user delta +33 from 2954.421457
-            new Shot(54.35764501296476, 3081.576929052703, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 12, log seq 12; user delta +33 from 3048.576929
-            new Shot(55.730404067988836, 3069.7576975948405, 0.4, 0.5, 0.3), // practice 20261204_195002_362 TeleOp seq 16; latest accepted setting
-            new Shot(55.78265240550488, 3070.296635158307, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 11, log seq 11; latest accepted setting
-            new Shot(56.44073424507647, 3077.08469847365, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 22, log seq 25; latest accepted setting
-            new Shot(56.97085558081179, 3032.552859081346, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 16, log seq 17; user delta -50 from 3082.552859
+            new Shot(52.736741126624636, 2971.4817688429666, 0.4, 0.5, 0.3), // deliberate 20261205_010635_544 left note 3, log seq 3; accepted base RPM
+            new Shot(53.704465329685256, 3009.5680431719547, 0.4, 0.5, 0.3), // deliberate 20261205_010635_544 left note 6, log seq 6; accepted base RPM
+            new Shot(54.52366763615539, 3022.317637594081, 0.4, 0.5, 0.3), // deliberate 20261205_010234_278 right note 9, log seq 9; user delta -50 from 3072.317638
+            new Shot(55.05736939261411, 3042.552416324473, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 1, log seq 1; user delta -33 from 3075.552416
+            new Shot(55.97898837488546, 3057.321825508647, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 4, log seq 4; user delta -15 from 3072.321826
+            new Shot(56.68452237280737, 3071.02500261437, 0.4, 0.5, 0.3), // deliberate 20261205_010234_278 right note 13, log seq 13; user delta +30 from 3041.025003
             new Shot(58.16146326292729, 3094.8338853062833, 0.4, 0.5, 0.3), // practice 20261204_192202_832 TeleOp seq 10; preserve unadjusted lookup
-            new Shot(58.61751642846467, 3099.538038462744, 0.4, 0.5, 0.3), // practice 20261204_192202_832 TeleOp seq 9; preserve unadjusted lookup
-            new Shot(58.846408477995325, 3126.899042263737, 0.4, 0.5, 0.3), // practice 20261204_192202_832 TeleOp seq 29; user delta +25; previous 3101.899042
-            new Shot(58.878803892333, 3142.2331984589514, 0.4, 0.5, 0.3), // practice 20261204_192202_832 TeleOp seq 26; user delta +40; previous 3102.233198
-            new Shot(59.44180597254711, 3108.0405214047587, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 5, log seq 5; latest accepted setting
-            new Shot(61.05918418281714, 3138.4950334974656, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 7, log seq 7; latest accepted setting
-            new Shot(61.39654536032113, 3125.0, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 17, log seq 18; latest accepted setting
-            new Shot(62.464613715342686, 3125.0, 0.4, 0.5, 0.3), // 20261203_194657_143_66876fd4, volley 143; previous intake/transfer/feeder: 0.4, 0.5, 0.3
-            new Shot(63.133497767102895, 3079.622863603889, 0.4, 0.5, 0.3), // practice 20261204_182355_304 TeleOp seq 21; user correction, previous 3129.622864
-            new Shot(63.814515875391514, 3114.329589408028, 0.4, 0.5, 0.3), // practice 20261204_182355_304 TeleOp seq 15; user correction, previous 3134.329589
-            // Temporarily excluded: new Shot(64.40518410302032, 3270.0, 0.4, 0.5, 0.3), // samples (3).csv, volley 35, epoch_ms 1796355490093
-            new Shot(65.13469786926927, 3101.347146462218, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 2, log seq 2; latest accepted setting
+            new Shot(58.7432372477724, 3114.5662922705806, 0.4, 0.5, 0.3), // deliberate 20261205_010234_278 right note 10, log seq 10; accepted base RPM
+            new Shot(58.82646401936381, 3124.5149471868467, 0.4, 0.5, 0.3), // deliberate 20261205_010234_278 right note 5, log seq 5; accepted base RPM
+            new Shot(59.122560444798026, 3127.429187299508, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 13, log seq 15; latest accepted base RPM
+            new Shot(59.52625634477222, 3116.4821810666785, 0.4, 0.5, 0.3), // deliberate 20261205_010635_544 left note 9; preserve logged base pending conflicting-distance retest
+            new Shot(59.52652616573738, 3116.474864341917, 0.4, 0.5, 0.3), // deliberate 20261205_010635_544 left note 2; preserve logged base pending conflicting-distance retest
+            new Shot(59.97556710705438, 3104.2982383625417, 0.4, 0.5, 0.3), // deliberate 20261205_010635_544 left note 16; preserve logged base pending conflicting-distance retest
+            new Shot(60.328308368751486, 3094.7329671011257, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 23, log seq 27; user delta -30 from 3124.732967
+            new Shot(61.413136445432116, 3115.0, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 19, log seq 23; user delta -10 from 3125.000000
+            new Shot(62.68888795182706, 3161.8296326710483, 0.4, 0.5, 0.3), // deliberate 20261205_010635_544 left note 7, log seq 7; user delta +50 from 3111.829633
+            // Disabled pending retest: new Shot(63.18908601454023, 3082.455807454073, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 25, log seq 29; latest accepted base RPM
+            new Shot(63.71856736787512, 3109.439765626313, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 26, log seq 30; latest accepted base RPM
+            new Shot(64.58204863236064, 3106.2857235651854, 0.4, 0.5, 0.3), // deliberate 20261205_010635_544 left note 17, log seq 17; accepted base RPM
+            new Shot(65.41655220293671, 3103.237528462392, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 8, log seq 9; latest accepted base RPM
             new Shot(65.96165158777193, 3106.893480996421, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 6, log seq 6; latest accepted setting
             new Shot(65.96474877521202, 3106.91425366758, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 21, log seq 24; user delta -40 from 3146.914254
-            new Shot(67.04809856900903, 3151.026327202772, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 16, log seq 18; latest accepted setting
-            new Shot(67.70735938733112, 3156.4269917047814, 0.4, 0.5, 0.3), // practice 20261204_195002_362 TeleOp seq 5; latest accepted setting
+            new Shot(66.60118021896085, 3132.8286082070863, 0.4, 0.5, 0.3), // deliberate 20261205_010234_278 right note 11, log seq 11; accepted base RPM
+            new Shot(68.18033063220805, 3190.301572055513, 0.4, 0.5, 0.3), // practice 20261205_002328_267 observation 10, log seq 11; user delta +30 from 3160.301572
             new Shot(68.72751355782286, 3164.7840944811514, 0.4, 0.5, 0.3), // practice 20261204_182355_304 TeleOp seq 13; user correction, previous 3179.784094
+            new Shot(69.07959808658627, 3174.9062314105236, 0.4, 0.5, 0.3), // deliberate 20261205_010635_544 left note 8; preserve logged base pending conflicting-distance retest
+            new Shot(69.47347185609702, 3186.229774202586, 0.4, 0.5, 0.3), // deliberate 20261205_010234_278 right note 12; preserve logged base pending conflicting-distance retest
             new Shot(69.95245010887876, 3200.0, 0.4, 0.5, 0.3), // 20261203_194657_143_66876fd4, volley 135; previous intake/transfer/feeder: 0.4, 0.5, 0.3
-            new Shot(70.88785709614687, 3200.0, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 1, log seq 1; latest accepted setting
-            new Shot(70.91477650951455, 3200.0, 0.4, 0.5, 0.3), // practice 20261204_182355_304 TeleOp seq 9; preserve user-reported perfect setting
-            new Shot(71.59839676550351, 3182.122395383681, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 2, log seq 2; latest accepted setting
+            new Shot(71.07771220328458, 3225.7390087763097, 0.4, 0.5, 0.3), // deliberate 20261205_010635_544 left note 1, log seq 1; user delta +30 from 3195.739009
+            // Disabled pending retest: new Shot(71.59839676550351, 3182.122395383681, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 2, log seq 2; latest accepted setting
             new Shot(73.51396756193203, 3232.3609737179263, 0.4, 0.5, 0.3), // practice 20261204_212526_024 observation 10, log seq 10; user delta +33 from 3199.360974
             new Shot(74.31228330681607, 3185.0, 0.4, 0.5, 0.3), // practice 20261204_204636_694 observation 9, log seq 11; user delta -15 from 3200.000000
+            // Temporarily excluded: new Shot(64.40518410302032, 3270.0, 0.4, 0.5, 0.3), // samples (3).csv, volley 35, epoch_ms 1796355490093
     };
 
     // Applied only by mapped TeleOp volleys starting with exactly one tracked ball.
@@ -183,11 +194,21 @@ public final class ShotTable {
     public static final class AimSolution {
         public final double targetX, lowerRobotX, upperRobotX;
         public final boolean clamped;
+        public final boolean positionBased;
+        public final double nearestPositionDistanceInches;
+        public final int positionPointsUsed;
         private AimSolution(double targetX, double lower, double upper, boolean clamped) {
+            this(targetX, lower, upper, clamped, false, Double.NaN, 0);
+        }
+        private AimSolution(double targetX, double lower, double upper, boolean clamped,
+                            boolean positionBased, double nearest, int count) {
             this.targetX = targetX;
             lowerRobotX = lower;
             upperRobotX = upper;
             this.clamped = clamped;
+            this.positionBased = positionBased;
+            nearestPositionDistanceInches = nearest;
+            positionPointsUsed = count;
         }
     }
 
@@ -228,6 +249,22 @@ public final class ShotTable {
     /** Target X never feeds back into the distance used for RPM/feed calibration. */
     public static AimSolution lookupAimX(double robotX) {
         AimPoint[] rows = aimSnapshot();
+        return lookupAimX(rows, robotX);
+    }
+
+    /** TeleOp position-aware aim; autonomous retains the original one-argument lookup. */
+    public static AimSolution lookupAimX(double robotX, double robotY) {
+        AimPoint[] rows = aimSnapshot();
+        AimSolution base = lookupAimX(rows, robotX);
+        if (base == null) return null;
+        PositionAimTable2026.Result position = PositionAimTable2026.lookup(robotX, robotY,
+                x -> lookupAimX(rows, x).targetX);
+        return position == null ? base : new AimSolution(position.targetX,
+                base.lowerRobotX, base.upperRobotX, base.clamped, true,
+                position.nearestDistanceInches, position.pointsUsed);
+    }
+
+    private static AimSolution lookupAimX(AimPoint[] rows, double robotX) {
         if (rows.length == 0 || !Double.isFinite(robotX)) return null;
         if (robotX <= rows[0].robotX)
             return new AimSolution(rows[0].targetX, rows[0].robotX, rows[0].robotX, robotX < rows[0].robotX);
@@ -248,6 +285,7 @@ public final class ShotTable {
     public static void validateConfiguration() {
         if (ENABLED) {
             validateMapConfiguration();
+            PositionAimTable2026.validateConfiguration();
             requireFinite(SINGLE_BALL_FEEDER_POWER, "SINGLE_BALL_FEEDER_POWER");
             if (SINGLE_BALL_FEEDER_POWER < 0 || SINGLE_BALL_FEEDER_POWER > 1)
                 throw new IllegalArgumentException("SINGLE_BALL_FEEDER_POWER must be between zero and one");

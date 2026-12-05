@@ -22,6 +22,8 @@ public final class ShotTable2026Test {
     private static final double[] powers = new double[3], velocities = new double[3];
 
     public static void main(String[] args) throws Exception {
+        // Existing synthetic X-map cases are independent of the production position calibration.
+        org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.ENABLED = false;
         calculate = Pickles2026Teleop.class.getDeclaredMethod("calculateShotSettings", Pose.class);
         calculate.setAccessible(true);
         defaultsAndInterpolation();
@@ -336,7 +338,7 @@ public final class ShotTable2026Test {
         fixtures();
         org.firstinspires.ftc.teamcode.subsystems.AutonomousShooterRpm2026 selector =
                 new org.firstinspires.ftc.teamcode.subsystems.AutonomousShooterRpm2026();
-        double fixed = org.firstinspires.ftc.teamcode.pedroPathing.CloseShootingAloneWithTurret.SHOOTER_FLYWHEEL_RPM_Low;
+        double fixed = org.firstinspires.ftc.teamcode.pedroPathing.CloseShootingAloneWithTurret.SHOT_1_PRELOAD_RPM;
         boolean override = org.firstinspires.ftc.teamcode.pedroPathing.CloseShootingAloneWithTurret.USE_FIRST_SHOT_LOW_RPM_OVERRIDE;
         selector.reset(fixed, override);
         selector.start(fixed, false, true, new Pose(54.178, 8.75, 0), override);

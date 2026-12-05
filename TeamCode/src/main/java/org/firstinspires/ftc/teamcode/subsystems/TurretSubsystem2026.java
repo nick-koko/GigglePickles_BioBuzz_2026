@@ -60,13 +60,13 @@ public final class TurretSubsystem2026 implements Subsystem {
     public static double STARTUP_ANALOG_SPREAD_DEGREES = 2.0;
     public static double HANDOFF_ANALOG_TOLERANCE_DEGREES = 5.0;
     public static double HANDOFF_CONFIRM_SECONDS = 0.15;
-    public static double READY_TOLERANCE_DEGREES = 2.0;
+    public static double READY_TOLERANCE_DEGREES = 4.0;
     public static double READY_SPEED_DEGREES_PER_SECOND = 15.0;
     public static int READY_LOOPS_REQUIRED = 3;
 
     // These control settings and the fixed angle may be adjusted live in Panels.
     public static double RATE_LIMIT_DEGREES_PER_SECOND = 532.5;
-    public static double OUTER_LOOP_KP = 0.12;
+    public static double OUTER_LOOP_KP = 0.23; // Trial progression: 0.12 -> 0.18 -> 0.23.
     public static double OUTER_LOOP_MAX_TRIM_DEGREES = 8.0;
     public static double FIXED_ANGLE_DEGREES = 0.0;
     // Existing autonomous paths already turn the chassis to shoot. Hold a constant turret angle.
@@ -158,9 +158,13 @@ public final class TurretSubsystem2026 implements Subsystem {
     }
 
     public void prepareTeleop() {
-        if (GlobalRobotData.hasAutonRun) controller.restore(GlobalRobotData.endAutonTurret2026);
-        // Consume even an invalid reference so it cannot be reused by a later practice run.
-        GlobalRobotData.endAutonTurret2026 = null;
+        GlobalRobotData.AutonomousReference reference = GlobalRobotData.peekAutonomousReference();
+        prepareTeleop(reference == null ? null : reference.turret);
+    }
+
+    /** Passive verification; the complete reference is consumed by TeleOp after Play. */
+    public void prepareTeleop(TurretController2026.Snapshot reference) {
+        controller.restore(reference);
     }
 
     /** Practice restart reference; the same passive verification as the autonomous handoff. */

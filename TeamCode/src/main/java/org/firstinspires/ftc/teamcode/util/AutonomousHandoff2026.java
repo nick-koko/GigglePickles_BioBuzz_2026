@@ -39,14 +39,8 @@ public final class AutonomousHandoff2026 {
 
     /** No device reads: Stop may run after the SDK has disengaged the devices. */
     public boolean publish() {
-        GlobalRobotData.endAutonPose = pose == null ? null : pose.copy();
-        GlobalRobotData.endAutonBallCount = pose == null ? -1 : ballCount;
-        GlobalRobotData.endAutonTurret2026 = pose == null ? null : turret;
-        GlobalRobotData.endAutonTurretAngleDegrees = Double.NaN;
-        GlobalRobotData.endAutonTurretServoCommandAngleDegrees = Double.NaN;
-        GlobalRobotData.endAutonTurretServoOffsetDegrees = Double.NaN;
-        GlobalRobotData.hasAutonRun = pose != null;
-        return GlobalRobotData.hasAutonRun;
+        GlobalRobotData.publishAutonomousReference(pose, ballCount, turret);
+        return pose != null;
     }
 
     public Pose getPose() { return pose == null ? null : pose.copy(); }
@@ -54,6 +48,7 @@ public final class AutonomousHandoff2026 {
     public int getRejectedSamples() { return rejectedSamples; }
     public String describe() {
         return "pose=" + pose + "; balls=" + ballCount + "; turret_reference=" + (turret != null)
-                + "; rejected_pose_samples=" + rejectedSamples;
+                + "; rejected_pose_samples=" + rejectedSamples
+                + "; publication={" + GlobalRobotData.describeAutonomousReference() + "}";
     }
 }
