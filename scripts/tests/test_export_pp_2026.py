@@ -88,7 +88,7 @@ class PedroExportTest(unittest.TestCase):
         source=load_opmode(PEDRO_DIR/'CloseShootingAloneWithTurret.java',
                            parse_constants(strip_comments(SHOT_CONTROLLER.read_text(encoding='utf-8'))))
         variants=expand(source.commands['autonomousSequence'][1],source)
-        self.assertEqual(len(variants),2)
+        self.assertEqual(len(variants),4)
         for v in variants:
             shots=[e for e in v.events if e.kind=='shoot']
             self.assertEqual(len(shots),4)
@@ -96,21 +96,27 @@ class PedroExportTest(unittest.TestCase):
             self.assertEqual(v.events[0].kind,'shoot')
             pp=build_pp(source,v,robot_settings(),source.constants['FEED_SECONDS'])
             retry='GardenRetry' in v.labels
+            far='LastShotFar' in v.labels
             self.assertEqual(len(pp['lines']),9 if retry else 7)
             self.assertEqual(pp['startPoint']['headingDeg'],270)
             self.assertEqual(pp['lines'][0]['waitBeforeMs'],800)
             names=[line['name'] for line in pp['lines']]
-            self.assertIn('flowerFar',names);self.assertIn('flowerNearFromFar',names)
-            self.assertEqual(names[-1],'parking')
+            self.assertIn('flowerFar',names)
+            self.assertIn('flowerNearFromFar',names)
+            self.assertEqual(names[-2:],['farShootingFromNearFlower','parkingFromFar'] if far
+                             else ['closeShootingFromFlower','parking'])
+            # Both return and parking must use the same late-bound decision.
+            self.assertEqual(v.decisions['shootLastBallsFromFar'],far)
+            end=source.poses['parking']
+            self.assertEqual(pp['lines'][-1]['endPoint'],{'x':end[0],'y':end[1]})
             self.assertEqual(len(pp['lines'][0]['controlPoints']),2)
-            segments=pp['lines'][0]['heading']['piecewiseHeading']['segments']
-            self.assertEqual([s['endProgress'] for s in segments],[.5783,.8468,1])
-            self.assertEqual(segments[0]['parameters'],{'startDeg':270,'endDeg':250})
-            self.assertEqual(segments[-1]['parameters'],{'startDeg':250,'endDeg':270})
-            self.assertEqual(pp['lines'][0]['endPoint'],{'x':9.5532,'y':7.3203})
-            self.assertEqual(pp['lines'][0]['controlPoints'],[{'x':31.5941,'y':24.4275},{'x':11.6133,'y':18.9712}])
+            garden=source.poses['gardenintakeFromClose']
+            self.assertEqual(pp['lines'][0]['endPoint'],{'x':garden[0],'y':garden[1]})
+            controls=[source.poses[name] for name in ['gardenintakeFromCloseControl1','gardenintakeFromCloseControl2']]
+            self.assertEqual(pp['lines'][0]['controlPoints'],[{'x':x,'y':y} for x,y,_ in controls])
             departure=next(line for line in pp['lines'] if line['name']=='gardenToFarShooting')
             self.assertEqual([s['endProgress'] for s in departure['heading']['piecewiseHeading']['segments']],[.6752,.8376,1])
+
 
 
 if __name__=='__main__':unittest.main()

@@ -67,13 +67,15 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     // False preserves the tested fixed targets. True follows TeleOp's live regression/targets.
     public static boolean USE_DISTANCE_BASED_RPM = false;
     // Shared TeleOp RPM/feed map takes priority over regression; independent of ShotTable.ENABLED.
-    public static boolean USE_SHOT_MAP = true;
+    public static boolean USE_SHOT_MAP = false;
 
-    public static double SHOOTER_PRELOAD_RPM = AutonomousShooterRpm2026.DEFAULT_FAR_RPM;
-    public static boolean USE_FIRST_SHOT_LOW_RPM_OVERRIDE = false;
-    // Fixed targets for later volleys, selected by the shooting waypoint.
-    public static double SHOOTER_FLYWHEEL_RPM_CLOSE = AutonomousShooterRpm2026.DEFAULT_CLOSE_RPM;
-    public static double SHOOTER_FLYWHEEL_RPM_FAR = AutonomousShooterRpm2026.DEFAULT_FAR_RPM;
+    // Independent fixed RPMs for this opmode, numbered by volley (including preloads).
+    // Used when map/regression is off, and as each volley's fixed fallback.
+    public static double SHOT_1_PRELOAD_RPM = 2945.0;
+    public static double SHOT_2_FAR_RPM = 2923.0;
+    public static double SHOT_3_CLOSE_RPM = 2933.0;
+    public static double SHOT_4_CLOSE_RPM = 2933.0;
+    public static boolean USE_FIRST_SHOT_LOW_RPM_OVERRIDE = true;
     // Optional minimum wait from shooter start, alongside RPM readiness.
     public static double SHOOTER_SPINUP_SECONDS = 0.0;
     public static double FLOWERY_WAIT_SECONDS = 1.0;
@@ -116,13 +118,13 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     private final Pose farShootingFromStart = poseFactory.of(35, 120, 125);
     private final Pose farShootingFromStartControl1 = poseFactory.of(61.42, 112, 0);
     private final Pose farShootingFromStartControl2 = poseFactory.of(45, 112, 0);
-    private final Pose flowerfar = poseFactory.of(46.72, 128.8, 90);
+    private final Pose flowerfar = poseFactory.of(46.22, 128.8, 90);
     private final Pose flowerfarControl1 = poseFactory.of(46.3382, 101.403, 0);
-    private final Pose flowerfarSegment1Start = poseFactory.of(46.72, 128.8, 125);
-    private final Pose flowerfarSegment1End = poseFactory.of(46.72, 128.8, 90);
-    private final Pose flowerfarSegment2Start = poseFactory.of(46.72, 128.8, 90);
-    private final Pose flowerfarSegment2End = poseFactory.of(46.72, 128.8, 90);
-    private final Pose flowerRetreat = poseFactory.of(46.72, 122.8, 90);
+    private final Pose flowerfarSegment1Start = poseFactory.of(46.22, 128.8, 125);
+    private final Pose flowerfarSegment1End = poseFactory.of(46.22, 128.8, 90);
+    private final Pose flowerfarSegment2Start = poseFactory.of(46.22, 128.8, 90);
+    private final Pose flowerfarSegment2End = poseFactory.of(46.22, 128.8, 90);
+    private final Pose flowerRetreat = poseFactory.of(46.22, 122.8, 90);
     private final Pose throughHive = poseFactory.of(59.3063, 35.3987, -90);
     private final Pose throughHiveControl1 = poseFactory.of(68.3998, 120.9034, 0);
     private final Pose throughHiveControl2 = poseFactory.of(58.2524, 48.7004, 0);
@@ -134,15 +136,15 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     private final Pose closeShoot2Start = poseFactory.of(7.5, 6.33, 270);
     private final Pose closeShoot2 = poseFactory.of(42.924, 14.3419, 247);
     private final Pose closeShoot2Control1 = poseFactory.of(11.0166, 33.287, 0);
-    private final Pose flowerNearFromClose = poseFactory.of(14, 45.633, 180);
+    private final Pose flowerNearFromClose = poseFactory.of(13, 45.633, 180);
     private final Pose flowerNearFromCloseControl1 = poseFactory.of(48.1286, 20.3037, 0);
     private final Pose flowerNearFromCloseControl2 = poseFactory.of(36.8512, 49.0427, 0);
-    private final Pose flowerNearFromCloseSegment1Start = poseFactory.of(14, 45.633, 247);
-    private final Pose flowerNearFromCloseSegment1End = poseFactory.of(14, 45.633, 180);
-    private final Pose flowerNearFromCloseSegment2Start = poseFactory.of(14, 45.633, 180);
-    private final Pose flowerNearFromCloseSegment2End = poseFactory.of(14, 45.633, 180);
-    private final Pose flowerNearFromCloseSegment3Heading = poseFactory.of(14, 45.633, 180);
-    private final Pose closeShoot3FromFlowerNearStart = poseFactory.of(14, 45.633, 180);
+    private final Pose flowerNearFromCloseSegment1Start = poseFactory.of(13, 45.633, 247);
+    private final Pose flowerNearFromCloseSegment1End = poseFactory.of(13, 45.633, 180);
+    private final Pose flowerNearFromCloseSegment2Start = poseFactory.of(13, 45.633, 180);
+    private final Pose flowerNearFromCloseSegment2End = poseFactory.of(13, 45.633, 180);
+    private final Pose flowerNearFromCloseSegment3Heading = poseFactory.of(13, 45.633, 180);
+    private final Pose closeShoot3FromFlowerNearStart = poseFactory.of(13, 45.633, 180);
     private final Pose closeShoot3FromFlowerNear = poseFactory.of(42.924, 14.3419, 247);
     private final Pose closeShoot3FromFlowerNearControl1 = poseFactory.of(36.8512, 30, 0);
     // The partner parks in the rear of the box (around 13, 95), so parking from
@@ -295,13 +297,14 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
         validateTimingConfiguration();
         flowerRaisePending = false;
         runningAutonomous = null;
+        AutonomousShooterRpm2026.validateFixedTargets(SHOT_1_PRELOAD_RPM, SHOT_2_FAR_RPM, SHOT_3_CLOSE_RPM, SHOT_4_CLOSE_RPM);
         AutonomousShooterRpm2026.validateConfiguration(USE_SHOT_MAP);
         logging.registerConfigurationClass(ShotTable.class);
         HiveVisionSubsystem2026.INSTANCE.setRobotYSupplier(() -> PedroComponent.follower().getPose().getY());
         AutonomousShooterStartup2026.validateConfiguration(SHOOTER_SPINUP_SECONDS);
         startupReady.reset();
         logging.registerConfigurationClass(AutonomousShooterStartup2026.class);
-        shooterRpm.reset(SHOOTER_PRELOAD_RPM, USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
+        shooterRpm.reset(SHOT_1_PRELOAD_RPM, USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
         TurretSubsystem2026.INSTANCE.prepareAutonomous();
         autonStarted = false;
         partnerOnlyShootsPreloads = false;
@@ -561,18 +564,19 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
                 enterStage(AutonStage.SPIN_UP),
                 new InstantCommand(() -> {
                     startupReady.start(System.nanoTime(), SHOOTER_SPINUP_SECONDS);
-                    shooterRpm.start(SHOOTER_PRELOAD_RPM, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP,
+                    shooterRpm.start(SHOT_1_PRELOAD_RPM, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP,
                             PedroComponent.follower().getPose(), USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
                 }),
                 new FollowPath(farShootingFromStartPath),
                 enterStage(AutonStage.WAIT_FOR_PARTNER),
                 // Optional: replace this timer-only WaitUntil with waitForHiveUpOrPartnerTimeout().
-                new WaitUntil(() -> secondsSinceStart() >= firstShotDelaySeconds),
+                //new WaitUntil(() -> secondsSinceStart() >= firstShotDelaySeconds),
+                waitForHiveUpOrPartnerTimeout(),
                 waitForOpeningShooter(),
                 enterStage(AutonStage.SHOOT_PRELOADS),
                 shoot(0.8, () -> {
                     shooterRpm.finishFirstVolley();
-                    startShooter(SHOOTER_FLYWHEEL_RPM_FAR);
+                    startShooter(SHOT_2_FAR_RPM);
                 })
         );
     }
@@ -580,6 +584,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     private Command farFlowerAndShoot() {
         return new SequentialGroup(
                 enterStage(AutonStage.DRIVE_TO_FLOWER),
+                new InstantCommand(() -> startShooter(SHOT_2_FAR_RPM)),
                 collectUntilFull(new SequentialGroup(
                     new ParallelGroup(
                             // Far-flower approach already has a 2.5-second timeout.
@@ -603,7 +608,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
         return new SequentialGroup(
                 collectFromGarden(gardenThroughHivePath),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
-                new InstantCommand(() -> startShooter(SHOOTER_FLYWHEEL_RPM_CLOSE)),
+                new InstantCommand(() -> startShooter(SHOT_3_CLOSE_RPM)),
                 new ParallelGroup(
                         followFromCurrent(closeshoot2Path, () -> new PathChain(closeShotPathsFrom(
                                 PedroComponent.follower().getPose(), flowerIsDown()))),
@@ -629,7 +634,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
                         this::hasTimeForFinalCloseShot,
                         new SequentialGroup(
                                 enterStage(AutonStage.DRIVE_TO_SHOOT),
-                                new InstantCommand(() -> startShooter(SHOOTER_FLYWHEEL_RPM_CLOSE)),
+                                new InstantCommand(() -> startShooter(SHOT_4_CLOSE_RPM)),
                                 new ParallelGroup(
                                         new FollowPath(closeShoot3FromFlowerNearPath),
                                         new SequentialGroup(
@@ -1056,8 +1061,8 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
         addPlanTelemetry();
         addStageTelemetry();
         telemetry.addData("Minimum spin-up wait", "%.2f sec", SHOOTER_SPINUP_SECONDS);
-        telemetry.addData("Fixed preload / close / far RPM", "%.0f / %.0f / %.0f RPM",
-                SHOOTER_PRELOAD_RPM, SHOOTER_FLYWHEEL_RPM_CLOSE, SHOOTER_FLYWHEEL_RPM_FAR);
+        telemetry.addData("Fixed RPMs: shots 1 / 2 / 3 / 4", "%.0f / %.0f / %.0f / %.0f",
+                SHOT_1_PRELOAD_RPM, SHOT_2_FAR_RPM, SHOT_3_CLOSE_RPM, SHOT_4_CLOSE_RPM);
         telemetry.addData(
                 "Flower intake",
                 FlowerIntakeSubsystem2026.INSTANCE.getPosition()

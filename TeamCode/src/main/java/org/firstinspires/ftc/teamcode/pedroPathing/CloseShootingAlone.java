@@ -56,13 +56,16 @@ public class CloseShootingAlone extends NextFTCOpMode {
     public static boolean USE_DISTANCE_BASED_RPM = false;
     // Shared TeleOp RPM/feed map takes priority over regression; independent of ShotTable.ENABLED.
     public static boolean USE_SHOT_MAP = false;
-    // Hold Low RPM through preload spin-up and the full first volley, even in regression mode.
+    // Hold this opmode's preload RPM through spin-up and the first volley, even in regression mode.
     public static boolean USE_FIRST_SHOT_LOW_RPM_OVERRIDE = true;
 
-    // Fixed targets for later volleys, selected by the shooting waypoint.
-    public static double SHOOTER_FLYWHEEL_RPM_CLOSE = AutonomousShooterRpm2026.DEFAULT_CLOSE_RPM;
-    public static double SHOOTER_FLYWHEEL_RPM_FAR = AutonomousShooterRpm2026.DEFAULT_FAR_RPM;
-    public static double SHOOTER_FLYWHEEL_RPM_Low = AutonomousShooterRpm2026.DEFAULT_LOW_RPM;
+    // Independent fixed RPMs for this opmode, numbered by volley (including preloads).
+    // Used when map/regression is off, and as each volley's fixed fallback.
+    public static double SHOT_1_PRELOAD_RPM = 2941.0;
+    public static double SHOT_2_FAR_RPM = 2945.0;
+    public static double SHOT_3_FAR_RPM = 2945.0;
+    public static double SHOT_4_FAR_RPM = 2945.0;
+    public static double SHOT_4_CLOSE_RPM = 2933.0;
     // Optional minimum wait from shooter start, alongside RPM readiness.
     public static double SHOOTER_SPINUP_SECONDS = 0.0;
     public static double FLOWERY_WAIT_SECONDS = 1.0;
@@ -222,13 +225,14 @@ public class CloseShootingAlone extends NextFTCOpMode {
     @Override
     public void onInit() {
         autonHandoff.reset();
+        AutonomousShooterRpm2026.validateFixedTargets(SHOT_1_PRELOAD_RPM, SHOT_2_FAR_RPM, SHOT_3_FAR_RPM, SHOT_4_FAR_RPM, SHOT_4_CLOSE_RPM);
         AutonomousShooterRpm2026.validateConfiguration(USE_SHOT_MAP);
         logging.registerConfigurationClass(ShotTable.class);
         HiveVisionSubsystem2026.INSTANCE.setRobotYSupplier(() -> PedroComponent.follower().getPose().getY());
         AutonomousShooterStartup2026.validateConfiguration(SHOOTER_SPINUP_SECONDS);
         startupReady.reset();
         logging.registerConfigurationClass(AutonomousShooterStartup2026.class);
-        shooterRpm.reset(SHOOTER_FLYWHEEL_RPM_Low, USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
+        shooterRpm.reset(SHOT_1_PRELOAD_RPM, USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
         TurretSubsystem2026.INSTANCE.prepareAutonomous();
         autonStarted = false;
         shootGardenBallsFromFar = false;
@@ -589,7 +593,7 @@ public class CloseShootingAlone extends NextFTCOpMode {
                 new InstantCommand(() -> {
                     startupReady.start(System.nanoTime(), SHOOTER_SPINUP_SECONDS);
                     shooterRpm.start(
-                            SHOOTER_FLYWHEEL_RPM_Low,
+                            SHOT_1_PRELOAD_RPM,
                             USE_DISTANCE_BASED_RPM, USE_SHOT_MAP,
                             PedroComponent.follower().getPose(),
                             USE_FIRST_SHOT_LOW_RPM_OVERRIDE
@@ -614,7 +618,7 @@ public class CloseShootingAlone extends NextFTCOpMode {
                 )),
                 new InstantCommand(() ->
                         startShooter(
-                                SHOOTER_FLYWHEEL_RPM_FAR
+                                SHOT_2_FAR_RPM
                         )
                 ),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
@@ -642,6 +646,7 @@ public class CloseShootingAlone extends NextFTCOpMode {
                     new Delay( FLOWERY_WAIT_SECONDS)
                 )),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
+                new InstantCommand(() -> startShooter(SHOT_3_FAR_RPM)),
                 new ParallelGroup(
                         pathFollowingToShootingFar2(),
                         new SequentialGroup(
@@ -666,7 +671,7 @@ public class CloseShootingAlone extends NextFTCOpMode {
                     new Delay(2.0)
                 )),
                 new InstantCommand(() -> startShooter(shootGardenBallsFromFar
-                        ? SHOOTER_FLYWHEEL_RPM_FAR : SHOOTER_FLYWHEEL_RPM_CLOSE)),
+                        ? SHOT_4_FAR_RPM : SHOT_4_CLOSE_RPM)),
                 shootGardenBallsFromFar
                         ? pathFollowingToShootingFar3()
                         : pathFollowingCloseShoot2(),
@@ -768,13 +773,10 @@ public class CloseShootingAlone extends NextFTCOpMode {
                         ? "Favorite fruit: Blueberries!!! (Blue)"
                         : "Favorite fruit: Raspberries!!! (Red)"
         );
-        telemetry.addData(
-                "Fixed preload / close / far RPM",
-                "%.0f / %.0f / %.0f RPM",
-                SHOOTER_FLYWHEEL_RPM_Low,
-                SHOOTER_FLYWHEEL_RPM_CLOSE,
-                SHOOTER_FLYWHEEL_RPM_FAR
-        );
+        telemetry.addData("Fixed RPMs: shots 1 / 2 / 3", "%.0f / %.0f / %.0f",
+                SHOT_1_PRELOAD_RPM, SHOT_2_FAR_RPM, SHOT_3_FAR_RPM);
+        telemetry.addData("Fixed RPMs: shot 4 FAR / CLOSE", "%.0f / %.0f",
+                SHOT_4_FAR_RPM, SHOT_4_CLOSE_RPM);
         telemetry.addData("Minimum spin-up wait", "%.2f sec", SHOOTER_SPINUP_SECONDS);
         telemetry.addData(
                 "Flower intake",

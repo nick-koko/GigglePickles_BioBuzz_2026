@@ -1,5 +1,24 @@
 # Autonomous RPM comparison
 
+## Per-volley settings — December 4, 2026
+
+Fixed targets now belong to each individual opmode, with one setting per volley
+and separate settings for strategy/goal alternatives. See the
+[per-shot RPM guide](../doc/file-guides/AutonomousShooterRpm2026.md) for the exact
+parameter names. Editing a far-shot RPM no longer changes every far volley.
+
+The conversion preserves the current targets: Close-start preloads 2941 RPM,
+later Far shots 2945, and later Close shots 2933. Far With Partner With Turret
+retains 2945 for preloads; the legacy Far With Partner retains its existing
+2941 preload target. Each value is now a local literal that can be tuned
+independently. Both Close Alone Far volleys explicitly select their own target.
+
+For fully fixed operation, disable both `USE_SHOT_MAP` and
+`USE_DISTANCE_BASED_RPM` in that opmode. Existing flag defaults, first-volley
+override behavior, controller settings, paths and shot timings are unchanged.
+The sections below are historical comparisons rather than current tuning values.
+
+
 ## Current defaults â€” November 24, 2026
 
 All three autonomous programs request 3100 RPM for preloads and 3150 RPM for

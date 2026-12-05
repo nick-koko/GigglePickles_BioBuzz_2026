@@ -12,6 +12,8 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import org.firstinspires.ftc.teamcode.GlobalRobotData;
 import org.firstinspires.ftc.teamcode.subsystems.shot.ShotTable;
 import org.firstinspires.ftc.teamcode.util.AutonomousHandoff2026;
+import org.firstinspires.ftc.teamcode.util.HiveTipDecision2026;
+import org.firstinspires.ftc.teamcode.util.HiveFaceHistory2026.Face;
 import org.firstinspires.ftc.teamcode.logging.RobotLogging2026;
 import org.firstinspires.ftc.teamcode.subsystems.AutonomousShooterRpm2026;
 import org.firstinspires.ftc.teamcode.subsystems.AutonomousShotCoordinator2026;
@@ -41,7 +43,10 @@ import dev.nextftc.extensions.pedro.PedroComponent;
 import dev.nextftc.ftc.NextFTCOpMode;
 import dev.nextftc.ftc.components.BulkReadComponent;
 
-/** Garden-first close autonomous with a rear-zero tracking turret. */
+/**
+ * Garden-first close autonomous with a rear-zero tracking turret.
+ * Owner: BioBuzz autonomous/pathing. Guide: doc/file-guides/CloseShootingAloneWithTurret.md.
+ */
 @Configurable
 @Autonomous(name = "Start Close Alone With Turret", group = "Comp")
 public class CloseShootingAloneWithTurret extends NextFTCOpMode {
@@ -54,18 +59,24 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     public static double GARDEN_BACKUP_POWER = 0.5;
     public static double GARDEN_BACKUP_TIMEOUT_SECONDS = 1.0;
     public static double GARDEN_RETURN_TIMEOUT_SECONDS = 1.5;
+    public static boolean DEFAULT_USE_LIMELIGHT = true;
+    // Starts after the second FAR volley (third volley overall) finishes feeding.
+    public static double LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS = 4.0;
 
     // False preserves the tested fixed targets. True follows TeleOp's live regression/targets.
     public static boolean USE_DISTANCE_BASED_RPM = false;
     // Shared TeleOp RPM/feed map takes priority over regression; independent of ShotTable.ENABLED.
-    public static boolean USE_SHOT_MAP = true;
-    // Hold Low RPM through preload spin-up and the full first volley, even in regression mode.
+    public static boolean USE_SHOT_MAP = false;
+    // Hold this opmode's preload RPM through spin-up and the first volley, even in regression mode.
     public static boolean USE_FIRST_SHOT_LOW_RPM_OVERRIDE = true;
 
-    // Fixed targets for later volleys, selected by the shooting waypoint.
-    public static double SHOOTER_FLYWHEEL_RPM_CLOSE = AutonomousShooterRpm2026.DEFAULT_CLOSE_RPM;
-    public static double SHOOTER_FLYWHEEL_RPM_FAR = AutonomousShooterRpm2026.DEFAULT_FAR_RPM;
-    public static double SHOOTER_FLYWHEEL_RPM_Low = 2986.7892006054585; // Fixed preload: last explicit 2961.7892006054585 +25 RPM.
+    // Independent fixed RPMs for this opmode, numbered by volley (including preloads).
+    // Used when map/regression is off, and as each volley's fixed fallback.
+    public static double SHOT_1_PRELOAD_RPM = 2985.0;
+    public static double SHOT_2_FAR_RPM = 2945.0;
+    public static double SHOT_3_FAR_RPM = 2945.0;
+    public static double SHOT_4_FAR_RPM = 2945.0;
+    public static double SHOT_4_CLOSE_RPM = 2933.0;
     // Optional minimum wait from shooter start, alongside RPM readiness.
     public static double SHOOTER_SPINUP_SECONDS = 0.0;
     public static double FLOWERY_WAIT_SECONDS = 1.0;
@@ -144,6 +155,15 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     public Path parking() {
         return Paths.curve(parkingStart, parkingControl1, parking).linear(parkingStart, parking);
     }
+
+    // Reverse the existing far-to-near corridor to shoot the last flower balls at FAR.
+    public Path farShootingFromNearFlower() {
+        return Paths.curve(flowerNearFromFar, flowerNearFromFarControl2, flowerNearFromFarControl1, farShootingFromFlower).linear(flowerNearFromFar, farShootingFromFlower);
+    }
+
+    public Path parkingFromFar() {
+        return Paths.line(farShootingFromFlower, parking).linear(farShootingFromFlower, parking);
+    }
     // Six inches backward from the new garden pickup: intake faces -Y.
     private final Pose gardenBackup = poseFactory.of(7.5532, 13.3203, 270);
 
@@ -157,7 +177,12 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
 
     private PathChain gardenPath, gardenBackupPath, gardenReturnPath, gardenToFarPath;
     private PathChain flowerFarPath, farReturnPath, flowerNearPath, closeReturnPath, parkingPath;
+    private PathChain lastFarReturnPath, parkingFromFarPath;
     private long turretAimWaitStartedNanos;
+    private boolean useLimelight = DEFAULT_USE_LIMELIGHT;
+    // D-pad up/down selects this manually only while Limelight decisions are disabled.
+    private boolean shootLastBallsFromFar = true;
+    private final HiveTipDecision2026 lastShotHiveDecision = new HiveTipDecision2026();
 
     private boolean autonStarted;
     private int loggedHiveStateChanges;
@@ -170,6 +195,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         DRIVE_TO_FLOWER,
         COLLECT,
         DRIVE_TO_SHOOT,
+        CHECK_FAR_HIVE_TIP,
         SHOOT,
         PARK,
         DONE
@@ -200,9 +226,11 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     @Override
     public void onInit() {
         autonHandoff.reset();
-        if (USE_FIRST_SHOT_LOW_RPM_OVERRIDE && (!Double.isFinite(SHOOTER_FLYWHEEL_RPM_Low)
-                || SHOOTER_FLYWHEEL_RPM_Low <= 0))
-            throw new IllegalArgumentException("Fixed preload RPM must be finite and positive");
+        HiveTipDecision2026.validateTimeout(LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS);
+        lastShotHiveDecision.reset();
+        useLimelight = DEFAULT_USE_LIMELIGHT;
+        shootLastBallsFromFar = true;
+        AutonomousShooterRpm2026.validateFixedTargets(SHOT_1_PRELOAD_RPM, SHOT_2_FAR_RPM, SHOT_3_FAR_RPM, SHOT_4_FAR_RPM, SHOT_4_CLOSE_RPM);
         AutonomousShooterRpm2026.validateConfiguration(USE_SHOT_MAP);
         logging.registerConfigurationClass(ShotTable.class);
         HiveVisionSubsystem2026.INSTANCE.setRobotYSupplier(() -> PedroComponent.follower().getPose().getY());
@@ -216,7 +244,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         AutonomousShooterStartup2026.validateConfiguration(SHOOTER_SPINUP_SECONDS);
         startupReady.reset();
         logging.registerConfigurationClass(AutonomousShooterStartup2026.class);
-        shooterRpm.reset(SHOOTER_FLYWHEEL_RPM_Low, USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
+        shooterRpm.reset(SHOT_1_PRELOAD_RPM, USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
         TurretSubsystem2026.INSTANCE.prepareAutonomous();
         autonStarted = false;
         autonStage = AutonStage.READY;
@@ -251,6 +279,8 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         flowerNearPath = PedroComponent.follower().pathBuilder().addPath(flowerNearFromFar()).build();
         closeReturnPath = PedroComponent.follower().pathBuilder().addPath(closeShootingFromFlower()).build();
         parkingPath = PedroComponent.follower().pathBuilder().addPath(parking()).build();
+        lastFarReturnPath = PedroComponent.follower().pathBuilder().addPath(farShootingFromNearFlower()).build();
+        parkingFromFarPath = PedroComponent.follower().pathBuilder().addPath(parkingFromFar()).build();
     }
 
     /**
@@ -408,7 +438,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 enterStage(AutonStage.SPIN_UP),
                 new InstantCommand(() -> {
                     startupReady.start(System.nanoTime(), SHOOTER_SPINUP_SECONDS);
-                    shooterRpm.start(SHOOTER_FLYWHEEL_RPM_Low, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP,
+                    shooterRpm.start(SHOT_1_PRELOAD_RPM, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP,
                             PedroComponent.follower().getPose(), USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
                 }),
                 // Turret aiming runs in onUpdate while the stationary shooter spins up.
@@ -418,7 +448,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
 
                 collectFromGarden(),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
-                new InstantCommand(() -> startShooter(SHOOTER_FLYWHEEL_RPM_FAR)),
+                new InstantCommand(() -> startShooter(SHOT_2_FAR_RPM)),
                 new FollowPath(gardenToFarPath),
                 enterStage(AutonStage.SHOOT),
                 shoot(0.8),
@@ -426,28 +456,94 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 enterStage(AutonStage.DRIVE_TO_FLOWER),
                 collectFlower(flowerFarPath, 2.5),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
+                new InstantCommand(() -> startShooter(SHOT_3_FAR_RPM)),
                 returnFromFlower(farReturnPath),
                 new Delay(0.75),
                 enterStage(AutonStage.SHOOT),
                 shoot(0.8),
 
+                // Second FAR volley (third overall): finish feeding, then observe the FAR face.
+                // Manual mode skips this wait and retains the D-pad up/down choice.
+                waitForFarHiveTipOrTimeout(),
                 enterStage(AutonStage.DRIVE_TO_FLOWER),
                 // TODO: Add a timeout for the near-flower approach from the far shooting spot.
                 collectFlower(flowerNearPath, Double.POSITIVE_INFINITY),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
-                new InstantCommand(() -> startShooter(SHOOTER_FLYWHEEL_RPM_CLOSE)),
-                returnFromFlower(closeReturnPath),
+                new InstantCommand(() -> startShooter(shootLastBallsFromFar
+                        ? SHOT_4_FAR_RPM : SHOT_4_CLOSE_RPM)),
+                new IfElseCommand(() -> shootLastBallsFromFar,
+                        returnFromFlower(lastFarReturnPath), returnFromFlower(closeReturnPath)),
                 new Delay(0.75),
                 enterStage(AutonStage.SHOOT),
                 shoot(0.8),
 
                 enterStage(AutonStage.PARK),
-                new FollowPath(parkingPath),
+                new IfElseCommand(() -> shootLastBallsFromFar,
+                        new FollowPath(parkingFromFarPath), new FollowPath(parkingPath)),
                 new WaitUntil(() -> !shotSequence.isActive()),
                 new InstantCommand(() -> ShooterSubsystem2026.INSTANCE.stop()),
                 new InstantCommand(() -> IntakeWithSensorsSubsystem2026.INSTANCE.stopIntake()),
                 enterStage(AutonStage.DONE)
         );
+    }
+
+    /**
+     * Limelight decision for the final volley, made while still at the FAR shooting spot.
+     * A fresh debounced DOWN releases early to CLOSE; UP or UNKNOWN at timeout selects FAR.
+     */
+    private Command waitForFarHiveTipOrTimeout() {
+        return new Command() {
+            private boolean done, observing;
+
+            @Override public void start() {
+                observing = false;
+                done = !useLimelight;
+                if (done) {
+                    logging.event("LAST_SHOT_ROUTE", "source=MANUAL shoot_last_from_far=" + shootLastBallsFromFar);
+                } else {
+                    autonStage = AutonStage.CHECK_FAR_HIVE_TIP;
+                    stageStartNanos = System.nanoTime();
+                    LEDControlSubsystem2026.INSTANCE.signalStageChange();
+                }
+            }
+
+            @Override public void update() {
+                if (done) return;
+                long now = System.nanoTime();
+                HiveVisionSubsystem2026 hive = HiveVisionSubsystem2026.INSTANCE;
+                if (!observing) {
+                    // The path can normally depart at 0.8 s, while feeding continues to 1.0 s.
+                    // Start the observation timeout only after that feed has finished.
+                    if (shotSequence.isActive()) return;
+                    lastShotHiveDecision.start(now, LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS);
+                    // Stationary at the shooting spot: missing tags can now confirm DOWN.
+                    hive.setClearHiveView(true);
+                    observing = true;
+                    logging.event("LAST_SHOT_HIVE_DECISION_START", lastShotHiveDecision.describe());
+                }
+                lastShotHiveDecision.update(now, HiveTipDecision2026.Observation.valueOf(
+                        hive.getCurrentConfirmedState(Face.FAR).name()));
+                if (lastShotHiveDecision.isFinished()) {
+                    shootLastBallsFromFar = lastShotHiveDecision.shouldShootLastFromFar();
+                    done = true;
+                    hive.setClearHiveView(false);
+                    logging.event("LAST_SHOT_ROUTE", "source=LIMELIGHT shoot_last_from_far="
+                            + shootLastBallsFromFar + " " + lastShotHiveDecision.describe() + " " + hive.describe());
+                }
+            }
+
+            @Override public boolean isDone() { return done; }
+
+            @Override public void stop(boolean interrupted) {
+                done = true;
+                if (!observing) return;
+                HiveVisionSubsystem2026.INSTANCE.setClearHiveView(false);
+                if (interrupted && lastShotHiveDecision.isWaiting()) {
+                    lastShotHiveDecision.cancel(System.nanoTime());
+                    logging.event("LAST_SHOT_HIVE_DECISION_CANCELLED", lastShotHiveDecision.describe());
+                }
+            }
+        }.named("Choose final shot after second far volley");
     }
 
     private Command collectFromGarden() {
@@ -563,8 +659,34 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         logging.event("HIVE_STATE", hive.describe());
     }
 
+    private void updatePlanSelections(boolean left, boolean right, boolean up, boolean down) {
+        if (left) {
+            if (useLimelight) shootLastBallsFromFar = true;
+            useLimelight = false;
+        } else if (right) {
+            useLimelight = true;
+        }
+        if (!useLimelight) {
+            if (up) shootLastBallsFromFar = true;
+            else if (down) shootLastBallsFromFar = false;
+        }
+    }
+
+    private void addPlanTelemetry() {
+        telemetry.addData("Limelight decision (dpad L=OFF / R=ON)", useLimelight ? "ON" : "OFF");
+        telemetry.addData("Last volley", useLimelight
+                ? "VISION: tipped DOWN -> CLOSE; UP/UNKNOWN at timeout -> FAR"
+                : shootLastBallsFromFar ? "FAR (dpad up)" : "CLOSE (dpad down)");
+        telemetry.addData("Hive tip timeout after far volley 2", "%.2f sec", LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS);
+        if (lastShotHiveDecision.getResult() != HiveTipDecision2026.Result.IDLE) {
+            telemetry.addData("Last-shot hive decision", lastShotHiveDecision.describe());
+            telemetry.addData("Selected final shot", shootLastBallsFromFar ? "FAR" : "CLOSE");
+        }
+    }
+
     @Override
     public void onWaitForStart() {
+        updatePlanSelections(gamepad1.dpad_left, gamepad1.dpad_right, gamepad1.dpad_up, gamepad1.dpad_down);
         if (gamepad1.x) {
             GlobalRobotData.allianceSide = GlobalRobotData.COLOR.BLUE;
         } else if (gamepad1.b) {
@@ -576,7 +698,8 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         Pose pose = PedroComponent.follower().getPose();
         shooterRpm.addTelemetry(telemetry, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose);
         addStageTelemetry();
-        telemetry.addData("Plan", "stationary close -> garden -> far -> far flower -> far -> close flower -> close -> park");
+        telemetry.addData("Plan", "stationary close -> garden -> far -> far flower -> far -> close flower -> selected final shot -> park");
+        addPlanTelemetry();
         telemetry.addLine("Hello Pickle of the robot");
         telemetry.addLine("This is an Mr. Todone Speaking,");
         telemetry.addLine("----------------------------------------------");
@@ -585,13 +708,10 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                         ? "Favorite fruit: Blueberries!!! (Blue)"
                         : "Favorite fruit: Raspberries!!! (Red)"
         );
-        telemetry.addData(
-                "Fixed preload / close / far RPM",
-                "%.0f / %.0f / %.0f RPM",
-                SHOOTER_FLYWHEEL_RPM_Low,
-                SHOOTER_FLYWHEEL_RPM_CLOSE,
-                SHOOTER_FLYWHEEL_RPM_FAR
-        );
+        telemetry.addData("Fixed RPMs: shots 1 / 2 / 3", "%.0f / %.0f / %.0f",
+                SHOT_1_PRELOAD_RPM, SHOT_2_FAR_RPM, SHOT_3_FAR_RPM);
+        telemetry.addData("Fixed RPMs: shot 4 FAR / CLOSE", "%.0f / %.0f",
+                SHOT_4_FAR_RPM, SHOT_4_CLOSE_RPM);
         telemetry.addData("Minimum spin-up wait", "%.2f sec", SHOOTER_SPINUP_SECONDS);
         telemetry.addData(
                 "Flower intake",
@@ -632,7 +752,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         autonomousShots.update();
         telemetry.addData("Opening shooter readiness", startupReady.getResult());
         logging.update(pose, PedroComponent.follower(), autonStage.name(),
-                "TURRET_GARDEN_FIRST",
+                "TURRET_GARDEN_FIRST;limelight=" + useLimelight + ";last_shot_far=" + shootLastBallsFromFar,
                 shooterRpm.getMode(USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose));
         logHiveStateChange();
         logging.addTelemetry(telemetry);
@@ -640,6 +760,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         addHiveTelemetry();
 
         addStageTelemetry();
+        addPlanTelemetry();
         telemetry.addData("Follower busy", PedroComponent.follower().isBusy());
         telemetry.addData("X", "%.2f in", pose.getX());
         telemetry.addData("Y", "%.2f in", pose.getY());
@@ -673,6 +794,11 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
 
     @Override
     public void onStop() {
+        HiveVisionSubsystem2026.INSTANCE.setClearHiveView(false);
+        if (lastShotHiveDecision.isWaiting()) {
+            lastShotHiveDecision.cancel(System.nanoTime());
+            logging.event("LAST_SHOT_HIVE_DECISION_CANCELLED", lastShotHiveDecision.describe());
+        }
         if (autonStarted) {
             autonHandoff.publish();
             logging.event("AUTON_HANDOFF", autonHandoff.describe());
