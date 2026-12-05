@@ -15,6 +15,7 @@ public final class ShotTable {
     public static AimPoint[] AIM_POINTS = {
             new AimPoint(17.315748319851135, 61.0), // 20261203_194657_143_66876fd4, volley 41
             new AimPoint(31.314010019377463, 61.0), // 20261203_194657_143_66876fd4, volley 158
+            new AimPoint(35.0, 59.0), //Added based off auton
             new AimPoint(43.154979315329726, 61.0), // 20261203_194018_557_16dca8d4, volley 26
             new AimPoint(43.70598740465059, 61.0), // 20261203_194657_143_66876fd4, volley 17
             new AimPoint(49.22470453217274, 61.0), // 20261203_194018_557_16dca8d4, volley 12
@@ -28,8 +29,11 @@ public final class ShotTable {
             new AimPoint(106.48594172920768, 58.0), // 20261203_194657_143_66876fd4, volley 135
     };
     public static Shot[] SHOTS = {
-            new Shot(47.01658474148242, 2895.0, 0.4, 0.5, 0.3), // 20261203_194657_143_66876fd4, volley 163; previous intake/transfer/feeder: 0.4, 0.5, 0.3; close-range RPM -15 (was 2956.0)
+            new Shot(43.82921, 2945.0, 0.4, 0.5, 0.3),
+            new Shot(47.01658474148242, 2895.0, 0.4, 0.5, 0.3),
+            new Shot(48.7468, 2933.3727, 0.4, 0.5, 0.3),// 20261203_194657_143_66876fd4, volley 163; previous intake/transfer/feeder: 0.4, 0.5, 0.3; close-range RPM -15 (was 2956.0
             new Shot(50.23695569672142, 2905.0, 0.4, 0.5, 0.3), // 20261203_194018_557_16dca8d4, volley 12; previous intake/transfer/feeder: 0.4, 0.4, 0.4; close-range RPM -15 (was 2900.0)
+            new Shot(51.5796, 2941.789, 0.4, 0.5, 0.3),
             new Shot(52.00866692038937, 2910.0, 0.4, 0.5, 0.3), // 20261203_194018_557_16dca8d4, volley 26; previous intake/transfer/feeder: 0.4, 0.35, 0.4; close-range RPM -15 (was 2925.0)
             new Shot(52.5671627984864, 2933.0, 0.4, 0.5, 0.3), // 20261203_194657_143_66876fd4, volley 158; previous intake/transfer/feeder: 0.4, 0.5, 0.3; close-range RPM -15 (was 2976.0)
             new Shot(52.662750875155886, 2935.0, 0.4, 0.5, 0.3), // 20261203_194657_143_66876fd4, volley 98; previous intake/transfer/feeder: 0.4, 0.5, 0.3; close-range RPM -15 (was 2945.0)
