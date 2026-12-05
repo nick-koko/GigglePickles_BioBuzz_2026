@@ -458,7 +458,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
                 new InstantCommand(() -> startShooter(SHOT_3_FAR_RPM)),
                 returnFromFlower(farReturnPath),
-                new Delay(0.75),
+                //new Delay(0.75),
                 enterStage(AutonStage.SHOOT),
                 shoot(0.8),
 
@@ -473,7 +473,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                         ? SHOT_4_FAR_RPM : SHOT_4_CLOSE_RPM)),
                 new IfElseCommand(() -> shootLastBallsFromFar,
                         returnFromFlower(lastFarReturnPath), returnFromFlower(closeReturnPath)),
-                new Delay(0.75),
+                //new Delay(0.75),
                 enterStage(AutonStage.SHOOT),
                 shoot(0.8),
 
