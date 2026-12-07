@@ -14,6 +14,7 @@ public final class HiveUpWait2026 {
     private double timeoutSeconds, settleSeconds, continuousUpSeconds;
     private double graceDeadlineSeconds = Double.NaN;
     private boolean visionEnabled, sawConfirmedUp;
+    private boolean snapshotCheck;
 
     public static void validateSettings(double timeoutSeconds, double settleSeconds) {
         if (!Double.isFinite(timeoutSeconds) || timeoutSeconds < 0
@@ -29,6 +30,7 @@ public final class HiveUpWait2026 {
         timeoutSeconds = settleSeconds = continuousUpSeconds = 0;
         graceDeadlineSeconds = Double.NaN;
         visionEnabled = sawConfirmedUp = false;
+        snapshotCheck = false;
     }
 
     /** The reference can precede command entry: Play, a completed feed, or another chosen event. */
@@ -44,6 +46,17 @@ public final class HiveUpWait2026 {
         visionEnabled = useVision;
     }
 
+    /** Local positive-UP check with a hard timeout; fresh continuous approach evidence can qualify. */
+    public void startSnapshotCheck(long now, double timeout, double settle) {
+        startDeadlineCheck(now, now, timeout, settle);
+    }
+
+    /** Hard deadline measured from Play or another existing anchor, without late-UP grace. */
+    public void startDeadlineCheck(long now, long reference, double timeout, double settle) {
+        start(now, reference, timeout, settle, true);
+        snapshotCheck = true;
+    }
+
     /**
      * upSince is zero without currently fresh, continuously confirmed UP evidence for this face.
      * It may precede command entry, allowing settled evidence gathered during the approach.
@@ -55,8 +68,19 @@ public final class HiveUpWait2026 {
         lastObservation = java.util.Objects.requireNonNull(observation, "Hive wait observation is required");
         boolean confirmedUp = observation == Observation.UP && upSince != 0L && upSince <= now;
         if (observation == Observation.UP && !confirmedUp) lastObservation = Observation.UNKNOWN;
-        continuousUpSeconds = confirmedUp ? (now - Math.max(referenceNanos, upSince)) / 1e9 : 0;
+        continuousUpSeconds = confirmedUp
+                ? (now - (snapshotCheck ? upSince : Math.max(referenceNanos, upSince))) / 1e9 : 0;
         sawConfirmedUp |= confirmedUp;
+
+        if (snapshotCheck) {
+            // A late loop cannot extend the window for UP that settled only after its deadline.
+            double settledAt = confirmedUp ? (upSince - referenceNanos) / 1e9 + settleSeconds
+                    : Double.POSITIVE_INFINITY;
+            if (confirmedUp && continuousUpSeconds >= settleSeconds && settledAt <= timeoutSeconds)
+                result = Result.VISION_UP_SETTLED;
+            else if (getReferenceElapsedSeconds() >= timeoutSeconds) result = Result.TIMED_OUT;
+            return;
+        }
 
         if (visionEnabled && confirmedUp) {
             if (continuousUpSeconds >= settleSeconds) {
@@ -93,6 +117,7 @@ public final class HiveUpWait2026 {
         return "result=" + result + " observation=" + lastObservation + " vision_enabled=" + visionEnabled
                 + " reference_elapsed_s=" + getReferenceElapsedSeconds() + " wait_elapsed_s=" + getWaitElapsedSeconds()
                 + " timeout_s=" + timeoutSeconds + " settle_s=" + settleSeconds
-                + " confirmed_up_s=" + continuousUpSeconds + " saw_confirmed_up=" + sawConfirmedUp;
+                + " confirmed_up_s=" + continuousUpSeconds + " saw_confirmed_up=" + sawConfirmedUp
+                + " hard_deadline=" + snapshotCheck;
     }
 }

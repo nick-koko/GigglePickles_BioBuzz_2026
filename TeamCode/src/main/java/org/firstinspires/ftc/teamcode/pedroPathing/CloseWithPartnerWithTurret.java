@@ -46,15 +46,8 @@ import dev.nextftc.ftc.components.BulkReadComponent;
  * Close-side partner strategies with a rear-zero tracking turret.
  * Owner: BioBuzz autonomous/pathing. File guide: doc/file-guides/CloseWithPartnerWithTurret.md.
  *
- * <p>Init selection on gamepad 1:</p>
- * <ul>
- *     <li>Dpad up: help shoot far. Close preloads, garden, far shot,
- *     near flower, close shot, park.</li>
- *     <li>Dpad down: trust partner. Close preloads, garden, close shot after
- *     the selected delay since the preloads were shot, near flower, close
- *     shot (skipped if it is too late), park.</li>
- *     <li>Dpad left/right: partner delay, 1 second per press.</li>
- * </ul>
+ * <p>Vision mode automatically waits for CLOSE UP, or helps FAR at the deadline after Play.</p>
+ * <p>With vision disabled: D-pad up/down selects help/trust, left/right adjusts the preload-relative delay.</p>
  */
 @Configurable
 @Autonomous(name = "Start Close With Partner With Turret", group = "Comp")
@@ -89,16 +82,17 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
     public static double GARDEN_BACKUP_TIMEOUT_SECONDS = 1.0;
     public static double GARDEN_RETURN_TIMEOUT_SECONDS = 1.5;
 
-    public static double DEFAULT_PARTNER_DELAY_SECONDS = 10.0;
+    public static double DEFAULT_PARTNER_DELAY_SECONDS = 17.0;
     public static double PARTNER_DELAY_STEP_SECONDS = 1.0;
     public static double MAX_PARTNER_DELAY_SECONDS = 25.0;
-    // These apply only if waitForHiveUpOrPartnerTimeout() is added to the sequence.
+    // Vision mode chooses CLOSE vs helping FAR during the run; manual mode uses the Init strategy.
+    public static double PARTNER_HELP_DEADLINE_SECONDS = 23.0;
     public static boolean USE_HIVE_VISION_WAIT = true;
     public static double HIVE_UP_SETTLE_SECONDS = 0.30;
 
     // After the near flower pickup (trust partner), the final close shot is
     // only attempted if fewer than this many seconds have passed since Start.
-    public static double LATEST_FINAL_CLOSE_SHOT_START_SECONDS = 21.0;
+    public static double LATEST_FINAL_CLOSE_SHOT_START_SECONDS = 25.0;
 
     public static double TURRET_AIM_MAX_WAIT_SECONDS = 0.75;
 
@@ -196,6 +190,19 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
         return Paths.curve(parkingStart, parkingControl1, parking).linear(parkingStart, parking);
     }
 
+    // After the automatic partner deadline, cross using the tested left-side corridor.
+    private final Pose closeToFarShootingControl1 = poseFactory.of(35, 20, 0);
+    private final Pose closeToFarShootingControl2 = poseFactory.of(35, 85, 0);
+
+    public Path closeToFarShooting() {
+        return Paths.curve(closeShoot2, closeToFarShootingControl1, closeToFarShootingControl2, farShooting)
+                .linear(closeShoot2, farShooting);
+    }
+
+    public Path parkingFromFar() {
+        return Paths.line(farShooting, parking).linear(farShooting, parking);
+    }
+
     public Path parkingFromFlowerNear() {
         return Paths.line(parkingFromFlowerNearStart, parkingFromFlowerNear).linear(parkingFromFlowerNearStart, parkingFromFlowerNear);
     }
@@ -204,6 +211,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
     // PEDRO VISUALIZER PATH FIELDS
     // -------------------------------------------------------------------------
     private PathChain gardenToFarPath;
+    private PathChain closeToFarPath, parkingFromFarPath;
     private PathChain flowerNearFromFarPath;
     private PathChain gardenintakeFromClosePath;
     private PathChain gardenBackupPath;
@@ -217,6 +225,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
     private boolean autonStarted;
     private int loggedHiveStateChanges;
     private boolean helpShootFar;
+    private boolean useVisionPlan = USE_HIVE_VISION_WAIT;
     private double partnerDelaySeconds;
     private boolean previousDpadLeft;
     private boolean previousDpadRight;
@@ -284,9 +293,11 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
         shooterRpm.reset(SHOT_1_PRELOAD_RPM, USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
         TurretSubsystem2026.INSTANCE.prepareAutonomous();
         autonStarted = false;
-        helpShootFar = true;
+        helpShootFar = false;
+        useVisionPlan = USE_HIVE_VISION_WAIT;
         partnerDelaySeconds = DEFAULT_PARTNER_DELAY_SECONDS;
         HiveUpWait2026.validateSettings(partnerDelaySeconds, HIVE_UP_SETTLE_SECONDS);
+        HiveUpWait2026.validateSettings(PARTNER_HELP_DEADLINE_SECONDS, HIVE_UP_SETTLE_SECONDS);
         partnerHiveWait.reset();
         previousDpadLeft = false;
         previousDpadRight = false;
@@ -311,6 +322,8 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
     }
 
     private void buildPaths() {
+        closeToFarPath = PedroComponent.follower().pathBuilder().addPath(closeToFarShooting()).build();
+        parkingFromFarPath = PedroComponent.follower().pathBuilder().addPath(parkingFromFar()).build();
         gardenToFarPath = PedroComponent.follower().pathBuilder()
                 .addPath(gardenToFarShooting())
                 .build();
@@ -506,8 +519,12 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
     private Command autonomousSequence() {
         return new SequentialGroup(
                 shootPreloads(),
-                helpShootFar ? helpShootFarSequence() : trustPartnerSequence()
+                useVisionPlan ? automaticPartnerSequence() : manualPartnerSequence()
         );
+    }
+
+    private Command manualPartnerSequence() {
+        return helpShootFar ? helpShootFarSequence() : trustPartnerSequence();
     }
 
     private Command parkFrom(PathChain parkPath) {
@@ -540,7 +557,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
                 shoot(0.8, () -> {
                     shooterRpm.finishFirstVolley();
                     firstVolleyDoneNanos = System.nanoTime();
-                    startShooter(helpShootFar
+                    startShooter(!useVisionPlan && helpShootFar
                             ? HELP_SHOT_2_FAR_RPM : TRUST_SHOT_2_CLOSE_RPM);
                 })
         );
@@ -580,16 +597,53 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
 
     private Command trustPartnerSequence() {
         return new SequentialGroup(
+                prepareClosePartnerShot(),
+                waitForHiveUpOrPartnerTimeout(),
+                closeAfterPartnerReadySequence()
+        );
+    }
+
+    private Command prepareClosePartnerShot() {
+        return new SequentialGroup(
                 collectFromGarden(gardenintakeFromClosePath),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
                 new InstantCommand(() -> startShooter(TRUST_SHOT_2_CLOSE_RPM)),
                 new FollowPath(closeshoot2Path),
                 new Delay(0.75),
-                enterStage(AutonStage.WAIT_FOR_PARTNER),
-                // Optional: replace this timer-only WaitUntil with waitForHiveUpOrPartnerTimeout().
-                //new WaitUntil(() ->
-                waitForHiveUpOrPartnerTimeout(),
-                //        secondsSinceFirstVolley() >= partnerDelaySeconds),
+                enterStage(AutonStage.WAIT_FOR_PARTNER)
+        );
+    }
+
+    private Command automaticPartnerSequence() {
+        return new SequentialGroup(
+                prepareClosePartnerShot(),
+                waitForPartnerUpOrHelpDeadline(),
+                new InstantCommand(() -> logging.event("PARTNER_STRATEGY_DECISION",
+                        "source=LIMELIGHT help_far=" + !partnerConfirmedUp()
+                                + " deadline_since_play_s=" + PARTNER_HELP_DEADLINE_SECONDS
+                                + " " + partnerHiveWait.describe())),
+                new IfElseCommand(this::partnerConfirmedUp,
+                        closeAfterPartnerReadySequence(), helpFarAfterDeadlineSequence())
+        );
+    }
+
+    private boolean partnerConfirmedUp() {
+        return partnerHiveWait.getResult() == HiveUpWait2026.Result.VISION_UP_SETTLED;
+    }
+
+    private Command helpFarAfterDeadlineSequence() {
+        return new SequentialGroup(
+                enterStage(AutonStage.DRIVE_TO_SHOOT),
+                new InstantCommand(() -> startShooter(HELP_SHOT_2_FAR_RPM)),
+                new FollowPath(closeToFarPath),
+                enterStage(AutonStage.SHOOT),
+                shoot(0.8),
+                parkFrom(parkingFromFarPath)
+        );
+    }
+
+    private Command closeAfterPartnerReadySequence() {
+        return new SequentialGroup(
                 enterStage(AutonStage.SHOOT),
                 shoot(0.8),
 
@@ -710,13 +764,20 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
                 TurretSubsystem2026.INSTANCE.isAimAligned());
     }
 
-    /** Optional drop-in for the Trust Partner wait. It reports why it ended; the sequence decides what follows. */
+    /** Legacy timer-only Trust Partner option, used only when vision mode is disabled. */
     private Command waitForHiveUpOrPartnerTimeout() {
         return HiveVisionSubsystem2026.INSTANCE.waitForUpOrTimeout(
-                "CLOSE_PARTNER_TIP_3", partnerHiveWait, Face.NEAR,
+                "CLOSE_PARTNER_MANUAL_TIMER", partnerHiveWait, Face.NEAR,
                 () -> firstVolleyDoneNanos, () -> partnerDelaySeconds,
-                () -> HIVE_UP_SETTLE_SECONDS, () -> USE_HIVE_VISION_WAIT,
-                logging::event);
+                () -> HIVE_UP_SETTLE_SECONDS, () -> false, logging::event);
+    }
+
+    /** Camera positive-UP evidence wins only when settled by the absolute deadline since Play. */
+    private Command waitForPartnerUpOrHelpDeadline() {
+        return HiveVisionSubsystem2026.INSTANCE.waitForUpOrDeadline(
+                "CLOSE_PARTNER_AUTO_HELP", partnerHiveWait, Face.NEAR,
+                () -> startPressedNanos, () -> PARTNER_HELP_DEADLINE_SECONDS,
+                () -> HIVE_UP_SETTLE_SECONDS, logging::event);
     }
 
     private double secondsSinceFirstVolley() {
@@ -752,26 +813,17 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
     }
 
     private void addPlanTelemetry() {
-        telemetry.addData(
-                "Plan",
-                helpShootFar
-                        ? "HELP FAR (dpad up): garden -> far shot -> near flower -> close shot"
-                        : "TRUST PARTNER (dpad down): garden -> close shot -> near flower -> close shot"
-        );
-        telemetry.addData(
-                "Partner delay (dpad L/R)",
-                helpShootFar
-                        ? "%.0f sec (not used when helping far)"
-                        : "%.0f sec after preloads",
-                partnerDelaySeconds
-        );
-        if (!helpShootFar) {
-            telemetry.addData(
-                    "Final close shot",
-                    "only if near flower done before %.1f sec",
-                    LATEST_FINAL_CLOSE_SHOT_START_SECONDS
-            );
+        boolean vision = autonStarted ? useVisionPlan : USE_HIVE_VISION_WAIT;
+        if (vision) {
+            telemetry.addData("Plan", "AUTO: CLOSE UP -> shoot CLOSE; deadline -> help FAR then park");
+            telemetry.addData("Help FAR deadline", "%.1f sec after Play", PARTNER_HELP_DEADLINE_SECONDS);
+            telemetry.addData("UP confirmation settle", "%.2f sec", HIVE_UP_SETTLE_SECONDS);
+        } else {
+            telemetry.addData("Plan", helpShootFar
+                    ? "MANUAL HELP FAR (dpad up)" : "MANUAL TRUST PARTNER (dpad down)");
+            telemetry.addData("Partner delay (dpad L/R)", "%.0f sec after preloads", partnerDelaySeconds);
         }
+        telemetry.addData("Final close shot cutoff", "%.1f sec after Play", LATEST_FINAL_CLOSE_SHOT_START_SECONDS);
     }
 
     private void logHiveStateChange() {
@@ -791,19 +843,21 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
         telemetry.addData("Alliance (X = BLUE, B = RED)", GlobalRobotData.allianceSide);
         HiveVisionSubsystem2026.INSTANCE.addTelemetry(telemetry);
 
-        if (gamepad1.dpad_up) {
-            helpShootFar = true;
-        } else if (gamepad1.dpad_down) {
-            helpShootFar = false;
+        if (!USE_HIVE_VISION_WAIT) {
+            if (gamepad1.dpad_up) {
+                helpShootFar = true;
+            } else if (gamepad1.dpad_down) {
+                helpShootFar = false;
+            }
         }
 
         boolean dpadLeft = gamepad1.dpad_left;
         boolean dpadRight = gamepad1.dpad_right;
-        if (dpadLeft && !previousDpadLeft) {
+        if (!USE_HIVE_VISION_WAIT && dpadLeft && !previousDpadLeft) {
             partnerDelaySeconds = Math.max(
                     0.0, partnerDelaySeconds - PARTNER_DELAY_STEP_SECONDS);
         }
-        if (dpadRight && !previousDpadRight) {
+        if (!USE_HIVE_VISION_WAIT && dpadRight && !previousDpadRight) {
             partnerDelaySeconds = Math.min(
                     MAX_PARTNER_DELAY_SECONDS,
                     partnerDelaySeconds + PARTNER_DELAY_STEP_SECONDS);
@@ -840,6 +894,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
     @Override
     public void onStartButtonPressed() {
         logging.start(getClass().getSimpleName(), "AUTO", shotSequence, true);
+        useVisionPlan = USE_HIVE_VISION_WAIT;
         autonStarted = true;
         loggedHiveStateChanges = -1;
         startPressedNanos = System.nanoTime();
@@ -865,7 +920,8 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
         autonomousShots.update();
         telemetry.addData("Opening shooter readiness", startupReady.getResult());
         logging.update(pose, PedroComponent.follower(), autonStage.name(),
-                (helpShootFar ? "HELP_FAR" : "TRUST_PARTNER") + ";partner_delay_s=" + partnerDelaySeconds,
+                (useVisionPlan ? "AUTO_VISION_HELP" : helpShootFar ? "HELP_FAR" : "TRUST_PARTNER")
+                        + ";partner_delay_s=" + partnerDelaySeconds + ";help_deadline_s=" + PARTNER_HELP_DEADLINE_SECONDS,
                 shooterRpm.getMode(USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose));
         logHiveStateChange();
         logging.addTelemetry(telemetry);
@@ -881,7 +937,10 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
             telemetry.addData("Hive confirmed UP / settle", "%.2f / %.2f s",
                     partnerHiveWait.getContinuousUpSeconds(), HIVE_UP_SETTLE_SECONDS);
         }
-        if (!helpShootFar && firstVolleyDoneNanos != 0L) {
+        if (useVisionPlan) {
+            telemetry.addData("Help deadline remaining", "%.1f sec",
+                    Math.max(0.0, PARTNER_HELP_DEADLINE_SECONDS - secondsSinceStart()));
+        } else if (!helpShootFar && firstVolleyDoneNanos != 0L) {
             telemetry.addData(
                     "Partner wait remaining",
                     "%.1f sec",

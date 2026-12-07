@@ -24,9 +24,13 @@ public final class HiveUpWait2026Test {
         settlingAndReset();
         referenceClocks();
         timeoutGrace();
+        snapshotDeadline();
+        absoluteHelpDeadline();
         disableCancelAndValidation();
         adapterAndFreshness();
         optionalHook();
+        automaticPartnerHelp();
+        farCloseFlowerRouting();
         System.out.println("Passed "+checks+" optional hive-wait checks.");
     }
 
@@ -92,6 +96,42 @@ public final class HiveUpWait2026Test {
         w.start(T,T,10,.3,true);w.update(at(10),Observation.UP,at(10));
         w.update(at(10.1),Observation.UNKNOWN,0);
         check("stale/lost evidence falls back without hanging",w.getResult()==Result.TIMED_OUT);
+    }
+
+    private static void snapshotDeadline() {
+        HiveUpWait2026 w=new HiveUpWait2026();
+        w.startSnapshotCheck(T,.5,.3);w.update(T,Observation.UP,at(-1));
+        check("snapshot uses fresh settled approach UP immediately",w.getResult()==Result.VISION_UP_SETTLED);
+        w.startSnapshotCheck(T,.5,.3);w.update(at(.1),Observation.UP,at(.1));w.update(at(.401),Observation.UP,at(.1));
+        check("snapshot settles new UP within the window",w.getResult()==Result.VISION_UP_SETTLED);
+        w.startSnapshotCheck(T,.5,.3);w.update(at(.4),Observation.UP,at(.4));w.update(at(.5),Observation.UP,at(.4));
+        check("snapshot does not extend timeout for a late tip",w.getResult()==Result.TIMED_OUT);
+        w.startSnapshotCheck(T,.5,.3);w.update(at(.7),Observation.UP,at(.4));
+        check("late loop cannot accept UP that settled after deadline",w.getResult()==Result.TIMED_OUT);
+        w.startSnapshotCheck(T,.5,.3);w.update(at(.51),Observation.UP,at(.1));
+        check("late loop can accept continuously fresh UP settled before deadline",w.getResult()==Result.VISION_UP_SETTLED);
+        for(Observation o:new Observation[]{Observation.DOWN,Observation.UNKNOWN}) {
+            w.startSnapshotCheck(T,.5,.3);w.update(at(.5),o,0);
+            check("no positive evidence times out snapshot "+o,w.getResult()==Result.TIMED_OUT);
+        }
+        w.startSnapshotCheck(T,.5,.3);w.update(at(.1),Observation.UP,at(.1));w.update(at(.2),Observation.UNKNOWN,0);
+        w.update(at(.3),Observation.UP,at(.3));w.update(at(.5),Observation.UP,at(.3));
+        check("snapshot flicker cannot extend deadline",w.getResult()==Result.TIMED_OUT);
+    }
+
+    private static void absoluteHelpDeadline() {
+        HiveUpWait2026 w=new HiveUpWait2026();
+        w.startDeadlineCheck(at(8),T,24,.3);w.update(at(23.99),Observation.UNKNOWN,0);
+        check("automatic help does not trigger before 24 since Play",w.isWaiting());
+        w.update(at(24),Observation.UNKNOWN,0);
+        check("automatic help times out at Play+24, not arrival+24",w.getResult()==Result.TIMED_OUT);
+        close("only actual time at shooting spot counted",16,w.getWaitElapsedSeconds());
+        w.startDeadlineCheck(at(8),T,24,.3);w.update(at(23.9),Observation.UP,at(23.9));w.update(at(24),Observation.UP,at(23.9));
+        check("late first UP does not add grace beyond 24",w.getResult()==Result.TIMED_OUT);
+        w.startDeadlineCheck(at(24.02),T,24,.3);w.update(at(24.02),Observation.UP,at(23.6));
+        check("UP settled before deadline still qualifies on next loop",w.getResult()==Result.VISION_UP_SETTLED);
+        w.startDeadlineCheck(at(24.1),T,24,.3);w.update(at(24.1),Observation.UP,at(24));
+        check("UP first seen after deadline cannot authorize CLOSE",w.getResult()==Result.TIMED_OUT);
     }
 
     private static void disableCancelAndValidation() {
@@ -177,18 +217,120 @@ public final class HiveUpWait2026Test {
         }
     }
 
+    private static void automaticPartnerHelp() throws Exception {
+        GlobalRobotData.COLOR original=GlobalRobotData.allianceSide;
+        try {
+            GlobalRobotData.allianceSide=GlobalRobotData.COLOR.RED;
+            CloseWithPartnerWithTurret a=new CloseWithPartnerWithTurret();
+            var transit=a.closeToFarShooting();var park=a.parkingFromFar();
+            close("automatic transit begins at CLOSE X",transit.getPoint(0).getX(),a.closeShoot2().getPoint(1).getX());
+            close("automatic transit begins at CLOSE Y",transit.getPoint(0).getY(),a.closeShoot2().getPoint(1).getY());
+            close("automatic transit ends at FAR X",transit.getPoint(1).getX(),35);
+            close("automatic transit ends at FAR Y",transit.getPoint(1).getY(),120);
+            close("automatic FAR chassis heading",transit.getHeadingGoal(1),Math.toRadians(117));
+            close("automatic transit to parking joins X",transit.getPoint(1).getX(),park.getPoint(0).getX());
+            close("automatic transit to parking joins Y",transit.getPoint(1).getY(),park.getPoint(0).getY());
+            for(int i=0;i<=100;i++)check("automatic help uses left hive corridor",transit.getPoint(i/100.).getX()<=43);
+            for(Field field:a.getClass().getDeclaredFields())if(field.getType()==com.pedropathing.paths.PathChain.class) {
+                field.setAccessible(true);field.set(a,new com.pedropathing.paths.PathChain(new com.pedropathing.paths.Path(
+                        new com.pedropathing.geometry.BezierLine(new com.pedropathing.geometry.Pose(0,0),new com.pedropathing.geometry.Pose(1,1)))));
+            }
+            Method factory=a.getClass().getDeclaredMethod("automaticPartnerSequence");factory.setAccessible(true);
+            dev.nextftc.core.commands.groups.CommandGroup seq=(dev.nextftc.core.commands.groups.CommandGroup)factory.invoke(a);
+            check("automatic plan prepares CLOSE before waiting",hasPath(seq.getCommands()[0],get(a,"closeshoot2Path")));
+            Object branch=seq.getCommands()[3];
+            Command help=(Command)get(branch,"falseCommand"),ready=(Command)get(branch,"trueCommand");
+            check("timeout branch goes from CLOSE to FAR",hasPath(help,get(a,"closeToFarPath")));
+            check("timeout branch uses FAR parking",hasPath(help,get(a,"parkingFromFarPath")));
+            check("timeout branch skips flower pickup",!hasPath(help,get(a,"flowerNearFromClosePath")));
+            check("UP branch retains near flower",hasPath(ready,get(a,"flowerNearFromClosePath")));
+            Method helper=a.getClass().getDeclaredMethod("waitForPartnerUpOrHelpDeadline");helper.setAccessible(true);
+            Method decision=a.getClass().getDeclaredMethod("partnerConfirmedUp");decision.setAccessible(true);
+            Fixture f=new Fixture(true);set(f.vision,"lastAcceptedFrameNanos",System.nanoTime()-1_000_000_000L);
+            set(a,"startPressedNanos",System.nanoTime()-20_000_000_000L);set(a,"firstVolleyDoneNanos",System.nanoTime()-2_000_000_000L);
+            Command c=(Command)helper.invoke(a);c.start();
+            HiveUpWait2026 wait=(HiveUpWait2026)get(a,"partnerHiveWait");
+            check("production helper clocks from Play rather than preload completion",wait.isWaiting()&&wait.getReferenceElapsedSeconds()>=20&&wait.getReferenceElapsedSeconds()<20.5);
+            c.stop(true);
+            set(a,"startPressedNanos",System.nanoTime()-24_100_000_000L);c=(Command)helper.invoke(a);c.start();
+            check("stale camera at 24 selects help",c.isDone()&&wait.getResult()==Result.TIMED_OUT&&!(boolean)decision.invoke(a));c.stop(false);
+            f=new Fixture(true);set(a,"startPressedNanos",System.nanoTime()-20_000_000_000L);c=(Command)helper.invoke(a);c.start();
+            check("fresh settled UP before 24 selects CLOSE",c.isDone()&&(boolean)decision.invoke(a));c.stop(false);
+            f=new Fixture(true);set(f.vision,"confirmedUpSinceNanos",System.nanoTime()-100_000_000L);
+            set(a,"startPressedNanos",System.nanoTime()-24_010_000_000L);c=(Command)helper.invoke(a);c.start();
+            check("production helper gives no late-UP grace",c.isDone()&&wait.getResult()==Result.TIMED_OUT);c.stop(false);
+        } finally {GlobalRobotData.allianceSide=original;}
+    }
+    private static void farCloseFlowerRouting() throws Exception {
+        GlobalRobotData.COLOR original=GlobalRobotData.allianceSide;
+        boolean pulses=org.firstinspires.ftc.teamcode.subsystems.LEDControlSubsystem2026.STAGE_PULSES_ENABLED;
+        double timeout=FarWithPartnerWithTurret.CLOSE_HIVE_MAX_WAIT_SECONDS;
+        try {
+            GlobalRobotData.allianceSide=GlobalRobotData.COLOR.RED;
+            org.firstinspires.ftc.teamcode.subsystems.LEDControlSubsystem2026.STAGE_PULSES_ENABLED=false;
+            for(String kind:new String[]{"UP","DOWN","UNKNOWN","STALE","WRONG_FACE","WRONG_ALLIANCE","PENDING"}) {
+                Fixture f=new Fixture(true);long now=System.nanoTime();
+                if(kind.equals("DOWN")||kind.equals("UNKNOWN")||kind.equals("PENDING")) {
+                    f.tracker.resetDetection();
+                    f.tracker.update(now-400_000_000L,true,0,4,false,true);
+                    f.tracker.update(now,true,0,5,false,true);
+                    set(f.vision,"state",kind.equals("DOWN")?HiveState.DOWN:HiveState.UNKNOWN);
+                    set(f.vision,"clearHiveView",kind.equals("DOWN"));
+                }
+                if(kind.equals("STALE"))set(f.vision,"lastAcceptedFrameNanos",now-1_000_000_000L);
+                if(kind.equals("WRONG_FACE"))set(f.vision,"currentFace",Face.FAR);
+                if(kind.equals("WRONG_ALLIANCE"))set(f.vision,"trackedAlliance",GlobalRobotData.COLOR.BLUE);
+                FarWithPartnerWithTurret.CLOSE_HIVE_MAX_WAIT_SECONDS=kind.equals("PENDING")?.5:0;
+                FarWithPartnerWithTurret a=new FarWithPartnerWithTurret();
+                Method helper=a.getClass().getDeclaredMethod("waitForCloseHiveUpOrTimeout");helper.setAccessible(true);
+                Method decision=a.getClass().getDeclaredMethod("closeHiveReady");decision.setAccessible(true);
+                Command c=(Command)helper.invoke(a);c.start();
+                HiveUpWait2026 wait=(HiveUpWait2026)get(a,"closeHiveWait");
+                if(kind.equals("PENDING")) {
+                    check("Far auto local check waits only its configured interval",!c.isDone());
+                    c.stop(true);c.update();
+                    check("parking interruption cancels the local check",c.isDone()&&wait.getResult()==Result.CANCELLED);
+                } else {
+                    check("Far auto local check completes "+kind,c.isDone());
+                    check("Far auto selects CLOSE only for fresh NEAR UP "+kind,(boolean)decision.invoke(a)==kind.equals("UP"));
+                    c.stop(false);
+                }
+            }
+        } finally {
+            GlobalRobotData.allianceSide=original;
+            org.firstinspires.ftc.teamcode.subsystems.LEDControlSubsystem2026.STAGE_PULSES_ENABLED=pulses;
+            FarWithPartnerWithTurret.CLOSE_HIVE_MAX_WAIT_SECONDS=timeout;
+        }
+    }
+    private static Object get(Object target,String name)throws Exception {
+        Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(target);
+    }
+    private static boolean hasPath(Command c,Object path)throws Exception {
+        if(c instanceof dev.nextftc.extensions.pedro.FollowPath)return get(c,"path")==path;
+        if(c instanceof dev.nextftc.core.commands.groups.CommandGroup) {
+            for(Command child:((dev.nextftc.core.commands.groups.CommandGroup)c).getCommands())if(hasPath(child,path))return true;
+        } else for(Field f:c.getClass().getDeclaredFields())if(Command.class.isAssignableFrom(f.getType())) {
+            f.setAccessible(true);Command child=(Command)f.get(c);if(child!=null&&hasPath(child,path))return true;
+        }
+        return false;
+    }
+
     private static final class Fixture {
         final HiveVisionSubsystem2026 vision;
         final HiveVisionTracker2026 tracker=new HiveVisionTracker2026(0,2,250,.25);
-        Fixture() throws Exception {
+        Fixture() throws Exception { this(false); }
+        Fixture(boolean singleton) throws Exception {
             Constructor<HiveVisionSubsystem2026> constructor=HiveVisionSubsystem2026.class.getDeclaredConstructor();constructor.setAccessible(true);
-            vision=constructor.newInstance();long now=System.nanoTime();
+            vision=singleton?HiveVisionSubsystem2026.INSTANCE:constructor.newInstance();long now=System.nanoTime();
             tracker.update(now-60_000_000L,true,0,1,true,false);
             tracker.update(now-30_000_000L,true,0,2,true,false);
             tracker.update(now,true,0,3,true,false);
             set(vision,"tracker",tracker);set(vision,"trackedAlliance",GlobalRobotData.COLOR.RED);
             set(vision,"currentFace",Face.NEAR);set(vision,"state",HiveState.UP);
             set(vision,"lastAcceptedFrameNanos",now);set(vision,"confirmedUpSinceNanos",now-500_000_000L);
+            @SuppressWarnings("unchecked") java.util.Map<GlobalRobotData.COLOR,org.firstinspires.ftc.teamcode.util.HiveFaceHistory2026> history=
+                    (java.util.Map<GlobalRobotData.COLOR,org.firstinspires.ftc.teamcode.util.HiveFaceHistory2026>)get(vision,"faceHistory");
+            for(GlobalRobotData.COLOR color:GlobalRobotData.COLOR.values())history.put(color,new org.firstinspires.ftc.teamcode.util.HiveFaceHistory2026());
         }
     }
     private static void set(Object target,String name,Object value)throws Exception {

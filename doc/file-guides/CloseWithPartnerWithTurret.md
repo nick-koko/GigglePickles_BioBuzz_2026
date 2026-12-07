@@ -5,27 +5,38 @@ Owner: BioBuzz autonomous/pathing (2026 autonomous sequencing, Pedro paths, turr
 Source: `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/pedroPathing/CloseWithPartnerWithTurret.java`.
 Driver Station: **Start Close With Partner With Turret**, Autonomous / Comp.
 
-This is a separate turret version of `CloseWithPartner`. It starts at the current `CloseShootingAloneWithTurret` start pose, facing 270 degrees, and shoots preloads without a chassis move. Shooting headings are 117 degrees at the far spot and 250 degrees at the later close spot. Flower pickups still face 180 degrees. Tracking aims at the selected goal throughout the run; each volley uses the same bounded turret-alignment wait as the close-alone turret auto.
+## Default automatic vision plan
 
-Both partner strategies pick up from the garden first after shooting preloads:
+`USE_HIVE_VISION_WAIT=true` selects one automatic plan, captured at Play. No help/trust choice is needed during Init; strategy/delay D-pad inputs are ignored in this mode. X=Blue and B=Red still select alliance.
 
-- D-pad up: help far â€” preloads, garden, far shot, near flower, close shot, park.
-- D-pad down: trust partner â€” preloads, garden, close shot after the partner delay, near flower, final close shot if time permits, park.
-- D-pad left/right adjusts the partner delay. This delay is measured from completion of the preload feed, not from Play. The help-far branch retains its existing 4.75-second close-shot delay.
-- X selects Blue and B selects Red during Init. Hive vision observes state; it does not gate paths or shooting.
+1. Shoot preloads at the 270-degree starting pose.
+2. Pick up from the garden with the existing full-load interruption/retry logic.
+3. Follow the looping garden exit to CLOSE `(42.924,14.3419,250 degrees)` and wait for fresh NEAR-face UP, continuously confirmed for `HIVE_UP_SETTLE_SECONDS=0.30`.
+4. If UP settles by `PARTNER_HELP_DEADLINE_SECONDS=24.0` **after Play**, follow the tested CLOSE shooting / near-flower / optional final CLOSE shot / park sequence. The team's current `LATEST_FINAL_CLOSE_SHOT_START_SECONDS=25.0` remains in effect.
+5. Otherwise select `HELP_SHOT_2_FAR_RPM`, follow `closeToFarShooting()` through the left X=35 corridor to `(35,120,117 degrees)`, shoot, and use `parkingFromFar()`. No flower pickup follows this timeout branch.
 
-The direct garden curve, start, pickup endpoint, and retry paths are copied from the current `CloseShootingAloneWithTurret`. The team's `closeShoot2` exit is a curve with a looping control point. The help route shares that first control point on its garden-to-far-shot curve, so both strategies initially back away along the same intake-friendly direction. It then uses the close-alone turret route's left corridor to the far shot, and its far-to-near-flower controls to return for the close shot. Shooting and flower XY positions retain the partner autoâ€™s locations. The old flower-first help paths are removed from this opmode.
+The 24-second clock is anchored to Play, not preload completion or arrival at the shooting spot. It does not grant extra late-UP settling grace. If the wait is reached after the deadline without qualifying current UP, it releases immediately to help. This governs the partner wait; it does not interrupt a path that is still active before arrival. After confirmed UP chooses CLOSE, the choice stays latched through that branch and does not later divert at 24 seconds.
 
-`USE_SHOT_MAP=true` and `USE_FIRST_SHOT_LOW_RPM_OVERRIDE=false` match the current close-alone turret settings. Shared map rows, controller gains, and intake speeds are not copied into this file. Full-load collection interruption, feed-relative departure timing, logging, and validated autonomous handoff use the shared implementations.
+DOWN, missing tags, stale/frozen frames, wrong face/alliance/pipeline, and UP first settling after the deadline all select FAR help at timeout. The code does not interpret missing tags as proof of DOWN. Limelight remains a required mapped dependency; disabling vision strategy does not hide missing hardware.
 
-Keep garden geometry synchronized deliberately when changing the close-alone turret pickup. `PartnerTurretAuto2026Test` compares those actual paths and verifies both loop departures, route continuity, pickup orientation, turret reach, and the partner timer. `test_partner_turret_routes` in `scripts/tests/test_export_pp_2026.py` checks that all six variants start collection at the garden, with FAR then CLOSE shots when helping. It compares the trust-partner flow with the original partner auto, allowing removal of the opening chassis move. The `.pp` exports show complete nominal routes; reaching four balls can end a pickup earlier at runtime.
+`HIVE_WAIT_START`, `HIVE_WAIT_END`, and `PARTNER_STRATEGY_DECISION` record the deadline, evidence, result and selected branch. Driver Station telemetry and the match log plan distinguish `AUTO_VISION_HELP` from manual plans. The new transit and direct FAR parking use the same corridor/parking geometry as Close Alone; the six seconds remaining after the default deadline must be verified on the field for transit, aiming, feeding and parking.
 
-The converted routes need a field run before competition use.
+## Manual strategy when vision is disabled
 
-## Optional vision wait
+Set `USE_HIVE_VISION_WAIT=false` before Play to use the existing choices:
 
-`waitForHiveUpOrPartnerTimeout()` is available but is not called by the active sequence. Replace the timer-only Trust Partner wait with that one line to opt in. It returns settled-UP or timeout evidence through `partnerHiveWait`; the following sequence decides whether to shoot or take another action. See [the hive wait guide](HiveUpWait2026.md) for the per-point clocks, settings, and future timeout-to-help structure.
+- D-pad Up: Help Far — preloads, garden, FAR shot, near flower, CLOSE shot, park. The existing 4.75-second close-shot delay remains.
+- D-pad Down: Trust Partner — preloads, garden, CLOSE shot after the selected timer, near flower, optional final CLOSE shot, park.
+- D-pad Left/Right adjusts the manual partner timer. `DEFAULT_PARTNER_DELAY_SECONDS=17.0` is measured from preload feeding completion; `MAX_PARTNER_DELAY_SECONDS=25.0` is only the adjustment limit. These settings do not control automatic vision mode.
 
-## Per-volley fixed RPMs
+## Geometry and shooting
 
-Fixed RPMs now live in this opmode as independent per-volley values. See [the per-shot RPM guide](AutonomousShooterRpm2026.md) for parameter names and map/regression precedence. Changing one volley does not change another or a different autonomous opmode.
+Both plans preserve the current garden coordinates, loop departure control, intake/feeder speeds, shot RPM flags, startup checks, 0.8-second feed-relative departure delays, logging and validated autonomous handoff. Turret aiming runs continuously. Fixed RPMs remain per-opmode/per-volley; see [the per-shot RPM guide](AutonomousShooterRpm2026.md).
+
+Manual Help and Trust use their original routes. `closeToFarShooting` is an additional curve from CLOSE using controls `(35,20)` and `(35,85)`; FAR parking is a line to `(13,95.3931,0 degrees)`. Shooting headings remain FAR=117 and CLOSE=250. Reaching four balls can interrupt collection earlier than the nominal visualizer endpoint.
+
+## Checks and visualizer exports
+
+`HiveUpWait2026Test` covers the hard Play-relative deadline, stale/wrong-face/late-UP fallback, actual command adapter, route joins and no-flower timeout branch. `PerShotRpm2026Test` exercises both automatic and manual branches with distinct RPMs. Existing `PartnerTurretAuto2026Test` retains the broader manual geometry checks, including the previously identified near-flower parking start mismatch.
+
+The exporter includes automatic `AutoVision` variants for settled partner UP (with/without the optional final shot) and `HelpFarAtDeadline`. Keep only NoGardenRetry files in `pedro_paths`. Manual Help/Trust exports remain available with their existing names. `.pp` timing cannot predict camera release; the runtime wait is omitted from fixed visualizer delays.

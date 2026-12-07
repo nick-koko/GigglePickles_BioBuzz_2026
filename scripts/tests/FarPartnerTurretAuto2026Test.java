@@ -14,28 +14,26 @@ public final class FarPartnerTurretAuto2026Test {
     private static int checks;
     public static void main(String[] args) throws Exception {
         FarWithPartnerWithTurret auto = new FarWithPartnerWithTurret();
-        FarWithPartner old = new FarWithPartner();
         CloseWithPartnerWithTurret close = new CloseWithPartnerWithTurret();
-        Path first=auto.farShootingFromStart();
-        close("start Y adds exactly one inch",first.getPoint(0).getY(),old.farShootingFromStart().getPoint(0).getY()+1);
-        close("start X unchanged",first.getPoint(0).getX(),old.farShootingFromStart().getPoint(0).getX());
+        Path first=auto.flowerfar();
+        close("pasted start Y",first.getPoint(0).getY(),132);
+        close("pasted start X",first.getPoint(0).getX(),63.2);
         heading("start heading faces the opposite direction",first.getHeadingGoal(0),Math.toRadians(90));
-        sameLocation("first shot XY retained",first.getPoint(1),old.farShootingFromStart().getPoint(1));
-        heading("first shot rear-facing chassis",first.getHeadingGoal(1),Math.toRadians(117));
-        Path[] nominal={first,auto.flowerfar(),auto.flowerRetreat(),auto.throughHive(),auto.gardenFromHive(),
+        sameLocation("opening stays at Start",first.getPoint(0),auto.farShootingFromStart().getPoint(0));
+        heading("opening chassis stays at Start heading",first.getHeadingGoal(0),Math.toRadians(90));
+        Path[] nominal={first,auto.closeFlowerFromHive(),auto.closeShootingFromFlower(),
+                auto.gardenFromCloseShooting(),auto.closeToFarShooting(),auto.farParkingAfterFallback(),auto.throughHive(),auto.gardenFromHive(),
                 auto.gardenBackup(),auto.gardenReturn(),auto.closeShoot2(),auto.flowerNearFromClose(),
-                auto.closeShoot3FromFlowerNear(),auto.farParkingFromClose(),auto.flowerNearRetreat(),
+                auto.closeShoot3FromFlowerNear(),auto.farParkingFromClose(),
                 auto.farParkingFromFlowerNear(),auto.farParking()};
         for(Path path:nominal) finite(path);
-        joined(first,auto.flowerfar());joined(auto.flowerfar(),auto.flowerRetreat());
-        joined(auto.flowerRetreat(),auto.throughHive());joined(auto.throughHive(),auto.gardenFromHive());
+        joined(auto.flowerfar(),auto.throughHive());joined(auto.throughHive(),auto.gardenFromHive());
         joined(auto.gardenFromHive(),auto.gardenBackup());joined(auto.gardenBackup(),auto.gardenReturn());
         joined(auto.gardenReturn(),auto.closeShoot2());joined(auto.closeShoot2(),auto.flowerNearFromClose());
         joined(auto.flowerNearFromClose(),auto.closeShoot3FromFlowerNear());
         joined(auto.closeShoot3FromFlowerNear(),auto.farParkingFromClose());
-        joined(auto.flowerNearFromClose(),auto.flowerNearRetreat());
-        sameLocation("cleared near flower joins existing parking curve",auto.flowerNearRetreat().getPoint(1),auto.farParkingFromFlowerNear().getPoint(0));
-        joined(auto.flowerRetreat(),auto.farParking());
+        sameLocation("near flower directly joins parking curve",auto.flowerNearFromClose().getPoint(1),auto.farParkingFromFlowerNear().getPoint(0));
+        joined(auto.flowerfar(),auto.farParking());
         sameLocation("garden pickup matches current close turret",auto.gardenFromHive().getPoint(1),close.gardenintakeFromClose().getPoint(1));
         samePath("garden backup matches",auto.gardenBackup(),close.gardenBackup());
         samePath("garden return matches",auto.gardenReturn(),close.gardenReturn());
@@ -46,14 +44,15 @@ public final class FarPartnerTurretAuto2026Test {
         sameLocation("garden control 2",gardenControls.get(2),closeControls.get(2));
         heading("garden intake direction",auto.gardenFromHive().getHeadingGoal(1),Math.toRadians(270));
         sameLocation("far flower matches Alone",auto.flowerfar().getPoint(1),new CloseShootingAloneWithTurret().flowerFar().getPoint(1));
-        close("retreat X follows revised flower",auto.flowerRetreat().getPoint(1).getX(),46.72);
         Path[] actualApproach=auto.gardenApproachPathsFrom(auto.flowerfar().endPose(),true);
-        check("normal approach includes retreat, transit and garden",actualApproach.length==3);
-        samePath("runtime retreat matches visualizer",actualApproach[0],auto.flowerRetreat());
-        samePath("runtime transit matches visualizer heading edits",actualApproach[1],auto.throughHive());
-        samePath("runtime garden matches visualizer",actualApproach[2],auto.gardenFromHive());
-        heading("transit rotates by first segment endpoint",auto.throughHive().getHeadingGoal(.1673),Math.toRadians(290));
-        heading("transit finishes facing garden",auto.throughHive().getHeadingGoal(.99),Math.toRadians(270));
+        check("normal approach has transit and garden without retreat",actualApproach.length==2);
+        samePath("runtime transit matches pasted heading edits",actualApproach[0],auto.throughHive());
+        samePath("runtime garden matches visualizer",actualApproach[1],auto.gardenFromHive());
+        for(double t:new double[]{0,.1673,.5,.99,1}) heading("transit holds pasted 90 degree heading",auto.throughHive().getHeadingGoal(t),Math.toRadians(90));
+        close("pasted transit endpoint X",auto.throughHive().endPose().getX(),59.151);
+        close("pasted transit endpoint Y",auto.throughHive().endPose().getY(),41.2233);
+        heading("close flower finishes rotation by pasted progress",auto.closeFlowerFromHive().getHeadingGoal(.4093),Math.PI);
+        samePath("close flower shot matches Close Alone exactly",auto.closeShootingFromFlower(),new CloseShootingAloneWithTurret().closeShootingFromFlower());
         for(double t:new double[]{0,.25,.5,.75,1})
             heading("parking uses pasted linear heading",auto.farParkingFromClose().getHeadingGoal(t),Math.toRadians(250+110*t));
         for(Path shot:new Path[]{first,auto.flowerfar(),auto.closeShoot2(),auto.closeShoot3FromFlowerNear()}) {
@@ -61,6 +60,11 @@ public final class FarPartnerTurretAuto2026Test {
             double relative=Math.toDegrees(wrap(target-shot.getHeadingGoal(1)-Math.toRadians(TurretSubsystem2026.ROBOT_FRONT_TO_TURRET_ZERO_OFFSET_DEGREES)));
             check("goal reachable at every shooting pose",relative>=TurretSubsystem2026.MIN_ANGLE_DEGREES && relative<=TurretSubsystem2026.MAX_ANGLE_DEGREES);
         }
+        Pose startPose=first.getPose(0);
+        double startAim=Math.atan2(AutonomousShooterRpm2026.shotMapAimY(startPose)-startPose.getY(),
+                AutonomousShooterRpm2026.shotMapAimX(startPose)-startPose.getX());
+        double startRelative=Math.toDegrees(wrap(startAim-startPose.getHeading()-Math.toRadians(TurretSubsystem2026.ROBOT_FRONT_TO_TURRET_ZERO_OFFSET_DEGREES)));
+        check("stationary Start shot is within turret range",startRelative>=TurretSubsystem2026.MIN_ANGLE_DEGREES&&startRelative<=TurretSubsystem2026.MAX_ANGLE_DEGREES);
         for(Pose p:new Pose[]{new Pose(46.72,128.8,Math.toRadians(90)),new Pose(14,45.633,Math.PI),
                 new Pose(7.5,6.33,Math.toRadians(270)),new Pose(42.924,14.3419,Math.toRadians(250)),
                 new Pose(60,78,Math.toRadians(270)),new Pose(63,134,Math.toRadians(90))}) {
@@ -68,13 +72,9 @@ public final class FarPartnerTurretAuto2026Test {
                 Path[] park=auto.parkingPathsFrom(p,down);
                 sameLocation("deadline park starts at current pose",park[0].getPoint(0),p);
                 sameLocation("deadline park reaches far parking box",park[park.length-1].getPoint(1),auto.farParking().getPoint(1));
-                if(down) {
-                    heading("clear flower before rotating",park[0].getHeadingGoal(1),p.getHeading());
-                    close("flower retreat length",park[0].length(),FarWithPartnerWithTurret.FLOWER_RETREAT_INCHES);
-                    Pose end=park[0].getPoint(1);
-                    close("retreat opposite intake X",end.getX()-p.getX(),-6*Math.cos(p.getHeading()));
-                    close("retreat opposite intake Y",end.getY()-p.getY(),-6*Math.sin(p.getHeading()));
-                }
+                Path[] noFlowerPark=auto.parkingPathsFrom(p,false);
+                check("flower state adds no retreat to deadline parking",park.length==noFlowerPark.length);
+                for(int i=0;i<park.length;i++)samePath("direct deadline parking geometry",park[i],noFlowerPark[i]);
                 for(int i=0;i<park.length;i++){finite(park[i]);if(i>0)joined(park[i-1],park[i]);}
                 Path[] shoot=auto.closeShotPathsFrom(p,down);
                 sameLocation("early full load shoots from actual departure",shoot[0].getPoint(0),p);
@@ -88,15 +88,108 @@ public final class FarPartnerTurretAuto2026Test {
             Path[] actual=auto.normalParkingPathsFrom(new PathChain(nominalPark),nominalPark.getPose(0),false);
             samePath("normal parking retains original curve",actual[0],nominalPark);
         }
+        joined(auto.throughHive(),auto.closeFlowerFromHive());
+        joined(auto.closeFlowerFromHive(),auto.closeShootingFromFlower());
+        joined(auto.closeShootingFromFlower(),auto.gardenFromCloseShooting());
+        joined(auto.gardenFromCloseShooting(),auto.gardenBackup());
+        joined(auto.closeShootingFromFlower(),auto.closeToFarShooting());
+        joined(auto.closeToFarShooting(),auto.farParkingAfterFallback());
+        joined(auto.gardenFromCloseShooting(),auto.farParkingAfterGarden());
+        joined(auto.gardenReturn(),auto.farParkingAfterGarden());
+        Path[] nearReturn=auto.nearFlowerCloseShotPathsFrom(auto.closeFlowerFromHive().endPose(),true);
+        check("close flower return has just one direct curve",nearReturn.length==1);
+        samePath("normal near return matches nominal",nearReturn[0],auto.closeShootingFromFlower());
+        samePath("contact-limited near return retains Close Alone curve",auto.nearFlowerCloseShotPathsFrom(new Pose(14,48,Math.PI),true)[0],new CloseShootingAloneWithTurret().closeShootingFromFlower());
+        Path[] gardenAfterClose=auto.gardenApproachPathsFrom(auto.closeShootingFromFlower().endPose(),false);
+        check("new garden approach does not repeat FAR transit",gardenAfterClose.length==1);
+        samePath("actual garden after CLOSE matches new route",gardenAfterClose[0],auto.gardenFromCloseShooting());
+        for(int i=0;i<=100;i++)check("FAR fallback stays in left corridor",auto.closeToFarShooting().getPoint(i/100.).getX()<=43);
+        for(Field field:auto.getClass().getDeclaredFields())if(field.getType()==PathChain.class) {
+            field.setAccessible(true);field.set(auto,new PathChain(new Path(new com.pedropathing.geometry.BezierLine(new Pose(0,0),new Pose(1,1)))));
+        }
+        Command opening=(Command)invoke(auto,"shootPreloadsAfterDelay");
+        check("opening never follows a chassis path",!containsDrive(opening));
+        Command route=(Command)invoke(auto,"closeFlowerThenGarden");
+        Command[] steps=((dev.nextftc.core.commands.groups.CommandGroup)route).getCommands();
+        Object branch=steps[steps.length-1];
+        Command ready=(Command)get(branch,"trueCommand"),fallback=(Command)get(branch,"falseCommand");
+        // Runtime path suppliers are lazy; nominal path order is checked by the exporter tests.
+        check("failed check skips garden collection",countNamed(fallback,"Autonomous collect until full")==0);
+        check("UP branch collects garden exactly once",countNamed(ready,"Autonomous collect until full")==1);
+        check("UP garden branch does not recheck the camera",countNamed(ready,"Check CLOSE hive after close flower")==0);
+        long hiveChecks=Arrays.stream(steps).filter(c->c.name().equals("Check CLOSE hive after close flower")).count();
+        check("one camera check before the close-flower volley",hiveChecks==1);
         Method due=FarWithPartnerWithTurret.class.getDeclaredMethod("shouldStartDeadlinePark",double.class,boolean.class);due.setAccessible(true);
         check("no early abort at 26.99",!(boolean)due.invoke(null,26.99,false));
         check("park at exactly 27",(boolean)due.invoke(null,27.,false));
         check("park after deadline",(boolean)due.invoke(null,29.,false));
         check("do not restart existing park",!(boolean)due.invoke(null,29.,true));
-        for(String phase:new String[]{"turret initialization","partner delay","spinup","flower pickup","garden approach","garden backup","garden return","turret aim","feeding"}) deadlineInterrupt(phase);
-        deadlineAtStart();normalCompletion();stopDoesNotPark();parkingNotRestarted();
+        for(String phase:new String[]{"turret initialization","partner delay","spinup","flower pickup","garden approach","garden backup","garden return","turret aim","close-hive check","feeding"}) deadlineInterrupt(phase);
+        deadlineAtStart();normalCompletion();stopDoesNotPark();parkingNotRestarted();delayedFlowerRaise(auto);
         System.out.println("Passed "+checks+" far-partner turret path/deadline checks.");
     }
+    private static Object invoke(Object target,String name)throws Exception {Method m=target.getClass().getDeclaredMethod(name);m.setAccessible(true);return m.invoke(target);}
+    private static Object get(Object target,String name)throws Exception {Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(target);}
+    private static boolean containsDrive(Command c)throws Exception {
+        if(c instanceof dev.nextftc.extensions.pedro.FollowPath)return true;
+        if(c instanceof dev.nextftc.core.commands.groups.CommandGroup)for(Command child:((dev.nextftc.core.commands.groups.CommandGroup)c).getCommands())if(containsDrive(child))return true;
+        return false;
+    }
+    private static int countNamed(Command c,String name)throws Exception {
+        int result=c.name().equals(name)?1:0;
+        if(c instanceof dev.nextftc.core.commands.groups.CommandGroup) {
+            for(Command child:((dev.nextftc.core.commands.groups.CommandGroup)c).getCommands())result+=countNamed(child,name);
+        } else for(Field f:c.getClass().getDeclaredFields())if(Command.class.isAssignableFrom(f.getType())) {
+            f.setAccessible(true);Command child=(Command)f.get(c);if(child!=null)result+=countNamed(child,name);
+        }
+        return result;
+    }
+    private static void delayedFlowerRaise(FarWithPartnerWithTurret auto)throws Exception {
+        Object flower=FlowerIntakeSubsystem2026.INSTANCE;
+        Object originalServo=get(flower,"flowerIntake"),originalPosition=get(flower,"position");
+        int[] writes={0};
+        com.qualcomm.robotcore.hardware.Servo servo=(com.qualcomm.robotcore.hardware.Servo)Proxy.newProxyInstance(
+                com.qualcomm.robotcore.hardware.Servo.class.getClassLoader(),new Class<?>[]{com.qualcomm.robotcore.hardware.Servo.class},
+                (p,m,a)->{if(m.getName().equals("setPosition"))writes[0]++;if(m.getReturnType()==double.class)return 0.;if(m.getReturnType()==int.class)return 0;if(m.getReturnType()==boolean.class)return false;return null;});
+        try {
+            set(flower,"flowerIntake",servo);set(flower,"position",FlowerIntakeSubsystem2026.Position.DOWN);
+            close("flower raise default matches Alone",FarWithPartnerWithTurret.FLOWER_RAISE_DELAY_SECONDS,.5);
+            Command delayed=(Command)invoke(auto,"raiseFlowerAfterDelay");
+            Command[] steps=((dev.nextftc.core.commands.groups.CommandGroup)delayed).getCommands();
+            check("raise follows a timer",steps.length==2&&steps[0] instanceof dev.nextftc.core.commands.delays.Delay);
+            Method aloneReturn=CloseShootingAloneWithTurret.class.getDeclaredMethod("returnFromFlower",PathChain.class);aloneReturn.setAccessible(true);
+            Command alone=(Command)aloneReturn.invoke(new CloseShootingAloneWithTurret(),new PathChain(auto.closeShootingFromFlower()));
+            Command aloneSequence=((dev.nextftc.core.commands.groups.CommandGroup)alone).getCommands()[1];
+            Command aloneDelay=((dev.nextftc.core.commands.groups.CommandGroup)aloneSequence).getCommands()[0];
+            check("raise duration equals Close Alone's actual command",get(steps[0],"time").equals(get(aloneDelay,"time")));
+            delayed.start();for(int i=0;i<3;i++)delayed.update();
+            advanceDelay(steps[0],.2);
+            for(int i=0;i<3;i++)delayed.update();
+            check("servo stays down before 0.5 seconds",writes[0]==0&&FlowerIntakeSubsystem2026.INSTANCE.getPosition()==FlowerIntakeSubsystem2026.Position.DOWN);
+            advanceDelay(steps[0],.4);
+            for(int i=0;i<8&&!delayed.isDone();i++)delayed.update();
+            check("timer raises the servo once after 0.5 seconds",writes[0]==1&&FlowerIntakeSubsystem2026.INSTANCE.getPosition()==FlowerIntakeSubsystem2026.Position.UP);
+            delayed.stop(false);
+            writes[0]=0;set(flower,"position",FlowerIntakeSubsystem2026.Position.DOWN);
+            Command interrupted=(Command)invoke(auto,"raiseFlowerAfterDelay");
+            Command delay=((dev.nextftc.core.commands.groups.CommandGroup)interrupted).getCommands()[0];
+            boolean[] due={false};Probe park=new Probe("park",new ArrayList<>());
+            Command deadline=wrapper(interrupted,()->park,()->due[0],()->{});
+            deadline.start();for(int i=0;i<3;i++)deadline.update();
+            due[0]=true;deadline.update();
+            advanceDelay(delay,1);
+            for(int i=0;i<5;i++)deadline.update();
+            check("deadline cancellation prevents the previous delayed raise",writes[0]==0&&park.starts==1);
+            deadline.stop(true);
+        } finally {set(flower,"flowerIntake",originalServo);set(flower,"position",originalPosition);}
+    }
+    private static void advanceDelay(Command delay,double seconds)throws Exception {
+        // Shift the real monotonic mark into the past; no sleeping or wall-clock timing.
+        Method subtract=Class.forName("kotlin.time.ComparableTimeMark").getMethod("minus-LRDsOJo",long.class);
+        long duration=(long)get(new dev.nextftc.core.commands.delays.Delay(seconds),"time");
+        set(delay,"startTime",subtract.invoke(get(delay,"startTime"),duration));
+    }
+    private static void set(Object target,String name,Object value)throws Exception {Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);f.set(target,value);}
     private static Command wrapper(Command routine,Supplier<Command> park,BooleanSupplier deadline,Runnable abort)throws Exception {
         Class<?> cls=Class.forName("org.firstinspires.ftc.teamcode.pedroPathing.FarWithPartnerWithTurret$ParkDeadlineCommand");
         Constructor<?> ctor=cls.getDeclaredConstructor(Command.class,Supplier.class,BooleanSupplier.class,Runnable.class);ctor.setAccessible(true);

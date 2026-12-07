@@ -49,6 +49,10 @@ DEFAULT_OPMODES = ["CloseShootingAlone.java", "CloseWithPartner.java", "FarWithP
 BRANCH_LABELS = {
     "shootGardenBallsFromFar": ("GardenShotFar", "GardenShotClose"),
     "shootLastBallsFromFar": ("LastShotFar", "LastShotClose"),
+    "useLimelight": ("Vision", "Manual"),
+    "useVisionPlan": ("AutoVision", "Manual"),
+    "partnerConfirmedUp": ("PartnerReadyClose", "HelpFarAtDeadline"),
+    "closeHiveReady": ("CloseHiveUp", "FarFallbackSkipGarden"),
     "helpShootFar": ("HelpFar", "TrustPartner"),
     "partnerOnlyShootsPreloads": ("PartnerPreloadsOnly", "TwoFarShotsPark"),
     "hasTimeForFinalCloseShot": ("FinalCloseShot", "SkipFinalShot"),
@@ -620,6 +624,16 @@ def main():
         print(f"{src.name}:")
         variants = expand(src.commands["autonomousSequence"][1], src)
         for variant in variants:
+            # Close-alone exports show its default camera-driven plan. Manual mode retains
+            # the legacy direct returns in code; do not multiply competition review files.
+            if src.name == "CloseShootingAloneWithTurret" and "useLimelight" in variant.decisions:
+                if not variant.decisions["useLimelight"]:
+                    continue
+                variant.labels = [label for label in variant.labels if label != "Vision"]
+            if src.name == "CloseWithPartnerWithTurret" and not variant.decisions.get("useVisionPlan", True):
+                variant.labels = [label for label in variant.labels if label != "Manual"]
+            if src.name == "FarWithPartnerWithTurret":
+                variant.labels = [label for label in variant.labels if label != "CloseHiveUp"]
             suffix = "_".join(variant.labels) if variant.labels else "Default"
             pp = build_pp(src, variant, robot, shot_seconds)
             out_path = outdir / f"{src.name}__{suffix}.pp"

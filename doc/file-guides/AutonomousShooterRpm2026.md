@@ -12,10 +12,13 @@ Each of the six Close Alone / Close With Partner / Far With Partner opmodes (wit
 | Close Alone, both versions | `SHOT_1_PRELOAD_RPM`, `SHOT_2_FAR_RPM`, `SHOT_3_FAR_RPM`, `SHOT_4_FAR_RPM`, `SHOT_4_CLOSE_RPM` |
 | Close With Partner, both versions | `SHOT_1_PRELOAD_RPM`, `HELP_SHOT_2_FAR_RPM`, `HELP_SHOT_3_CLOSE_RPM`, `TRUST_SHOT_2_CLOSE_RPM`, `TRUST_SHOT_3_CLOSE_RPM` |
 | Far With Partner, both versions | `SHOT_1_PRELOAD_RPM`, `SHOT_2_FAR_RPM`, `SHOT_3_CLOSE_RPM`, `SHOT_4_CLOSE_RPM` |
+| Far With Partner With Turret, additional fallback | `SHOT_3_FAR_FALLBACK_RPM` |
 
 The December 4 conversion preserves the values then in use: close-start preloads 2941 RPM; later Far volleys 2945; later Close volleys 2933. Legacy `FarWithPartner` preloads retain 2941 and `FarWithPartnerWithTurret` preloads retain 2945. These are starting values, not shared dependencies. The two later Close volleys in an extended far auto have separate settings even when their locations currently match. Help and Trust also have independent targets.
 
 Each volley explicitly requests its own setting before the approach/shot. This includes Close Alone's second FAR volley, which formerly inherited the earlier FAR target. Branch choices that depend on the hive decision read the final Far/Close RPM when that decision has been made.
+
+Far With Partner With Turret now shoots its preloads at Start. Its existing preload target remains 2945 for tuning at that location. After its close-flower pickup, a failed CLOSE-UP check requests the independent `SHOT_3_FAR_FALLBACK_RPM=2945`, shoots at FAR and parks without a garden pickup. A successful check uses `SHOT_3_CLOSE_RPM`, then the final garden load uses `SHOT_4_CLOSE_RPM`. The existing Far-flower target remains 2923.
 
 Selection priority remains: enabled first-volley fixed override, then shot map, then enabled regression, then the current volley's fixed fallback. For fully fixed shooting, use `USE_SHOT_MAP=false` and `USE_DISTANCE_BASED_RPM=false` in the chosen opmode. `USE_FIRST_SHOT_LOW_RPM_OVERRIDE` retains its existing name for team familiarity; it now refers to that opmode's `SHOT_1_PRELOAD_RPM`, regardless of whether the value is lower than later shots.
 

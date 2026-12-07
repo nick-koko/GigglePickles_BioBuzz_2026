@@ -23,6 +23,7 @@ public final class PerShotRpm2026Test {
     private static final String[] ALONE={"SHOT_1_PRELOAD_RPM","SHOT_2_FAR_RPM","SHOT_3_FAR_RPM","SHOT_4_FAR_RPM","SHOT_4_CLOSE_RPM"};
     private static final String[] PARTNER={"SHOT_1_PRELOAD_RPM","HELP_SHOT_2_FAR_RPM","HELP_SHOT_3_CLOSE_RPM","TRUST_SHOT_2_CLOSE_RPM","TRUST_SHOT_3_CLOSE_RPM"};
     private static final String[] FAR={"SHOT_1_PRELOAD_RPM","SHOT_2_FAR_RPM","SHOT_3_CLOSE_RPM","SHOT_4_CLOSE_RPM"};
+    private static final String[] FAR_TURRET={"SHOT_1_PRELOAD_RPM","SHOT_2_FAR_RPM","SHOT_3_CLOSE_RPM","SHOT_4_CLOSE_RPM","SHOT_3_FAR_FALLBACK_RPM"};
     public static void main(String[] args)throws Exception {
         Class<?>[] types={CloseShootingAlone.class,CloseShootingAloneWithTurret.class,CloseWithPartner.class,
                 CloseWithPartnerWithTurret.class,FarWithPartner.class,FarWithPartnerWithTurret.class};
@@ -50,7 +51,7 @@ public final class PerShotRpm2026Test {
         System.out.println("Passed "+checks+" per-autonomous/per-volley fixed-RPM wiring checks.");
     }
     private static void checkAuto(Class<?> type)throws Exception {
-        String name=type.getSimpleName();String[] fields=name.startsWith("CloseShootingAlone")?ALONE:name.startsWith("CloseWithPartner")?PARTNER:FAR;
+        String name=type.getSimpleName();String[] fields=name.startsWith("CloseShootingAlone")?ALONE:name.startsWith("CloseWithPartner")?PARTNER:type==FarWithPartnerWithTurret.class?FAR_TURRET:FAR;
         Map<String,Object> saved=new LinkedHashMap<>();
         for(String field:fields)saved.put(field,type.getField(field).get(null));
         for(String flag:new String[]{"USE_SHOT_MAP","USE_DISTANCE_BASED_RPM","USE_FIRST_SHOT_LOW_RPM_OVERRIDE"})saved.put(flag,type.getField(flag).get(null));
@@ -65,14 +66,22 @@ public final class PerShotRpm2026Test {
                 run(type,true,true,new String[]{fields[0],fields[1],fields[2]});
                 run(type,false,true,new String[]{fields[0],fields[3],fields[4]});
                 run(type,false,false,new String[]{fields[0],fields[3]});
+                if(type==CloseWithPartnerWithTurret.class) {
+                    run(type,true,true,new String[]{fields[0],fields[3],fields[4]},true);
+                    run(type,false,true,new String[]{fields[0],fields[1]},true);
+                }
             }else{
                 run(type,false,true,new String[]{fields[0],fields[1]});
                 run(type,true,true,new String[]{fields[0],fields[1],fields[2],fields[3]});
                 run(type,true,false,new String[]{fields[0],fields[1],fields[2]});
+                if(type==FarWithPartnerWithTurret.class)run(type,true,true,new String[]{fields[0],fields[1],fields[4]},true);
             }
         } finally {for(var e:saved.entrySet())type.getField(e.getKey()).set(null,e.getValue());}
     }
     private static void run(Class<?> type,boolean option,boolean finalShot,String[] expected)throws Exception {
+        run(type,option,finalShot,expected,false);
+    }
+    private static void run(Class<?> type,boolean option,boolean finalShot,String[] expected,boolean vision)throws Exception {
         Object auto=type.getConstructor().newInstance();String name=type.getSimpleName();
         for(Field f:type.getDeclaredFields())if(f.getType()==PathChain.class){f.setAccessible(true);f.set(auto,new PathChain(new Path(new BezierLine(new Pose(1,1),new Pose(2,2)))));}
         if(name.startsWith("CloseShootingAlone")){
@@ -81,6 +90,17 @@ public final class PerShotRpm2026Test {
         }else{
             set(auto,name.startsWith("Close")?"helpShootFar":"partnerOnlyShootsPreloads",option);
             set(auto,"startPressedNanos",finalShot?System.nanoTime():System.nanoTime()-30_000_000_000L);
+        }
+        if(type==CloseWithPartnerWithTurret.class) {
+            set(auto,"useVisionPlan",vision);
+            if(vision) set(get(auto,"partnerHiveWait"),"result",option
+                    ?org.firstinspires.ftc.teamcode.util.HiveUpWait2026.Result.VISION_UP_SETTLED
+                    :org.firstinspires.ftc.teamcode.util.HiveUpWait2026.Result.TIMED_OUT);
+        }
+        if(type==FarWithPartnerWithTurret.class) {
+            set(get(auto,"closeHiveWait"),"result",vision
+                    ?org.firstinspires.ftc.teamcode.util.HiveUpWait2026.Result.TIMED_OUT
+                    :org.firstinspires.ftc.teamcode.util.HiveUpWait2026.Result.VISION_UP_SETTLED);
         }
         shots=(ShotSequenceController2026)get(auto,"shotSequence");coordinator=(AutonomousShotCoordinator2026)get(auto,"autonomousShots");
         observed=new ArrayList<>();ShooterSubsystem2026.INSTANCE.stop();IntakeWithSensorsSubsystem2026.INSTANCE.stopIntake();IntakeWithSensorsSubsystem2026.INSTANCE.setBallCount(4);

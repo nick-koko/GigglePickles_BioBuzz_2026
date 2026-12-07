@@ -314,6 +314,21 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
                                      LongSupplier timeoutReference, DoubleSupplier timeoutSeconds,
                                      DoubleSupplier settleSeconds, BooleanSupplier useVision,
                                      BiConsumer<String, String> log) {
+        return waitForUpOrTimeout(label, wait, expectedFace, timeoutReference, timeoutSeconds,
+                settleSeconds, useVision, log, false);
+    }
+
+    public Command waitForUpOrDeadline(String label, HiveUpWait2026 wait, Face expectedFace,
+                                      LongSupplier deadlineReference, DoubleSupplier deadlineSeconds,
+                                      DoubleSupplier settleSeconds, BiConsumer<String, String> log) {
+        return waitForUpOrTimeout(label, wait, expectedFace, deadlineReference, deadlineSeconds,
+                settleSeconds, () -> true, log, true);
+    }
+
+    private Command waitForUpOrTimeout(String label, HiveUpWait2026 wait, Face expectedFace,
+                                      LongSupplier timeoutReference, DoubleSupplier timeoutSeconds,
+                                      DoubleSupplier settleSeconds, BooleanSupplier useVision,
+                                      BiConsumer<String, String> log, boolean hardDeadline) {
         Objects.requireNonNull(wait, "Hive wait instance is required");
         Objects.requireNonNull(expectedFace, "Expected hive face is required");
         if (expectedFace == Face.UNKNOWN) throw new IllegalArgumentException("Hive wait needs NEAR or FAR face");
@@ -322,7 +337,9 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
             @Override public void start() {
                 long reference = timeoutReference.getAsLong();
                 if (reference == 0L) throw new IllegalStateException("Hive wait reference event has not occurred: " + label);
-                wait.start(System.nanoTime(), reference, timeoutSeconds.getAsDouble(),
+                if (hardDeadline) wait.startDeadlineCheck(System.nanoTime(), reference,
+                        timeoutSeconds.getAsDouble(), settleSeconds.getAsDouble());
+                else wait.start(System.nanoTime(), reference, timeoutSeconds.getAsDouble(),
                         settleSeconds.getAsDouble(), useVision.getAsBoolean());
                 started = true;
                 loggedEnd = false;

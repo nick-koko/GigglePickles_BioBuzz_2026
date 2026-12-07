@@ -83,13 +83,10 @@ public final class AloneTurretLastShot2026Test {
         select(a,false,false,false,true);select(a,false,true,false,false);check("right re-enables vision",(boolean)get(a,"useLimelight"));
         select(a,true,false,false,false);check("disabling again resets manual choice to FAR",(boolean)get(a,"shootLastBallsFromFar"));
         select(a,false,false,false,true);
-        Command manual=(Command)invoke(a,"waitForFarHiveTipOrTimeout");manual.start();manual.update();manual.stop(false);
-        check("manual mode skips camera and wait",manual.isDone()&&((HiveTipDecision2026)get(a,"lastShotHiveDecision")).getResult()==Result.IDLE);
-        check("manual helper preserves CLOSE",!(boolean)get(a,"shootLastBallsFromFar"));
     }
     static void pathsAndSequence()throws Exception {
         var a=new CloseShootingAloneWithTurret();
-        Path far=a.farShootingFromNearFlower(),park=a.parkingFromFar();
+        Path far=a.farShootingFromNearFlower(),park=a.parkingFromFar(),fallback=a.closeToFarShooting();
         same("last FAR starts at near flower",far.getPoint(0),a.flowerNearFromFar().getPoint(1));
         same("last FAR reuses shooting location",far.getPoint(1),a.farShootingFromFlower().getPoint(1));
         heading("last FAR starts at pickup heading",far.getHeadingGoal(0),Math.PI);
@@ -100,7 +97,12 @@ public final class AloneTurretLastShot2026Test {
         heading("FAR parking ends at existing heading",park.getHeadingGoal(1),a.parking().getHeadingGoal(1));
         List<Pose> outward=a.flowerNearFromFar().getControlPoints(),back=far.getControlPoints();
         same("reverse corridor control 1",back.get(1),outward.get(2));same("reverse corridor control 2",back.get(2),outward.get(1));
-        for(Path p:new Path[]{far,park})for(int i=0;i<=100;i++){
+        same("fallback begins at CLOSE",fallback.getPoint(0),a.closeShootingFromFlower().getPoint(1));
+        same("fallback ends at FAR",fallback.getPoint(1),far.getPoint(1));
+        heading("fallback begins at CLOSE heading",fallback.getHeadingGoal(0),Math.toRadians(250));
+        heading("fallback ends at FAR heading",fallback.getHeadingGoal(1),Math.toRadians(117));
+        for(int i=0;i<=100;i++)check("fallback stays in tested left hive corridor",fallback.getPoint(i/100.).getX()<=43);
+        for(Path p:new Path[]{far,park,fallback})for(int i=0;i<=100;i++){
             Pose point=p.getPoint(i/100.);check("finite on-field added route",Double.isFinite(point.getX())&&Double.isFinite(point.getY())&&point.getX()>=0&&point.getX()<=144&&point.getY()>=0&&point.getY()<=144);
             check("finite route heading",Double.isFinite(p.getHeadingGoal(i/100.)));
         }
@@ -109,89 +111,82 @@ public final class AloneTurretLastShot2026Test {
         check("FAR goal within turret range",relative>=TurretSubsystem2026.MIN_ANGLE_DEGREES&&relative<=TurretSubsystem2026.MAX_ANGLE_DEGREES);
         Map<String,Path> paths=new LinkedHashMap<>();
         paths.put("gardenPath",a.gardenintakeFromClose());paths.put("gardenBackupPath",a.gardenBackup());paths.put("gardenReturnPath",a.gardenReturn());paths.put("gardenToFarPath",a.gardenToFarShooting());
-        paths.put("flowerFarPath",a.flowerFar());paths.put("farReturnPath",a.farShootingFromFlower());paths.put("flowerNearPath",a.flowerNearFromFar());paths.put("closeReturnPath",a.closeShootingFromFlower());paths.put("parkingPath",a.parking());paths.put("lastFarReturnPath",far);paths.put("parkingFromFarPath",park);
+        paths.put("flowerFarPath",a.flowerFar());paths.put("farReturnPath",a.farShootingFromFlower());paths.put("flowerNearPath",a.flowerNearFromFar());paths.put("closeReturnPath",a.closeShootingFromFlower());paths.put("parkingPath",a.parking());paths.put("lastFarReturnPath",far);paths.put("parkingFromFarPath",park);paths.put("closeToFarPath",fallback);
         for(var e:paths.entrySet())set(a,e.getKey(),new PathChain(e.getValue()));
         Command[] sequence=((CommandGroup)invoke(a,"autonomousSequence")).getCommands();
-        int decision=-1;for(int i=0;i<sequence.length;i++)if(sequence[i].name().equals("Choose final shot after second far volley"))decision=i;
-        check("exactly placed post-volley helper",decision>=0);
-        int farReturn=-1,nearPickup=-1;for(int i=0;i<sequence.length;i++){
-            if(containsPath(sequence[i],(PathChain)get(a,"farReturnPath")))farReturn=i;
+        int nearPickup=-1,finalApproach=-1;
+        for(int i=0;i<sequence.length;i++) {
             if(containsPath(sequence[i],(PathChain)get(a,"flowerNearPath")))nearPickup=i;
+            if(containsPath(sequence[i],(PathChain)get(a,"closeToFarPath")))finalApproach=i;
         }
-        check("check after far-flower return and before near pickup",farReturn<decision&&decision<nearPickup);
-        int branchCount=0;for(Command step:sequence)if(step instanceof IfElseCommand){
-            branchCount++;
+        check("flower collection precedes the CLOSE check/fallback",nearPickup>=0&&finalApproach>nearPickup);
+        Command vision=(Command)invoke(a,"visionLastShotApproach");
+        check("vision always goes to CLOSE first",containsPath(vision,(PathChain)get(a,"closeReturnPath")));
+        check("vision can return from CLOSE to FAR",containsPath(vision,(PathChain)get(a,"closeToFarPath")));
+        check("vision does not use old direct flower-to-FAR return",!containsPath(vision,(PathChain)get(a,"lastFarReturnPath")));
+        Command[] approach=((CommandGroup)vision).getCommands();
+        check("decision is after arrival",containsPath(approach[2],(PathChain)get(a,"closeReturnPath"))
+                &&approach[3].name().equals("Check CLOSE hive before final volley"));
+        IfElseCommand reroute=(IfElseCommand)approach[4];
+        @SuppressWarnings("unchecked") Function0<Boolean> cond=(Function0<Boolean>)get(reroute,"condition");
+        set(a,"shootLastBallsFromFar",false);check("UP branch skips FAR travel",!cond.invoke());
+        set(a,"shootLastBallsFromFar",true);check("timeout branch takes FAR travel",cond.invoke());
+        set(a,"useLimelight",false);Command manual=(Command)invoke(a,"finalShotApproach");
+        check("manual direct FAR path retained",containsPath(manual,(PathChain)get(a,"lastFarReturnPath")));
+        check("manual does not visit CLOSE then FAR",!containsPath(manual,(PathChain)get(a,"closeToFarPath")));
+        int parks=0;for(Command step:sequence)if(step instanceof IfElseCommand){
+            parks++;
             @SuppressWarnings("unchecked") Function0<Boolean> condition=(Function0<Boolean>)get(step,"condition");
-            set(a,"shootLastBallsFromFar",true);check("late branch sees FAR",condition.invoke());
-            set(a,"shootLastBallsFromFar",false);check("same constructed branch sees later CLOSE",!condition.invoke());
+            set(a,"shootLastBallsFromFar",true);check("parking follows live FAR decision",condition.invoke());
+            set(a,"shootLastBallsFromFar",false);check("parking follows live CLOSE decision",!condition.invoke());
         }
-        check("both final return and park choose at runtime",branchCount==2);
+        check("one shared final parking branch",parks==1);
     }
     static void adapter()throws Exception {
         boolean led=LEDControlSubsystem2026.STAGE_PULSES_ENABLED;
-        double timeout=CloseShootingAloneWithTurret.LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS;
-        double minimum=CloseShootingAloneWithTurret.LAST_SHOT_HIVE_MIN_UP_SECONDS;
+        double timeout=CloseShootingAloneWithTurret.LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS;
+        double settle=CloseShootingAloneWithTurret.LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS;
         GlobalRobotData.COLOR alliance=GlobalRobotData.allianceSide;
         try {
             LEDControlSubsystem2026.STAGE_PULSES_ENABLED=false;GlobalRobotData.allianceSide=GlobalRobotData.COLOR.RED;
-            var a=new CloseShootingAloneWithTurret();ShotSequenceController2026 shot=(ShotSequenceController2026)get(a,"shotSequence");
-            set(shot,"active",true);Command c=(Command)invoke(a,"waitForFarHiveTipOrTimeout");c.start();c.update();
-            check("decision timer does not start during trailing feed",((HiveTipDecision2026)get(a,"lastShotHiveDecision")).getResult()==Result.IDLE);
-            c.stop(true);set(shot,"active",false);c.update();check("cancel before feed ends cannot start timer",((HiveTipDecision2026)get(a,"lastShotHiveDecision")).getResult()==Result.IDLE);
-            for(int balls:new int[]{0,3,4,7}) {
-                a=new CloseShootingAloneWithTurret();set(a,"farBallsFed",balls);set(a,"shootLastBallsFromFar",false);
-                c=(Command)invoke(a,"waitForFarHiveTipOrTimeout");c.start();
-                check("short FAR loads skip vision immediately "+balls,c.isDone()&&(boolean)get(a,"shootLastBallsFromFar"));
-                check("short load does not start vision timer",((HiveTipDecision2026)get(a,"lastShotHiveDecision")).getResult()==Result.IDLE);
-            }
-            // Exercise production completion callbacks: only normal, fed loads contribute, each capped at four.
-            a=new CloseShootingAloneWithTurret();shot=(ShotSequenceController2026)get(a,"shotSequence");
-            set(shot,"feedStartNanos",1L);set(shot,"endReason","FEED_TIMER_COMPLETE");set(shot,"startBallCount",3);
-            invoke(a,"recordFarVolley");check("first FAR completion counts loaded balls",(int)get(a,"farBallsFed")==3);
-            set(shot,"startBallCount",4);invoke(a,"recordFarVolley");check("two partial loads remain below eight",(int)get(a,"farBallsFed")==7);
-            set(shot,"endReason","CANCELLED");invoke(a,"recordFarVolley");check("cancelled feed does not add balls",(int)get(a,"farBallsFed")==7);
-            a=new CloseShootingAloneWithTurret();shot=(ShotSequenceController2026)get(a,"shotSequence");
-            set(shot,"feedStartNanos",1L);set(shot,"endReason","FEED_TIMER_COMPLETE");set(shot,"startBallCount",4);
-            invoke(a,"recordFarVolley");invoke(a,"recordFarVolley");check("two full loads enable vision",(int)get(a,"farBallsFed")==8);
-            check("feed completion time captured",(long)get(a,"lastFarFeedCompletedNanos")>0);
-            for(String kind:new String[]{"UP","DOWN","MISSING","STALE","WRONG_FACE","PENDING"}){
-                fixture(kind);a=new CloseShootingAloneWithTurret();
-                CloseShootingAloneWithTurret.LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS=kind.equals("PENDING")?10:0;
-                CloseShootingAloneWithTurret.LAST_SHOT_HIVE_MIN_UP_SECONDS=0;
-                set(a,"farBallsFed",8);set(a,"lastFarFeedCompletedNanos",System.nanoTime());
-                c=(Command)invoke(a,"waitForFarHiveTipOrTimeout");c.start();c.update();
-                HiveTipDecision2026 gate=(HiveTipDecision2026)get(a,"lastShotHiveDecision");
-                if(kind.equals("PENDING")){
-                    check("clear-view assertion exists only during observation",HiveVisionSubsystem2026.INSTANCE.isClearHiveView());
-                    c.stop(true);check("interrupt cancels decision",gate.getResult()==Result.CANCELLED);
-                    check("interrupt clears view",!HiveVisionSubsystem2026.INSTANCE.isClearHiveView());continue;
+            for(String kind:new String[]{"UP","DOWN","STALE","WRONG_FACE","MISSING","PENDING"}) {
+                fixture(kind);var a=new CloseShootingAloneWithTurret();
+                CloseShootingAloneWithTurret.LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS=kind.equals("PENDING")?10:0;
+                CloseShootingAloneWithTurret.LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS=0;
+                // Counts remain diagnostic. A real positive UP is authoritative even after an undercount.
+                set(a,"farBallsFed",0);
+                Command c=(Command)invoke(a,"waitForCloseHiveUpOrTimeout");c.start();c.update();
+                HiveUpWait2026 wait=(HiveUpWait2026)get(a,"lastShotCloseHiveWait");
+                if(kind.equals("PENDING")) {
+                    c.stop(true);c.update();check("interrupt freezes the result",wait.getResult()==HiveUpWait2026.Result.CANCELLED&&c.isDone());
+                    check("interruption retains conservative FAR default",(boolean)get(a,"shootLastBallsFromFar"));continue;
                 }
                 check("adapter completes "+kind,c.isDone());
-                check("adapter selects route from fresh FAR evidence "+kind,(boolean)get(a,"shootLastBallsFromFar"));
-                check("adapter clears view after decision "+kind,!HiveVisionSubsystem2026.INSTANCE.isClearHiveView());
-                check("stale/wrong face cannot masquerade as a tip "+kind,!(kind.equals("STALE")||kind.equals("WRONG_FACE"))||gate.getResult()==Result.UNKNOWN_AT_TIMEOUT);
+                check("only fresh expected-face UP chooses CLOSE "+kind,(boolean)get(a,"shootLastBallsFromFar")!=kind.equals("UP"));
+                check("missing/stale/DOWN chooses FAR by timeout "+kind,kind.equals("UP")||wait.getResult()==HiveUpWait2026.Result.TIMED_OUT);
                 c.stop(false);
             }
-        } finally {LEDControlSubsystem2026.STAGE_PULSES_ENABLED=led;CloseShootingAloneWithTurret.LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS=timeout;CloseShootingAloneWithTurret.LAST_SHOT_HIVE_MIN_UP_SECONDS=minimum;GlobalRobotData.allianceSide=alliance;}
+        } finally {
+            LEDControlSubsystem2026.STAGE_PULSES_ENABLED=led;
+            CloseShootingAloneWithTurret.LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS=timeout;
+            CloseShootingAloneWithTurret.LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS=settle;
+            GlobalRobotData.allianceSide=alliance;
+        }
     }
     static void fixture(String kind)throws Exception {
         HiveVisionSubsystem2026 v=HiveVisionSubsystem2026.INSTANCE;long now=System.nanoTime();
         HiveVisionTracker2026 tracker=new HiveVisionTracker2026(0,2,250,.25);
-        if(kind.equals("DOWN")||kind.equals("MISSING")){
+        if(kind.equals("DOWN")||kind.equals("MISSING")||kind.equals("PENDING")) {
             tracker.update(now-400_000_000L,true,0,1,false,kind.equals("DOWN"));tracker.update(now,true,0,2,false,kind.equals("DOWN"));
-        }else{
-            tracker.update(now-30_000_000L,true,0,1,true,false);tracker.update(now,true,0,2,true,false);
-        }
-        set(v,"tracker",tracker);set(v,"trackedAlliance",GlobalRobotData.COLOR.RED);set(v,"currentFace",kind.equals("WRONG_FACE")?Face.NEAR:Face.FAR);
-        set(v,"tagId",kind.equals("DOWN")||kind.equals("MISSING")?-1:34);
-        set(v,"lastAcceptedFrameNanos",kind.equals("STALE")?now-1_000_000_000L:now);set(v,"clearHiveView",false);
-        set(v,"state",kind.equals("DOWN")?HiveVisionSubsystem2026.HiveState.DOWN:kind.equals("MISSING")?HiveVisionSubsystem2026.HiveState.UNKNOWN:HiveVisionSubsystem2026.HiveState.UP);
-        var obs=v.getCurrentTipObservation(Face.FAR);
-        check("camera adapter distinguishes usable absence "+kind,
-                obs==(kind.equals("STALE")||kind.equals("WRONG_FACE")?Observation.UNAVAILABLE:
-                      kind.equals("DOWN")||kind.equals("MISSING")?Observation.UNKNOWN:Observation.UP));
-        @SuppressWarnings("unchecked") Map<GlobalRobotData.COLOR,HiveFaceHistory2026> history=(Map<GlobalRobotData.COLOR,HiveFaceHistory2026>)get(v,"faceHistory");
+        } else {tracker.update(now-30_000_000L,true,0,1,true,false);tracker.update(now,true,0,2,true,false);}
+        set(v,"tracker",tracker);set(v,"trackedAlliance",GlobalRobotData.COLOR.RED);
+        set(v,"currentFace",kind.equals("WRONG_FACE")?Face.FAR:Face.NEAR);
+        set(v,"lastAcceptedFrameNanos",kind.equals("STALE")?now-1_000_000_000L:now);
+        set(v,"confirmedUpSinceNanos",now-1_000_000_000L);set(v,"clearHiveView",false);
+        @SuppressWarnings("unchecked") Map<GlobalRobotData.COLOR,HiveFaceHistory2026> history=
+                (Map<GlobalRobotData.COLOR,HiveFaceHistory2026>)get(v,"faceHistory");
         history.put(GlobalRobotData.COLOR.RED,new HiveFaceHistory2026());
+        set(v,"state",kind.equals("DOWN")?HiveVisionSubsystem2026.HiveState.DOWN:kind.equals("MISSING")||kind.equals("PENDING")?HiveVisionSubsystem2026.HiveState.UNKNOWN:HiveVisionSubsystem2026.HiveState.UP);
     }
     static boolean containsPath(Command c,PathChain path)throws Exception {
         if(c instanceof FollowPath)return get(c,"path")==path;

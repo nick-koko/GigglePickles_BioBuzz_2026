@@ -12,7 +12,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import org.firstinspires.ftc.teamcode.GlobalRobotData;
 import org.firstinspires.ftc.teamcode.subsystems.shot.ShotTable;
 import org.firstinspires.ftc.teamcode.util.AutonomousHandoff2026;
-import org.firstinspires.ftc.teamcode.util.HiveTipDecision2026;
+import org.firstinspires.ftc.teamcode.util.HiveUpWait2026;
 import org.firstinspires.ftc.teamcode.util.HiveFaceHistory2026.Face;
 import org.firstinspires.ftc.teamcode.logging.RobotLogging2026;
 import org.firstinspires.ftc.teamcode.subsystems.AutonomousShooterRpm2026;
@@ -60,10 +60,9 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     public static double GARDEN_BACKUP_TIMEOUT_SECONDS = 1.0;
     public static double GARDEN_RETURN_TIMEOUT_SECONDS = 1.5;
     public static boolean DEFAULT_USE_LIMELIGHT = true;
-    // Starts after the second FAR volley (third volley overall) finishes feeding.
-    public static double LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS = 5.25;
-    // FAR must remain observed UP through this time after the second FAR feed ends.
-    public static double LAST_SHOT_HIVE_MIN_UP_SECONDS = 1.0;
+    // Check the NEAR face only after reaching the final CLOSE shooting spot.
+    public static double LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS = 0.5;
+    public static double LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS = 0.30;
 
     // False preserves the tested fixed targets. True follows TeleOp's live regression/targets.
     public static boolean USE_DISTANCE_BASED_RPM = false;
@@ -163,6 +162,16 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         return Paths.curve(flowerNearFromFar, flowerNearFromFarControl2, flowerNearFromFarControl1, farShootingFromFlower).linear(flowerNearFromFar, farShootingFromFlower);
     }
 
+    // Reuse the tested X=35 corridor to pass to the left of the hive after the CLOSE check.
+    private final Pose closeToFarShootingControl1 = poseFactory.of(35, 20, 0);
+    private final Pose closeToFarShootingControl2 = poseFactory.of(35, 85, 0);
+
+    public Path closeToFarShooting() {
+        return Paths.curve(closeShootingFromFlower, closeToFarShootingControl1,
+                closeToFarShootingControl2, farShootingFromFlower)
+                .linear(closeShootingFromFlower, farShootingFromFlower);
+    }
+
     public Path parkingFromFar() {
         return Paths.line(farShootingFromFlower, parking).linear(farShootingFromFlower, parking);
     }
@@ -179,14 +188,13 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
 
     private PathChain gardenPath, gardenBackupPath, gardenReturnPath, gardenToFarPath;
     private PathChain flowerFarPath, farReturnPath, flowerNearPath, closeReturnPath, parkingPath;
-    private PathChain lastFarReturnPath, parkingFromFarPath;
+    private PathChain lastFarReturnPath, closeToFarPath, parkingFromFarPath;
     private long turretAimWaitStartedNanos;
     private boolean useLimelight = DEFAULT_USE_LIMELIGHT;
     // D-pad up/down selects this manually only while Limelight decisions are disabled.
     private boolean shootLastBallsFromFar = true;
-    private final HiveTipDecision2026 lastShotHiveDecision = new HiveTipDecision2026();
+    private final HiveUpWait2026 lastShotCloseHiveWait = new HiveUpWait2026();
     private int farBallsFed;
-    private long lastFarFeedCompletedNanos;
 
     private boolean autonStarted;
     private int loggedHiveStateChanges;
@@ -199,7 +207,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         DRIVE_TO_FLOWER,
         COLLECT,
         DRIVE_TO_SHOOT,
-        CHECK_FAR_HIVE_TIP,
+        CHECK_CLOSE_HIVE_UP,
         SHOOT,
         PARK,
         DONE
@@ -230,11 +238,10 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     @Override
     public void onInit() {
         autonHandoff.reset();
-        HiveTipDecision2026.validateSettings(LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS,
-                LAST_SHOT_HIVE_MIN_UP_SECONDS, HiveVisionSubsystem2026.DOWN_CONFIRM_SECONDS);
-        lastShotHiveDecision.reset();
+        HiveUpWait2026.validateSettings(LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS,
+                LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS);
+        lastShotCloseHiveWait.reset();
         farBallsFed = 0;
-        lastFarFeedCompletedNanos = 0L;
         useLimelight = DEFAULT_USE_LIMELIGHT;
         shootLastBallsFromFar = true;
         AutonomousShooterRpm2026.validateFixedTargets(SHOT_1_PRELOAD_RPM, SHOT_2_FAR_RPM, SHOT_3_FAR_RPM, SHOT_4_FAR_RPM, SHOT_4_CLOSE_RPM);
@@ -285,6 +292,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         closeReturnPath = PedroComponent.follower().pathBuilder().addPath(closeShootingFromFlower()).build();
         parkingPath = PedroComponent.follower().pathBuilder().addPath(parking()).build();
         lastFarReturnPath = PedroComponent.follower().pathBuilder().addPath(farShootingFromNearFlower()).build();
+        closeToFarPath = PedroComponent.follower().pathBuilder().addPath(closeToFarShooting()).build();
         parkingFromFarPath = PedroComponent.follower().pathBuilder().addPath(parkingFromFar()).build();
     }
 
@@ -467,18 +475,11 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 enterStage(AutonStage.SHOOT),
                 shoot(0.5, this::recordFarVolley),
 
-                // Second FAR volley (third overall): finish feeding, then observe the FAR face.
-                // Manual mode skips this wait and retains the D-pad up/down choice.
-                waitForFarHiveTipOrTimeout(),
+                // Leave FAR immediately: flower pickup and travel provide time for the hive to tip.
                 enterStage(AutonStage.DRIVE_TO_FLOWER),
                 // TODO: Add a timeout for the near-flower approach from the far shooting spot.
                 collectFlower(flowerNearPath, Double.POSITIVE_INFINITY),
-                enterStage(AutonStage.DRIVE_TO_SHOOT),
-                new InstantCommand(() -> startShooter(shootLastBallsFromFar
-                        ? SHOT_4_FAR_RPM : SHOT_4_CLOSE_RPM)),
-                new IfElseCommand(() -> shootLastBallsFromFar,
-                        returnFromFlower(lastFarReturnPath), returnFromFlower(closeReturnPath)),
-                //new Delay(0.75),
+                finalShotApproach(),
                 enterStage(AutonStage.SHOOT),
                 shoot(0.5),
 
@@ -492,76 +493,72 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         );
     }
 
-    /**
-     * Limelight decision for the final volley, made while still at the FAR shooting spot.
-     * Eight counted FAR balls and a late UP-to-missing transition are required for CLOSE.
-     */
-    private Command waitForFarHiveTipOrTimeout() {
+    /** Init-only mode selection; the later camera-controlled FAR/CLOSE branches remain runtime decisions. */
+    private Command finalShotApproach() {
+        return useLimelight ? visionLastShotApproach() : manualLastShotApproach();
+    }
+
+    private Command visionLastShotApproach() {
+        return new SequentialGroup(
+                enterStage(AutonStage.DRIVE_TO_SHOOT),
+                new InstantCommand(() -> startShooter(SHOT_4_CLOSE_RPM)),
+                returnFromFlower(closeReturnPath),
+                waitForCloseHiveUpOrTimeout(),
+                new IfElseCommand(() -> shootLastBallsFromFar,
+                        new SequentialGroup(
+                                enterStage(AutonStage.DRIVE_TO_SHOOT),
+                                new InstantCommand(() -> startShooter(SHOT_4_FAR_RPM)),
+                                new FollowPath(closeToFarPath)),
+                        new InstantCommand(() -> {}))
+        );
+    }
+
+    private Command manualLastShotApproach() {
+        return new SequentialGroup(
+                enterStage(AutonStage.DRIVE_TO_SHOOT),
+                new InstantCommand(() -> startShooter(shootLastBallsFromFar
+                        ? SHOT_4_FAR_RPM : SHOT_4_CLOSE_RPM)),
+                new IfElseCommand(() -> shootLastBallsFromFar,
+                        returnFromFlower(lastFarReturnPath), returnFromFlower(closeReturnPath))
+        );
+    }
+
+    /** Positive current NEAR-face UP permits CLOSE; DOWN, missing tags or faults fall back FAR. */
+    private Command waitForCloseHiveUpOrTimeout() {
         return new Command() {
-            private boolean done, observing;
-
+            private boolean done;
             @Override public void start() {
-                observing = false;
-                done = !useLimelight;
-                if (done) {
-                    logging.event("LAST_SHOT_ROUTE", "source=MANUAL shoot_last_from_far=" + shootLastBallsFromFar);
-                } else if (farBallsFed < 8 && !shotSequence.isActive()) {
-                    chooseFarForInsufficientBalls();
-                } else {
-                    autonStage = AutonStage.CHECK_FAR_HIVE_TIP;
-                    stageStartNanos = System.nanoTime();
-                    LEDControlSubsystem2026.INSTANCE.signalStageChange();
-                }
+                done = false;
+                autonStage = AutonStage.CHECK_CLOSE_HIVE_UP;
+                stageStartNanos = System.nanoTime();
+                LEDControlSubsystem2026.INSTANCE.signalStageChange();
+                shootLastBallsFromFar = true;
+                lastShotCloseHiveWait.startSnapshotCheck(stageStartNanos,
+                        LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS, LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS);
+                logging.event("LAST_SHOT_CLOSE_HIVE_CHECK_START", lastShotCloseHiveWait.describe());
+                update();
             }
-
             @Override public void update() {
                 if (done) return;
-                long now = System.nanoTime();
                 HiveVisionSubsystem2026 hive = HiveVisionSubsystem2026.INSTANCE;
-                if (!observing) {
-                    // The path can depart before the trailing feed finishes.
-                    // Start the observation timeout only after that feed has finished.
-                    if (shotSequence.isActive()) return;
-                    if (farBallsFed < 8) {
-                        chooseFarForInsufficientBalls();
-                        return;
-                    }
-                    lastShotHiveDecision.start(lastFarFeedCompletedNanos, LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS,
-                            LAST_SHOT_HIVE_MIN_UP_SECONDS, HiveVisionSubsystem2026.DOWN_CONFIRM_SECONDS);
-                    // Stationary at the shooting spot: missing tags can now confirm DOWN.
-                    hive.setClearHiveView(true);
-                    observing = true;
-                    logging.event("LAST_SHOT_HIVE_DECISION_START", lastShotHiveDecision.describe());
-                }
-                lastShotHiveDecision.update(now, hive.getCurrentTipObservation(Face.FAR));
-                if (lastShotHiveDecision.isFinished()) {
-                    shootLastBallsFromFar = lastShotHiveDecision.shouldShootLastFromFar();
-                    done = true;
-                    hive.setClearHiveView(false);
-                    logging.event("LAST_SHOT_ROUTE", "source=LIMELIGHT shoot_last_from_far="
-                            + shootLastBallsFromFar + " " + lastShotHiveDecision.describe() + " " + hive.describe());
-                }
-            }
-
-            @Override public boolean isDone() { return done; }
-
-            private void chooseFarForInsufficientBalls() {
-                shootLastBallsFromFar = true;
+                lastShotCloseHiveWait.update(System.nanoTime(), HiveUpWait2026.Observation.valueOf(
+                        hive.getCurrentConfirmedState(Face.NEAR).name()), hive.getConfirmedUpSinceNanos(Face.NEAR));
+                if (!lastShotCloseHiveWait.isFinished()) return;
+                shootLastBallsFromFar = lastShotCloseHiveWait.getResult() != HiveUpWait2026.Result.VISION_UP_SETTLED;
                 done = true;
-                logging.event("LAST_SHOT_ROUTE", "source=BALL_COUNT shoot_last_from_far=true far_balls_fed="
-                        + farBallsFed + " required=8 reason=INSUFFICIENT_FAR_BALLS");
+                logging.event("LAST_SHOT_ROUTE", "source=LIMELIGHT face=NEAR shoot_last_from_far="
+                        + shootLastBallsFromFar + " far_balls_fed=" + farBallsFed + " "
+                        + lastShotCloseHiveWait.describe() + " " + hive.describe());
             }
-
+            @Override public boolean isDone() { return done; }
             @Override public void stop(boolean interrupted) {
                 done = true;
-                if (!observing) return;
-                HiveVisionSubsystem2026.INSTANCE.setClearHiveView(false);
-                if (interrupted && lastShotHiveDecision.isWaiting()) {
-                    lastShotHiveDecision.cancel(System.nanoTime());
-                    logging.event("LAST_SHOT_HIVE_DECISION_CANCELLED", lastShotHiveDecision.describe());
+                if (interrupted && lastShotCloseHiveWait.isWaiting()) {
+                    lastShotCloseHiveWait.cancel(System.nanoTime());
+                    logging.event("LAST_SHOT_HIVE_CHECK_CANCELLED", lastShotCloseHiveWait.describe());
                 }
             }
-        }.named("Choose final shot after second far volley");
+        }.named("Check CLOSE hive before final volley");
     }
 
     /** Count the load latched before feeding clears the count, not unverified scored balls. */
@@ -570,9 +567,8 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 || !ShotSequenceController2026.isNormalCompletionReason(shotSequence.getEndReason())) return;
         int loaded = Math.max(0, Math.min(4, shotSequence.getStartBallCount()));
         farBallsFed += loaded;
-        lastFarFeedCompletedNanos = System.nanoTime();
         logging.event("FAR_VOLLEY_COUNT", "sequence=" + shotSequence.getSequenceCount()
-                + " loaded_count=" + loaded + " far_balls_fed=" + farBallsFed + " required=8");
+                + " loaded_count=" + loaded + " far_balls_fed=" + farBallsFed + " expected_two_full_loads=8");
     }
 
     private Command collectFromGarden() {
@@ -704,13 +700,13 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     private void addPlanTelemetry() {
         telemetry.addData("Limelight decision (dpad L=OFF / R=ON)", useLimelight ? "ON" : "OFF");
         telemetry.addData("Last volley", useLimelight
-                ? "VISION: 8 FAR balls + late UP-to-missing -> CLOSE; otherwise FAR"
+                ? "VISION: collect flower, check CLOSE UP; otherwise return FAR"
                 : shootLastBallsFromFar ? "FAR (dpad up)" : "CLOSE (dpad down)");
-        telemetry.addData("Hive tip timeout after far volley 2", "%.2f sec", LAST_SHOT_HIVE_TIP_TIMEOUT_SECONDS);
-        telemetry.addData("Hive expected UP after feed", "%.2f sec", LAST_SHOT_HIVE_MIN_UP_SECONDS);
+        telemetry.addData("CLOSE hive maximum check / UP settle", "%.2f / %.2f sec",
+                LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS, LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS);
         telemetry.addData("Counted FAR balls fed", "%d / 8", farBallsFed);
-        if (lastShotHiveDecision.getResult() != HiveTipDecision2026.Result.IDLE) {
-            telemetry.addData("Last-shot hive decision", lastShotHiveDecision.describe());
+        if (lastShotCloseHiveWait.getResult() != HiveUpWait2026.Result.IDLE) {
+            telemetry.addData("Last-shot hive decision", lastShotCloseHiveWait.describe());
             telemetry.addData("Selected final shot", shootLastBallsFromFar ? "FAR" : "CLOSE");
         }
     }
@@ -826,9 +822,9 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     @Override
     public void onStop() {
         HiveVisionSubsystem2026.INSTANCE.setClearHiveView(false);
-        if (lastShotHiveDecision.isWaiting()) {
-            lastShotHiveDecision.cancel(System.nanoTime());
-            logging.event("LAST_SHOT_HIVE_DECISION_CANCELLED", lastShotHiveDecision.describe());
+        if (lastShotCloseHiveWait.isWaiting()) {
+            lastShotCloseHiveWait.cancel(System.nanoTime());
+            logging.event("LAST_SHOT_HIVE_CHECK_CANCELLED", lastShotCloseHiveWait.describe());
         }
         if (autonStarted) {
             autonHandoff.publish();

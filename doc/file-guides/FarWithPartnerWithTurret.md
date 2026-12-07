@@ -5,37 +5,42 @@ Owner: BioBuzz autonomous/pathing.
 Source: `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/pedroPathing/FarWithPartnerWithTurret.java`.
 Driver Station: **Start Far With Partner With Turret**, Autonomous / Comp.
 
-Separate turret version of `FarWithPartner`; the original opmode is unchanged. Requires turret TRACKING mode at Init. Hardware mapping, alliance X=Blue/B=Red, shared shot map, logging, startup readiness, bounded turret alignment, and validated handoff follow the other turret autos. `USE_SHOT_MAP=true`, regression=false, first fixed override=false. Hive vision observes state; the first-shot wait remains timer-only.
+Separate turret version of `FarWithPartner`; the original opmode is unchanged. Requires turret TRACKING at Init. Alliance selection is X=Blue/B=Red. Shared hardware mapping, shooting, logging, startup readiness, turret alignment and validated handoff follow the other turret autos. Current defaults are fixed RPMs (`USE_SHOT_MAP=false`, `USE_DISTANCE_BASED_RPM=false`, first fixed override=true).
 
-- Start: `(63,134,270Â°)`, one inch higher in Y than the original far auto.
-- D-pad down (default): delayed far preload shot at `(35,120,125Â°)`, far flower pickup and shot at `(45.716,128.8,90Â°)`, park at `(13,119,0Â°)`.
-- D-pad up (partner preloads only): same two far volleys, garden, close shot, near flower, optional final close shot, park.
-- D-pad left/right: first-shot delay from Play, default 10 seconds. Final close-shot cutoff remains 21 seconds.
+## Sequence and controls
 
-The far-flower volley does not have a path to a second shooting spot. It shoots where collection ended, including an early four-ball exit. The flower mechanism remains down throughout aiming and feeding. Departure first backs away six inches along the intake axis without rotating; the mechanism raises after four inches of measured displacement. The clearance request runs in `onUpdate` and cannot hold up a path timeout if the robot is stuck. These distances are configurable as `FLOWER_RETREAT_INCHES` and `FLOWER_RAISE_CLEARANCE_INCHES`; nominal `.pp` poses show the default distances.
+- Start `(63.2,132,90 degrees)`. Shoot the opening volley here without following a chassis path. `waitForHiveUpOrPartnerTimeout()` retains the FAR-face check, 0.30-second UP settling and the selected timer fallback measured from Play. D-pad left/right changes that delay (default 10 seconds). Shooter startup and turret readiness still apply.
+- D-pad down (default): opening shot, far-flower pickup and shot at `(46.22,128.8,90 degrees)`, park at `(13,119,0 degrees)`.
+- D-pad up (Partner Preloads Only): same two FAR volleys, then the CLOSE flower before the garden. Return to CLOSE `(42.924,14.3419,250 degrees)` and perform the local positive-UP check described below.
+- CLOSE UP: shoot the close-flower load, collect from the garden, shoot at CLOSE again, park. No second Limelight check before the garden volley. The existing final-shot cutoff still requires garden collection to finish before 21 seconds after Play.
+- CLOSE not confirmed UP: cross the X=35 corridor to FAR `(35,120,117 degrees)`, shoot that load, park immediately. Skip the garden.
 
-The garden route leaves the flower, uses the existing right-side transit corridor, then approaches `(7.5,6.33,270Â°)` with the close-turret garden control points. Retry and looping close-shot exit match `CloseWithPartnerWithTurret`. The overall approach timeout is 4.5 seconds, including flower retreat and corridor transit; collection and retry waits retain the original values. `collectUntilFull` wraps the entire approach/wait/retry. Four balls interrupt any remaining pickup commands. The next close-shot path is built from the actual pose; an early full load never requires driving to the garden endpoint first. If full before clearing the flower, that departure still backs away before rotating/raising.
+The opening location has changed; its existing `SHOT_1_PRELOAD_RPM=2945` is retained for tuning at Start. The other existing fixed targets are unchanged. `SHOT_3_FAR_FALLBACK_RPM=2945` is independent of the Far-flower and CLOSE targets. See [per-shot RPM selection](AutonomousShooterRpm2026.md).
 
-Normal parking preserves the existing far-auto parking curves, reanchored to the actual departure position. A late near-flower departure also backs away before raising. Normal shots retain independent 0.8-second departure delays and the shared feed duration.
+## CLOSE hive decision
+
+`waitForCloseHiveUpOrTimeout()` checks `Face.NEAR` after arriving at CLOSE. `CLOSE_HIVE_MAX_WAIT_SECONDS=0.5` is a hard local deadline; `CLOSE_HIVE_UP_SETTLE_SECONDS=0.30` requires continuous fresh UP. Fresh settled approach evidence can release immediately. DOWN, UNKNOWN, stale frames, wrong face/alliance, or UP that settles too late select FAR. Historical face state cannot authorize shooting. This check is independent of `USE_HIVE_VISION_WAIT`, which controls only the opening wait. It logs `CLOSE_FLOWER_HIVE_CHECK_START`, `CLOSE_FLOWER_SHOT_ROUTE` and cancellation. See [the shared hive wait guide](HiveUpWait2026.md).
+
+## Collection and delayed flower raise
+
+Keep the flower mechanism down while shooting at the Far flower. Both flower departures now follow the next path directly, with no separate retreat segment in nominal, early-full, normal-parking or deadline-parking routes. `raiseFlowerAfterDelay()` runs a `Delay(FLOWER_RAISE_DELAY_SECONDS)` followed by `moveUp()` in parallel with the departure. Its default is 0.5 seconds, matching Close Alone. It measures time from the departure command, not distance or progress into another path. It logs `FLOWER_RAISED_AFTER_DELAY`; command interruption cancels the pending raise. The old retreat-distance and raise-clearance settings are removed.
+
+The December 7 visualizer update changes the Far-flower control to `(50.247,111.6442)` and the direct `throughHive` endpoint to `(59.151,41.2233,90 degrees)`, holding 90 degrees throughout transit. Transit raises the mechanism after 0.5 seconds; the following CLOSE-flower approach lowers it. That approach ends at `(13,50,180 degrees)` using controls `(45.3328,30.5551)` and `(36.8512,49.0427)`, rotating from 90 to 180 degrees by progress 0.4093.
+
+The CLOSE-flower return uses the same nominal curve as Close Alone's `closeShootingFromFlower()`: `(13,50,180 degrees)` through `(36.8512,30)` to `(42.924,14.3419,250 degrees)`, with linear heading and the parallel 0.5-second raise. It deliberately preserves that tuned curve when contact ends collection slightly short of the flower target. If four balls arrive while still on the FAR side of transit, the actual-pose corridor escape remains available instead.
+
+After the CLOSE shot, the garden approach uses the existing garden controls and endpoint `(7.5,6.33,270 degrees)` directly. Garden retry and looping departure retain their tuned geometry and timeouts. `collectUntilFull` interrupts the whole collection/wait/retry when four balls register. Garden departures and Far transit/parking routes reanchor to the actual pose without inserting a retreat segment.
+
+The Far-flower approach retains `.endAfter(2.5)` and its existing 0.2-second delay before lowering the flower mechanism. The CLOSE-flower approach still has a `// TODO: Add a timeout...` comment. All shots retain their current 0.5-second feed-start departure delays and the shared feed duration.
 
 ## Global parking deadline
 
-`ParkDeadlineCommand` wraps the whole scheduled routine, including initial turret readiness, startup, partner waits, collection, retries, alignment, and feeding. At `AUTON_DURATION_SECONDS - PARK_TIME_REMAINING_SECONDS` (30 - 3 = 27 seconds after Play), it checks before advancing the old command, cancels it, explicitly breaks Pedro following, cancels feed/boost and pending after-feed callbacks, stops shooter/intake/transfer/feeder, and starts one parking command. Already parking or done is left alone. Stop cancels the wrapper without launching parking.
+`ParkDeadlineCommand` wraps all startup, waits, pickups, retries, hive checks, aiming and feeding. At `AUTON_DURATION_SECONDS - PARK_TIME_REMAINING_SECONDS` (30 - 3 = 27 seconds after Play), it cancels the active routine before it advances, breaks Pedro following, cancels shot/boost/callbacks, stops shooter/intake/transfer/feeder, and starts one actual-pose parking command. Already parking/done is left alone. Stop cancels without launching parking.
 
-Deadline parking is built from the current pose. With the flower down, it first retreats along the intake axis. Below Y=110, it stays in the left or right corridor and then crosses to the far parking box above the hive. `AUTON_PARK_DEADLINE` records the interrupted stage/time/count, and `FLOWER_RAISED_AFTER_CLEARANCE` records measured clearance. This is an attempt to park with three seconds remaining, not a guarantee that a robot at the garden can traverse the field in that time or escape a physical obstruction.
+Deadline parking starts directly from the actual pose and uses the left or right corridor, crossing above the hive. Its flower raise also waits 0.5 seconds; the interrupted routine cannot issue its previous delayed command later. This can preempt a late fallback or garden volley. Three seconds remaining is an attempt to park, not a guarantee of traversing the field or escaping an obstruction. Logs include `AUTON_PARK_DEADLINE` and `FLOWER_RAISED_AFTER_DELAY`.
 
-`scripts/export_pp_2026.py` generates five complete nominal variants. `followFromCurrent` supplies the nominal chain explicitly for export; runtime early-full and deadline routes depend on the actual pose and are not represented as fixed `.pp` variants. Keep geometry edits in the pose/path block. Runtime helpers reanchor normal parking controls and use the shared garden corridor/loop controls.
+## Path exports and checks
 
-`FarPartnerTurretAuto2026Test` checks actual Pedro paths, start offset, joins, turret reach at all shooting poses, garden geometry, actual-pose exits, normal parking geometry, and command cancellation across all stages. `test_far_partner_turret_routes` checks nominal branch order and four/two volley counts. Field testing is still required for the new flower shot, transit, clearance distances, and parking routes.
+The exporter produces six nominal branches: default two-volley park, four UP/garden retry/final-shot combinations, and FAR fallback/skip garden. The review folder keeps only the four variants without a garden retry. There is no opening drive line. `followFromCurrent` supplies nominal chains for export; runtime early-full/deadline geometry starts from the measured pose. Old unused path methods remain available in the visualizer section but are not scheduled.
 
-The Dec 4 visualizer update changes `throughHive` to a piecewise heading: 90° to 290° by progress 0.1673, tangent until 0.9674, then 270°. The actual-pose garden departure uses this same interpolator. `farParkingFromClose` now uses a linear 250° to 0° heading throughout; 360° in its endpoint declaration is equivalent to 0°. Other strategy/retry paths remain in the source even when omitted from a pasted FinalCloseShot variant.
-
-## Optional Limelight wait
-
-`waitForHiveUpOrPartnerTimeout()` is available but not called by the active sequence. The replacement comment is next to the opening `WaitUntil(() -> secondsSinceStart() >= firstShotDelaySeconds)`. Replace that one timer line with `waitForHiveUpOrPartnerTimeout(),` to opt in. It uses the FAR face, the existing delay measured from Play, and 0.30 seconds of confirmed-UP settling. Settings are `USE_HIVE_VISION_WAIT` and `HIVE_UP_SETTLE_SECONDS`. The existing startup readiness and turret alignment gates still apply. The 27-second parking override also interrupts the optional wait. See [the shared hive wait guide](HiveUpWait2026.md).
-
-The far-flower approach already has `.endAfter(2.5)`. The unbounded near-flower approach retains its `// TODO: Add a timeout...` comment.
-
-## Per-volley fixed RPMs
-
-Fixed RPMs now live in this opmode as independent per-volley values. See [the per-shot RPM guide](AutonomousShooterRpm2026.md) for parameter names and map/regression precedence. Changing one volley does not change another or a different autonomous opmode.
+`FarPartnerTurretAuto2026Test` checks geometry, joins, turret reach, direct departures, exact Close Alone return geometry, delayed servo execution and parking cancellation. Its timer checks shift the real monotonic mark rather than sleeping. `HiveUpWait2026Test` checks the actual local camera adapter and conservative routing. `PerShotRpm2026Test` checks each branch's fixed targets; `test_far_partner_turret_routes` checks exported path/shot order, the pasted controls and absence of retreat segments. New routes and Start-shot tuning still require robot testing.
