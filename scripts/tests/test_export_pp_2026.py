@@ -41,14 +41,14 @@ class PedroExportTest(unittest.TestCase):
                 self.assertEqual(paths,['flowerfarPath','farParkingPath'])
                 self.assertEqual(shots,2)
             pp=build_pp(source,variant,robot_settings(),source.constants['FEED_SECONDS'])
-            self.assertEqual(pp['startPoint']['x'],63.2)
+            self.assertEqual(pp['startPoint']['x'],62.5)
             self.assertEqual(pp['startPoint']['y'],132)
             self.assertEqual(pp['startPoint']['headingDeg'],90)
             self.assertEqual(pp['lines'][0]['endPoint'],{'x':46.22,'y':128.8})
             names=[line['name'] for line in pp['lines']]
             self.assertNotIn('farShootingFromStart',names)
             self.assertFalse(any('retreat' in name.lower() for name in names))
-            self.assertEqual(pp['lines'][0]['controlPoints'],[{'x':50.247,'y':111.6442}])
+            self.assertEqual(pp['lines'][0]['controlPoints'],[{'x':53.1205,'y':113.1974}])
             previous=source.poses['start'][:2]
             for line in pp['lines']:
                 path=source.paths[line['name']]
@@ -58,13 +58,15 @@ class PedroExportTest(unittest.TestCase):
                 self.assertLess(names.index('closeFlowerFromHive'),names.index('closeShootingFromFlower'))
                 transit=next(line for line in pp['lines'] if line['name']=='throughHive')
                 self.assertEqual(source.poses[source.paths['throughHive'].points[0]][:2],(46.22,128.8))
-                self.assertEqual(transit['endPoint'],{'x':59.151,'y':41.2233})
+                self.assertEqual(transit['endPoint'],{'x':55.9669,'y':45.3394})
                 near=next(line for line in pp['lines'] if line['name']=='closeFlowerFromHive')
-                self.assertEqual(near['endPoint'],{'x':13,'y':50})
+                self.assertEqual(near['endPoint'],{'x':13,'y':48.5})
                 self.assertEqual(near['heading']['piecewiseHeading']['segments'][0]['endProgress'],.4093)
                 alone=load_opmode(PEDRO_DIR/'CloseShootingAloneWithTurret.java',constants)
                 a=source.paths['closeShootingFromFlower'];b=alone.paths['closeShootingFromFlower']
-                self.assertEqual([source.poses[p] for p in a.points],[alone.poses[p] for p in b.points])
+                self.assertEqual(source.poses[a.points[0]],(13,48.5,180))
+                self.assertEqual([source.poses[p] for p in a.points[1:]],[alone.poses[p] for p in b.points[1:]])
+                self.assertEqual([source.poses[p][2] for p in a.heading['poses']],[alone.poses[p][2] for p in b.heading['poses']])
                 if variant.decisions['closeHiveReady']:
                     self.assertLess(names.index('closeShootingFromFlower'),names.index('gardenFromCloseShooting'))
                 else:

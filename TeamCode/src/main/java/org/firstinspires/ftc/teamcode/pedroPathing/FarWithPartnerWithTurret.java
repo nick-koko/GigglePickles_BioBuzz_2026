@@ -77,6 +77,9 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     // Optional minimum wait from shooter start, alongside RPM readiness.
     public static double SHOOTER_SPINUP_SECONDS = 0.0;
     public static double FLOWERY_WAIT_SECONDS = 1.0;
+    // Close-flower heading reaches 180 degrees at t=0.4093. At t=0.42,
+    // the updated curve has about 29.4 inches left before the pickup endpoint.
+    public static double CLOSE_FLOWER_LOWER_PROGRESS = 0.42;
     // Maximum time for the full approach, including throughHive; collection wait follows.
     public static double GARDEN_APPROACH_TIMEOUT_SECONDS = 4.5;
     public static double GARDEN_SLOW_START = 0.75;
@@ -99,7 +102,8 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
 
     // After the final garden pickup, the last close shot is only attempted if
     // fewer than this many seconds have passed since Start. Otherwise park.
-    public static double LATEST_FINAL_CLOSE_SHOT_START_SECONDS = 21.0;
+    // Testing cutoff; the separate forced-parking deadline still takes priority.
+    public static double LATEST_FINAL_CLOSE_SHOT_START_SECONDS = 28.0;
 
     public static double TURRET_AIM_MAX_WAIT_SECONDS = 0.75;
     public static double AUTON_DURATION_SECONDS = 30.0;
@@ -114,17 +118,17 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     // -------------------------------------------------------------------------
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose start = poseFactory.of(63.2, 132, 90);
+    private final Pose start = poseFactory.of(62.5, 132, 90);
     private final Pose farShootingFromStart = poseFactory.of(35, 120, 117);
     private final Pose farShootingFromStartControl1 = poseFactory.of(61.42, 112, 0);
     private final Pose farShootingFromStartControl2 = poseFactory.of(45, 112, 0);
     private final Pose flowerfar = poseFactory.of(46.22, 128.8, 90);
-    private final Pose flowerfarControl1 = poseFactory.of(50.247, 111.6442, 0);
+    private final Pose flowerfarControl1 = poseFactory.of(53.1205, 113.1974, 0);
     private final Pose flowerfarSegment1Start = poseFactory.of(46.22, 128.8, 90);
     private final Pose flowerfarSegment1End = poseFactory.of(46.22, 128.8, 90);
     private final Pose flowerfarSegment2Start = poseFactory.of(46.22, 128.8, 90);
     private final Pose flowerfarSegment2End = poseFactory.of(46.22, 128.8, 90);
-    private final Pose throughHive = poseFactory.of(59.151, 41.2233, 90);
+    private final Pose throughHive = poseFactory.of(55.9669, 45.3394, 90);
     private final Pose throughHiveControl1 = poseFactory.of(68.3998, 120.9034, 0);
     private final Pose throughHiveControl2 = poseFactory.of(58.2524, 48.7004, 0);
     private final Pose gardenFromHive = poseFactory.of(7.5, 6.33, 270);
@@ -135,13 +139,13 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     private final Pose closeShoot2Start = poseFactory.of(7.5, 6.33, 270);
     private final Pose closeShoot2 = poseFactory.of(42.924, 14.3419, 250);
     private final Pose closeShoot2Control1 = poseFactory.of(11.0166, 33.287, 0);
-    private final Pose flowerNearFromClose = poseFactory.of(13, 50, 180);
-    private final Pose closeFlowerFromHiveControl1 = poseFactory.of(45.3328, 30.5551, 0);
+    private final Pose flowerNearFromClose = poseFactory.of(12, 49, 180);
+    private final Pose closeFlowerFromHiveControl1 = poseFactory.of(43.0029, 33.8946, 0);
     private final Pose closeFlowerFromHiveControl2 = poseFactory.of(36.8512, 49.0427, 0);
-    private final Pose closeFlowerFromHiveSegment1Start = poseFactory.of(13, 50, 90);
-    private final Pose closeFlowerFromHiveSegment1End = poseFactory.of(13, 50, 180);
-    private final Pose closeFlowerFromHiveSegment2Heading = poseFactory.of(13, 50, 180);
-    private final Pose closeShoot3FromFlowerNearStart = poseFactory.of(13, 50, 180);
+    private final Pose closeFlowerFromHiveSegment1Start = poseFactory.of(12, 49, 90);
+    private final Pose closeFlowerFromHiveSegment1End = poseFactory.of(12, 49, 180);
+    private final Pose closeFlowerFromHiveSegment2Heading = poseFactory.of(12, 49, 180);
+    private final Pose closeShoot3FromFlowerNearStart = poseFactory.of(12, 49, 180);
     private final Pose closeShoot3FromFlowerNear = poseFactory.of(42.924, 14.3419, 250);
     private final Pose closeShoot3FromFlowerNearControl1 = poseFactory.of(36.8512, 30, 0);
     // The partner parks in the rear of the box (around 13, 95), so parking from
@@ -156,7 +160,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     private final Pose farParkingFromFlowerNearSegment2End = poseFactory.of(13, 119, 0);
     private final Pose farParking = poseFactory.of(13, 119, 0);
 
-    private final Pose throughHiveSegment1Heading = poseFactory.of(59.151, 41.2233, 90);
+    private final Pose throughHiveSegment1Heading = poseFactory.of(55.9669, 45.3394, 90);
     private final Pose farParkingFromCloseSegment1Start = poseFactory.of(13, 119, 250);
     private final Pose farParkingFromCloseSegment1End = poseFactory.of(13, 119, 0);
 
@@ -209,7 +213,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
         return Paths.curve(throughHive, closeFlowerFromHiveControl1, closeFlowerFromHiveControl2, flowerNearFromClose).heading(Interpolator.piecewise().until(0.4093, Interpolator.linear(closeFlowerFromHiveSegment1Start, closeFlowerFromHiveSegment1End)).until(1, Interpolator.constant(closeFlowerFromHiveSegment2Heading)));
     }
 
-    // Same direct curve and heading schedule as Close Alone's closeShootingFromFlower().
+    // Close Alone's direct return shape/timing, with this opmode's updated pickup start.
     public Path closeShootingFromFlower() {
         return Paths.curve(closeShoot3FromFlowerNearStart, closeShoot3FromFlowerNearControl1, closeShoot3FromFlowerNear).linear(closeShoot3FromFlowerNearStart, closeShoot3FromFlowerNear);
     }
@@ -358,7 +362,10 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
 
     private void buildPaths() {
         closeFlowerTransitPath = PedroComponent.follower().pathBuilder().addPath(throughHive()).build();
-        closeFlowerApproachPath = PedroComponent.follower().pathBuilder().addPath(closeFlowerFromHive()).build();
+        closeFlowerApproachPath = PedroComponent.follower().pathBuilder()
+                .addPath(closeFlowerFromHive())
+                .addParametricCallback(CLOSE_FLOWER_LOWER_PROGRESS, this::lowerFlowerForClosePickup)
+                .build();
         closeShotFromFlowerPath = PedroComponent.follower().pathBuilder().addPath(closeShootingFromFlower()).build();
         gardenFromClosePath = PedroComponent.follower().pathBuilder().addPath(gardenFromCloseShooting()).build();
         closeToFarPath = PedroComponent.follower().pathBuilder().addPath(closeToFarShooting()).build();
@@ -643,10 +650,8 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
                                 new InstantCommand(() -> IntakeWithSensorsSubsystem2026.INSTANCE.intakeForward()),
                                 raiseFlowerAfterDelay()),
                         // TODO: Add a timeout for the CLOSE-flower approach from FAR.
-                        new ParallelGroup(
-                                new FollowPath(closeFlowerApproachPath),
-                                new InstantCommand(() -> FlowerIntakeSubsystem2026.INSTANCE.moveDown())
-                        ),
+                        // Lower on this path's callback, after the planned 180-degree turn.
+                        new FollowPath(closeFlowerApproachPath),
                         enterStage(AutonStage.COLLECT),
                         new Delay(FLOWERY_WAIT_SECONDS))),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
@@ -838,6 +843,10 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
                 || !Double.isFinite(FLOWER_RAISE_DELAY_SECONDS) || FLOWER_RAISE_DELAY_SECONDS < 0) {
             throw new IllegalArgumentException("Invalid far-turret timing or flower raise delay settings");
         }
+        if (!Double.isFinite(CLOSE_FLOWER_LOWER_PROGRESS)
+                || CLOSE_FLOWER_LOWER_PROGRESS < 0.4093 || CLOSE_FLOWER_LOWER_PROGRESS > 1) {
+            throw new IllegalArgumentException("CLOSE_FLOWER_LOWER_PROGRESS must be between 0.4093 and 1.0, after the planned turn");
+        }
     }
 
     static boolean shouldStartDeadlinePark(double elapsedSeconds, boolean alreadyParkingOrDone) {
@@ -847,6 +856,14 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
 
     private boolean flowerIsDown() {
         return FlowerIntakeSubsystem2026.INSTANCE.getPosition() == FlowerIntakeSubsystem2026.Position.DOWN;
+    }
+
+    private void lowerFlowerForClosePickup() {
+        FlowerIntakeSubsystem2026.INSTANCE.moveDown();
+        Pose pose = PedroComponent.follower().getPose();
+        logging.event("CLOSE_FLOWER_LOWERED", "path_t=" + PedroComponent.follower().getCurrentTValue()
+                + " distance_to_pickup_in=" + pose.distanceFrom(flowerNearFromClose)
+                + " heading_deg=" + Math.toDegrees(pose.getHeading()));
     }
 
     /** Runs beside the departure path, exactly like Close Alone's delayed flower raise. */
@@ -899,8 +916,8 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     public Path[] nearFlowerCloseShotPathsFrom(Pose pose, boolean flowerDown) {
         // If collection filled during the FAR transit, still use its safe corridor to CLOSE.
         if (pose.getY() > 72) return closeShotPathsFrom(pose, flowerDown);
-        // Keep the tuned nominal flower-to-shot path identical to Close Alone, including
-        // when flower contact or a full count ends collection before the nominal endpoint.
+        // Keep the tuned nominal return curve with this opmode's updated pickup start,
+        // including when contact/full count ends collection before the nominal endpoint.
         return new Path[]{closeShootingFromFlower()};
     }
 

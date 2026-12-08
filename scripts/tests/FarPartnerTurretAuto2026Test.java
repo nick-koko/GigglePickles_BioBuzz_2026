@@ -17,7 +17,7 @@ public final class FarPartnerTurretAuto2026Test {
         CloseWithPartnerWithTurret close = new CloseWithPartnerWithTurret();
         Path first=auto.flowerfar();
         close("pasted start Y",first.getPoint(0).getY(),132);
-        close("pasted start X",first.getPoint(0).getX(),63.2);
+        close("pasted start X",first.getPoint(0).getX(),62.5);
         heading("start heading faces the opposite direction",first.getHeadingGoal(0),Math.toRadians(90));
         sameLocation("opening stays at Start",first.getPoint(0),auto.farShootingFromStart().getPoint(0));
         heading("opening chassis stays at Start heading",first.getHeadingGoal(0),Math.toRadians(90));
@@ -49,10 +49,13 @@ public final class FarPartnerTurretAuto2026Test {
         samePath("runtime transit matches pasted heading edits",actualApproach[0],auto.throughHive());
         samePath("runtime garden matches visualizer",actualApproach[1],auto.gardenFromHive());
         for(double t:new double[]{0,.1673,.5,.99,1}) heading("transit holds pasted 90 degree heading",auto.throughHive().getHeadingGoal(t),Math.toRadians(90));
-        close("pasted transit endpoint X",auto.throughHive().endPose().getX(),59.151);
-        close("pasted transit endpoint Y",auto.throughHive().endPose().getY(),41.2233);
+        close("pasted transit endpoint X",auto.throughHive().endPose().getX(),55.9669);
+        close("pasted transit endpoint Y",auto.throughHive().endPose().getY(),45.3394);
         heading("close flower finishes rotation by pasted progress",auto.closeFlowerFromHive().getHeadingGoal(.4093),Math.PI);
-        samePath("close flower shot matches Close Alone exactly",auto.closeShootingFromFlower(),new CloseShootingAloneWithTurret().closeShootingFromFlower());
+        Path aloneReturn=new CloseShootingAloneWithTurret().closeShootingFromFlower();
+        close("updated close flower return starts at Y=48.5",auto.closeShootingFromFlower().getPoint(0).getY(),48.5);
+        for(int i=1;i<aloneReturn.getControlPoints().size();i++)sameLocation("return retains Alone controls/end",auto.closeShootingFromFlower().getControlPoints().get(i),aloneReturn.getControlPoints().get(i));
+        for(double t:new double[]{0,.25,.5,.75,1})heading("return retains Alone heading interpolation",auto.closeShootingFromFlower().getHeadingGoal(t),aloneReturn.getHeadingGoal(t));
         for(double t:new double[]{0,.25,.5,.75,1})
             heading("parking uses pasted linear heading",auto.farParkingFromClose().getHeadingGoal(t),Math.toRadians(250+110*t));
         for(Path shot:new Path[]{first,auto.flowerfar(),auto.closeShoot2(),auto.closeShoot3FromFlowerNear()}) {
@@ -99,7 +102,7 @@ public final class FarPartnerTurretAuto2026Test {
         Path[] nearReturn=auto.nearFlowerCloseShotPathsFrom(auto.closeFlowerFromHive().endPose(),true);
         check("close flower return has just one direct curve",nearReturn.length==1);
         samePath("normal near return matches nominal",nearReturn[0],auto.closeShootingFromFlower());
-        samePath("contact-limited near return retains Close Alone curve",auto.nearFlowerCloseShotPathsFrom(new Pose(14,48,Math.PI),true)[0],new CloseShootingAloneWithTurret().closeShootingFromFlower());
+        samePath("contact-limited near return retains Close Alone curve",auto.nearFlowerCloseShotPathsFrom(new Pose(14,48,Math.PI),true)[0],auto.closeShootingFromFlower());
         Path[] gardenAfterClose=auto.gardenApproachPathsFrom(auto.closeShootingFromFlower().endPose(),false);
         check("new garden approach does not repeat FAR transit",gardenAfterClose.length==1);
         samePath("actual garden after CLOSE matches new route",gardenAfterClose[0],auto.gardenFromCloseShooting());
@@ -125,7 +128,7 @@ public final class FarPartnerTurretAuto2026Test {
         check("park after deadline",(boolean)due.invoke(null,29.,false));
         check("do not restart existing park",!(boolean)due.invoke(null,29.,true));
         for(String phase:new String[]{"turret initialization","partner delay","spinup","flower pickup","garden approach","garden backup","garden return","turret aim","close-hive check","feeding"}) deadlineInterrupt(phase);
-        deadlineAtStart();normalCompletion();stopDoesNotPark();parkingNotRestarted();delayedFlowerRaise(auto);
+        deadlineAtStart();normalCompletion();stopDoesNotPark();parkingNotRestarted();delayedFlowerRaise(auto);closeFlowerLoweringCallback(auto);
         System.out.println("Passed "+checks+" far-partner turret path/deadline checks.");
     }
     private static Object invoke(Object target,String name)throws Exception {Method m=target.getClass().getDeclaredMethod(name);m.setAccessible(true);return m.invoke(target);}
@@ -188,6 +191,54 @@ public final class FarPartnerTurretAuto2026Test {
         Method subtract=Class.forName("kotlin.time.ComparableTimeMark").getMethod("minus-LRDsOJo",long.class);
         long duration=(long)get(new dev.nextftc.core.commands.delays.Delay(seconds),"time");
         set(delay,"startTime",subtract.invoke(get(delay,"startTime"),duration));
+    }
+    private static void closeFlowerLoweringCallback(FarWithPartnerWithTurret auto)throws Exception {
+        Field followerField=dev.nextftc.extensions.pedro.PedroComponent.class.getDeclaredField("_follower");followerField.setAccessible(true);
+        Object previousFollower=followerField.get(null),flower=FlowerIntakeSubsystem2026.INSTANCE;
+        Object originalServo=get(flower,"flowerIntake"),originalPosition=get(flower,"position");
+        int[] writes={0};
+        com.qualcomm.robotcore.hardware.Servo servo=(com.qualcomm.robotcore.hardware.Servo)Proxy.newProxyInstance(
+                com.qualcomm.robotcore.hardware.Servo.class.getClassLoader(),new Class<?>[]{com.qualcomm.robotcore.hardware.Servo.class},
+                (p,m,a)->{if(m.getName().equals("setPosition"))writes[0]++;if(m.getReturnType()==double.class)return 0.;if(m.getReturnType()==int.class)return 0;if(m.getReturnType()==boolean.class)return false;return null;});
+        try {
+            Class<?> unsafe=Class.forName("sun.misc.Unsafe");Field singleton=unsafe.getDeclaredField("theUnsafe");singleton.setAccessible(true);
+            CallbackFollower follower=(CallbackFollower)unsafe.getMethod("allocateInstance",Class.class).invoke(singleton.get(null),CallbackFollower.class);
+            followerField.set(null,follower);follower.pose=auto.closeFlowerFromHive().getPose(0);
+            set(flower,"flowerIntake",servo);set(flower,"position",FlowerIntakeSubsystem2026.Position.UP);
+            invoke(auto,"buildPaths");
+            PathChain approach=(PathChain)get(auto,"closeFlowerApproachPath");
+            check("only close-flower approach gets the lowering callback",approach.getCallbacks().size()==1);
+            check("transit has no lowering callback",((PathChain)get(auto,"closeFlowerTransitPath")).getCallbacks().isEmpty());
+            var registered=(com.pedropathing.util.FiniteRunAction)approach.getCallbacks().get(0);
+            var callback=(com.pedropathing.paths.callbacks.ParametricCallback)get(registered,"callback");
+            close("lowering is on path t=0.42",callback.getStartCondition(),.42);
+            check("callback belongs to the close approach path",callback.getPathIndex()==0);
+            check("building/starting the approach does not lower",writes[0]==0);
+            registered.initialize();
+            follower.progress=.4093;check("servo not requested down at turn completion",!registered.isReady());
+            follower.progress=.419;check("servo not requested before configured point",!registered.isReady());
+            follower.progress=.42;follower.pose=auto.closeFlowerFromHive().getPose(.42);
+            check("lowering becomes ready after the planned turn",registered.isReady());
+            heading("planned heading is 180 at lowering",auto.closeFlowerFromHive().getHeadingGoal(.42),Math.PI);
+            double remaining=0;Pose previous=follower.pose;
+            for(int i=1;i<=200;i++){Pose current=auto.closeFlowerFromHive().getPoint(.42+.58*i/200.);remaining+=current.distanceFrom(previous);previous=current;}
+            check("lowering leaves about 30 inches",remaining>29&&remaining<30);
+            registered.run();registered.run();check("path callback commands the flower down once",writes[0]==1&&FlowerIntakeSubsystem2026.INSTANCE.getPosition()==FlowerIntakeSubsystem2026.Position.DOWN);
+            close("testing final-shot cutoff is 28 seconds",FarWithPartnerWithTurret.LATEST_FINAL_CLOSE_SHOT_START_SECONDS,28);
+            set(auto,"startPressedNanos",System.nanoTime()-27_500_000_000L);
+            check("local final-shot cutoff allows 27.5 seconds",(boolean)invoke(auto,"hasTimeForFinalCloseShot"));
+            set(auto,"startPressedNanos",System.nanoTime()-28_100_000_000L);
+            check("local final-shot cutoff rejects after 28 seconds",!(boolean)invoke(auto,"hasTimeForFinalCloseShot"));
+        } finally {followerField.set(null,previousFollower);set(flower,"flowerIntake",originalServo);set(flower,"position",originalPosition);}
+    }
+    public static final class CallbackFollower extends com.pedropathing.follower.Follower {
+        double progress;Pose pose;
+        private CallbackFollower(){super(null,null,null);}
+        @Override public com.pedropathing.paths.PathBuilder pathBuilder(){return new com.pedropathing.paths.PathBuilder(this,Constants.pathConstraints);}
+        @Override public Pose getPose(){return pose;}
+        @Override public double getCurrentTValue(){return progress;}
+        @Override public double getPathCompletion(){return progress;}
+        @Override public boolean atParametricEnd(){return progress>=.95;}
     }
     private static void set(Object target,String name,Object value)throws Exception {Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);f.set(target,value);}
     private static Command wrapper(Command routine,Supplier<Command> park,BooleanSupplier deadline,Runnable abort)throws Exception {
