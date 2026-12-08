@@ -22,3 +22,5 @@
 - `HiveUpWait2026.java` and its `HiveVisionSubsystem2026` adapter: BioBuzz vision/autonomous. Read the [hive wait guide](doc/file-guides/HiveUpWait2026.md) before changing optional vision gating, timeout clocks, or result-driven branching.
 
 - `AutonomousShotCoordinator2026.java` and autonomous gate preparation in `ShotSequenceController2026.java`: BioBuzz shooting/autonomous. Read the [shot coordinator guide](doc/file-guides/AutonomousShotCoordinator2026.md) before changing gate preopening, readiness scheduling, feed-relative departure, or asynchronous completion.
+
+- `CloseWithPartnerShootingOnlyOnceWithTurret.java`: BioBuzz autonomous/pathing and vision. Read its [file guide](doc/file-guides/CloseWithPartnerShootingOnlyOnceWithTurret.md) before changing the one-volley partner strategy, third-tip hive decision, fallback, or pasted paths.
