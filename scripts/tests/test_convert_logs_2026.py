@@ -129,7 +129,22 @@ class ConvertTest(unittest.TestCase):
                 "middle_high_edge_armed":"false","middle_high_clear_s":.033,
                 "upper_beams_overlap_s":.21,"ball_count_recovery_reason":"UPPER_OVERLAP_TIMER",
                 "rpm_before_moving_compensation":3000,"moving_rpm_compensation":80,
-                "rpm_after_moving_compensation":3080}
+                "rpm_after_moving_compensation":3080,
+                "turret_left_command":.4,"turret_right_command":.41,"turret_raw_quad_ticks":123,
+                "turret_raw_analog_phase_deg":180,"turret_raw_analog_voltage":1.6,
+                "turret_feedback_trim_deg":1.3,"turret_trim_limited":"true",
+                "turret_encoder_disagreement_deg":.2,"turret_integral_trim_deg":.5,
+                "shot_rpm_ready":"true","shooter_recovery_assist_power":.075,
+                "shot_rpm_gate_reason":"PREPARATION_RETAINED","shot_permission_reason":"READY",
+                "turret_integral_state":"PAUSED_CHASSIS_MOTION","turret_integral_reset_reason":"TARGET_JUMP",
+                "turret_integral_reset_count":2,"turret_calibration_summary":"source=STARTUP_CENTER resolved_center_deg=2",
+                "turret_encoder_signed_disagreement_deg":-2.1,"shooter_power_request":.9,
+                "shooter_slew_limited":"true","shooter_active_slew_up_per_s":6,
+                "shot_rpm_held":"true","held_shot_rpm":3150,"shooter_feeding_load_support_power":.06,
+                "automatic_map_rpm":2999,"automatic_map_target_x_in":53.5,"shot_tuning_mode":"true",
+                "selected_intake_power":.4,"selected_transfer_power":.4,"selected_feeder_power":.28,
+                "applied_intake_power":.4,"applied_transfer_power":.4,"applied_feeder_power":.28,
+                "intake_control_mode":"POWER"}
         fields+=list(extras)
         for row in rows:row.update(extras)
         with path.open("w",newline="",encoding="utf-8") as stream:
@@ -139,6 +154,19 @@ class ConvertTest(unittest.TestCase):
         self.assertTrue(any(r[0]=="/Match/build_id" and r[3]==b"2d57bd5a-source1234" for r in records))
         self.assertTrue(any(r[0]=="/Match/middle_high_edge_armed" and r[1]=="boolean" and r[3]==b"\0" for r in records))
         self.assertTrue(any(r[0]=="/Match/moving_rpm_compensation" and struct.unpack("<d",r[3])[0]==80 for r in records))
+        self.assertTrue(any(r[0]=="/Match/turret_raw_quad_ticks" and struct.unpack("<d",r[3])[0]==123 for r in records))
+        self.assertTrue(any(r[0]=="/Match/turret_trim_limited" and r[1]=="boolean" and r[3]==b"\1" for r in records))
+        self.assertTrue(any(r[0]=="/Match/shot_rpm_ready" and r[1]=="boolean" and r[3]==b"\1" for r in records))
+        self.assertTrue(any(r[0]=="/Match/shooter_recovery_assist_power" and struct.unpack("<d",r[3])[0]==.075 for r in records))
+        self.assertTrue(any(r[0]=="/Match/shot_rpm_gate_reason" and r[1]=="string" and r[3]==b"PREPARATION_RETAINED" for r in records))
+        self.assertTrue(any(r[0]=="/Match/turret_calibration_summary" and r[1]=="string" for r in records))
+        self.assertTrue(any(r[0]=="/Match/shooter_slew_limited" and r[1]=="boolean" for r in records))
+        self.assertTrue(any(r[0]=="/Match/automatic_map_rpm" and struct.unpack("<d",r[3])[0]==2999 for r in records))
+        self.assertTrue(any(r[0]=="/Match/shot_tuning_mode" and r[1]=="boolean" and r[3]==b"\1" for r in records))
+        self.assertTrue(any(r[0]=="/Match/applied_feeder_power" and struct.unpack("<d",r[3])[0]==.28 for r in records))
+        self.assertTrue(any(r[0]=="/Match/intake_control_mode" and r[1]=="string" and r[3]==b"POWER" for r in records))
+        self.assertTrue(any(r[0]=="/Match/held_shot_rpm" and struct.unpack("<d",r[3])[0]==3150 for r in records))
+        self.assertTrue(any(r[0]=="/Match/turret_encoder_signed_disagreement_deg" and struct.unpack("<d",r[3])[0]==-2.1 for r in records))
 
     def test_experiment_metadata_and_feed_power_roundtrip(self):
         path=self.csv("shot_detail.csv",detail=True)

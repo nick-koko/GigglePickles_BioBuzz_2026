@@ -1,0 +1,7 @@
+{
+  "maximum_slope_rpm_per_inch": 30.0,
+  "weighting": "distance Voronoi widths",
+  "description": "User-authorized smoothing trial, not confirmed shot calibration",
+  "enabled": false,
+  "superseded_by": "20261207_173350_147 operator-confirmed tuning imports"
+}

@@ -1,0 +1,7665 @@
+{
+  "file": "/Users/iansiple/Downloads/shot_detail (25).csv",
+  "session": "20261206_150930_868_Pickles2026Teleop_3de33e27",
+  "duration": 1029.9141798160001,
+  "steadyTurret": {
+    "n": 9982,
+    "median": 1.94,
+    "p95": 3.43,
+    "min": 0.0,
+    "max": 56.29
+  },
+  "steadyFeedTurret": {
+    "n": 717,
+    "median": 2.59,
+    "p95": 3.41,
+    "min": 0.0,
+    "max": 3.84
+  },
+  "rawFeedTurret": {
+    "n": 900,
+    "median": 2.64,
+    "p95": 3.35,
+    "min": 0.0,
+    "max": 3.84
+  },
+  "rpmFeedError": {
+    "n": 900,
+    "median": -17.86,
+    "p95": 121.68,
+    "min": -257.86,
+    "max": 221.43
+  },
+  "battery": {
+    "n": 14148,
+    "median": 12.36,
+    "p95": 13.02,
+    "min": 9.84,
+    "max": 13.41
+  },
+  "loop": {
+    "n": 14148,
+    "median": 36.32,
+    "p95": 66.62,
+    "min": 21.21,
+    "max": 113.49
+  },
+  "volleys": [
+    {
+      "seq": 1,
+      "t": 34.306796655,
+      "count": 4,
+      "target": 3175,
+      "actual": 3214,
+      "rpm": {
+        "n": 16,
+        "median": 3150.0,
+        "p95": 3342.86,
+        "min": 2957.14,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -25.0,
+        "p95": 167.86,
+        "min": -217.86,
+        "max": 167.86
+      },
+      "turret": {
+        "n": 16,
+        "median": 0.06,
+        "p95": 0.17,
+        "min": 0.0,
+        "max": 0.18
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 0.06,
+        "p95": 0.17,
+        "min": 0.0,
+        "max": 0.18
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": 0.01,
+        "p95": 0.17,
+        "min": -0.18,
+        "max": 0.17
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -6.27,
+        "p95": -6.26,
+        "min": -6.29,
+        "max": -6.26
+      },
+      "maxTurretVelocity": 7.0,
+      "speedMax": 0.76,
+      "yawMax": 1.61,
+      "targetRange": {
+        "n": 16,
+        "median": 3175.0,
+        "p95": 3175.0,
+        "min": 3175.0,
+        "max": 3175.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        53.91,
+        10.2,
+        -89.01
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 17.86,
+          "p95": 39.29,
+          "min": -3.57,
+          "max": 39.29
+        },
+        "middle": {
+          "n": 5,
+          "median": -132.14,
+          "p95": -12.14,
+          "min": -175.0,
+          "max": -3.57
+        },
+        "late": {
+          "n": 7,
+          "median": -46.43,
+          "p95": 167.86,
+          "min": -217.86,
+          "max": 167.86
+        }
+      },
+      "settings": {
+        "robot_x": "53.906",
+        "robot_y": "10.198",
+        "distance_in": "50.174",
+        "target_x": "58.500",
+        "target_y": "60.000",
+        "base_rpm": "3175.0",
+        "requested_rpm": "3175.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.280",
+        "source": "TUNING"
+      },
+      "duration": 1.0074500180000032,
+      "beamPresentError": {
+        "n": 10,
+        "median": 42.86,
+        "p95": 155.71,
+        "min": 3.57,
+        "max": 175.0
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -25.0,
+        "p95": 39.29,
+        "min": -175.0,
+        "max": 39.29
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.17,
+        "p95": 0.23,
+        "min": 0.03,
+        "max": 0.25
+      },
+      "beamClears": [
+        0.228,
+        0.394,
+        0.525
+      ],
+      "rtToFeed": 0.15780334900000162,
+      "gatePrep": 0.15780334900000162,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 2,
+      "t": 58.052054374,
+      "count": 4,
+      "target": 2900,
+      "actual": 2914,
+      "rpm": {
+        "n": 16,
+        "median": 2892.86,
+        "p95": 3000.0,
+        "min": 2785.71,
+        "max": 3000.0
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -7.14,
+        "p95": 100.0,
+        "min": -114.29,
+        "max": 100.0
+      },
+      "turret": {
+        "n": 16,
+        "median": 0.84,
+        "p95": 0.96,
+        "min": 0.72,
+        "max": 0.96
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 0.84,
+        "p95": 0.96,
+        "min": 0.72,
+        "max": 0.96
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": 0.84,
+        "p95": 0.96,
+        "min": 0.72,
+        "max": 0.96
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -6.84,
+        "p95": -6.83,
+        "min": -6.85,
+        "max": -6.83
+      },
+      "maxTurretVelocity": 3.1,
+      "speedMax": 0.77,
+      "yawMax": 2.06,
+      "targetRange": {
+        "n": 16,
+        "median": 2900.0,
+        "p95": 2900.0,
+        "min": 2900.0,
+        "max": 2900.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        53.55,
+        10.31,
+        -88.85
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 14.29,
+          "p95": 14.29,
+          "min": -28.57,
+          "max": 14.29
+        },
+        "middle": {
+          "n": 4,
+          "median": -71.43,
+          "p95": -35.0,
+          "min": -114.29,
+          "max": -28.57
+        },
+        "late": {
+          "n": 8,
+          "median": 35.71,
+          "p95": 100.0,
+          "min": -114.29,
+          "max": 100.0
+        }
+      },
+      "settings": {
+        "robot_x": "53.549",
+        "robot_y": "10.315",
+        "distance_in": "50.102",
+        "target_x": "58.500",
+        "target_y": "60.000",
+        "base_rpm": "2900.0",
+        "requested_rpm": "2900.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.400",
+        "source": "TUNING"
+      },
+      "duration": 1.0128586849999992,
+      "beamPresentError": {
+        "n": 9,
+        "median": 28.57,
+        "p95": 114.29,
+        "min": 14.29,
+        "max": 114.29
+      },
+      "beamPresentBias": {
+        "n": 9,
+        "median": -28.57,
+        "p95": 14.29,
+        "min": -114.29,
+        "max": 14.29
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.18,
+        "p95": 0.32,
+        "min": 0.08,
+        "max": 0.32
+      },
+      "beamClears": [
+        0.186,
+        0.335,
+        0.483,
+        0.605
+      ],
+      "rtToFeed": 0.14838689000000158,
+      "gatePrep": 0.14838689000000158,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 3,
+      "t": 70.843614743,
+      "count": 4,
+      "target": 2975,
+      "actual": 2914,
+      "rpm": {
+        "n": 16,
+        "median": 2957.14,
+        "p95": 3064.29,
+        "min": 2828.57,
+        "max": 3128.57
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -17.86,
+        "p95": 89.29,
+        "min": -146.43,
+        "max": 153.57
+      },
+      "turret": {
+        "n": 16,
+        "median": 0.98,
+        "p95": 1.06,
+        "min": 0.74,
+        "max": 1.1
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 0.98,
+        "p95": 1.06,
+        "min": 0.74,
+        "max": 1.1
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": 0.98,
+        "p95": 1.06,
+        "min": 0.74,
+        "max": 1.1
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -6.46,
+        "p95": -6.45,
+        "min": -6.48,
+        "max": -6.45
+      },
+      "maxTurretVelocity": 11.1,
+      "speedMax": 0.8,
+      "yawMax": 1.44,
+      "targetRange": {
+        "n": 16,
+        "median": 2975.0,
+        "p95": 2975.0,
+        "min": 2975.0,
+        "max": 2975.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        53.86,
+        10.23,
+        -88.88
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 25.0,
+          "p95": 25.0,
+          "min": -60.71,
+          "max": 25.0
+        },
+        "middle": {
+          "n": 5,
+          "median": -103.57,
+          "p95": -0.71,
+          "min": -146.43,
+          "max": 25.0
+        },
+        "late": {
+          "n": 7,
+          "median": 25.0,
+          "p95": 127.86,
+          "min": -103.57,
+          "max": 153.57
+        }
+      },
+      "settings": {
+        "robot_x": "53.857",
+        "robot_y": "10.230",
+        "distance_in": "50.148",
+        "target_x": "58.500",
+        "target_y": "60.000",
+        "base_rpm": "2975.0",
+        "requested_rpm": "2975.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.400",
+        "source": "TUNING"
+      },
+      "duration": 1.0296951450000051,
+      "beamPresentError": {
+        "n": 10,
+        "median": 82.14,
+        "p95": 146.43,
+        "min": 25.0,
+        "max": 146.43
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -82.14,
+        "p95": 25.0,
+        "min": -146.43,
+        "max": 25.0
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.17,
+        "p95": 0.31,
+        "min": 0.06,
+        "max": 0.36
+      },
+      "beamClears": [
+        0.202,
+        0.333,
+        0.49,
+        0.628
+      ],
+      "rtToFeed": 0.14644788999999583,
+      "gatePrep": 0.14644788999999583,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 4,
+      "t": 87.765855693,
+      "count": 4,
+      "target": 2975,
+      "actual": 3000,
+      "rpm": {
+        "n": 16,
+        "median": 2957.14,
+        "p95": 3010.71,
+        "min": 2742.86,
+        "max": 3042.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -17.86,
+        "p95": 35.71,
+        "min": -232.14,
+        "max": 67.86
+      },
+      "turret": {
+        "n": 16,
+        "median": 0.63,
+        "p95": 0.71,
+        "min": 0.51,
+        "max": 0.71
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 0.63,
+        "p95": 0.71,
+        "min": 0.51,
+        "max": 0.71
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": 0.63,
+        "p95": 0.71,
+        "min": 0.51,
+        "max": 0.71
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -6.55,
+        "p95": -6.55,
+        "min": -6.56,
+        "max": -6.55
+      },
+      "maxTurretVelocity": 5.8,
+      "speedMax": 0.15,
+      "yawMax": 1.14,
+      "targetRange": {
+        "n": 16,
+        "median": 2975.0,
+        "p95": 2975.0,
+        "min": 2975.0,
+        "max": 2975.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        53.92,
+        10.31,
+        -88.71
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 25.0,
+          "p95": 61.43,
+          "min": 25.0,
+          "max": 67.86
+        },
+        "middle": {
+          "n": 5,
+          "median": -60.71,
+          "p95": -17.86,
+          "min": -232.14,
+          "max": -17.86
+        },
+        "late": {
+          "n": 7,
+          "median": -17.86,
+          "p95": 25.0,
+          "min": -189.29,
+          "max": 25.0
+        }
+      },
+      "settings": {
+        "robot_x": "53.920",
+        "robot_y": "10.310",
+        "distance_in": "50.060",
+        "target_x": "58.500",
+        "target_y": "60.000",
+        "base_rpm": "2975.0",
+        "requested_rpm": "2975.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.300",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0105128100000003,
+      "beamPresentError": {
+        "n": 12,
+        "median": 25.0,
+        "p95": 208.57,
+        "min": 17.86,
+        "max": 232.14
+      },
+      "beamPresentBias": {
+        "n": 12,
+        "median": -17.86,
+        "p95": 44.29,
+        "min": -232.14,
+        "max": 67.86
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.15,
+        "p95": 0.24,
+        "min": 0.05,
+        "max": 0.26
+      },
+      "beamClears": [
+        0.204,
+        0.387,
+        0.572,
+        0.692,
+        0.768
+      ],
+      "rtToFeed": 0.14770147300000827,
+      "gatePrep": 0.14770147300000827,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 5,
+      "t": 100.659136864,
+      "count": 4,
+      "target": 2975,
+      "actual": 3000,
+      "rpm": {
+        "n": 16,
+        "median": 2957.14,
+        "p95": 3000.0,
+        "min": 2785.71,
+        "max": 3000.0
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -17.86,
+        "p95": 25.0,
+        "min": -189.29,
+        "max": 25.0
+      },
+      "turret": {
+        "n": 16,
+        "median": 0.83,
+        "p95": 0.88,
+        "min": 0.59,
+        "max": 0.88
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 0.83,
+        "p95": 0.88,
+        "min": 0.59,
+        "max": 0.88
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": 0.83,
+        "p95": 0.88,
+        "min": 0.59,
+        "max": 0.88
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -5.69,
+        "p95": -5.69,
+        "min": -5.7,
+        "max": -5.68
+      },
+      "maxTurretVelocity": 5.6,
+      "speedMax": 0.76,
+      "yawMax": 1.37,
+      "targetRange": {
+        "n": 16,
+        "median": 2975.0,
+        "p95": 2975.0,
+        "min": 2975.0,
+        "max": 2975.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        54.34,
+        10.08,
+        -89.08
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 25.0,
+          "p95": 25.0,
+          "min": -17.86,
+          "max": 25.0
+        },
+        "middle": {
+          "n": 5,
+          "median": -17.86,
+          "p95": 25.0,
+          "min": -189.29,
+          "max": 25.0
+        },
+        "late": {
+          "n": 7,
+          "median": -17.86,
+          "p95": 25.0,
+          "min": -146.43,
+          "max": 25.0
+        }
+      },
+      "settings": {
+        "robot_x": "54.336",
+        "robot_y": "10.076",
+        "distance_in": "50.245",
+        "target_x": "58.500",
+        "target_y": "60.000",
+        "base_rpm": "2975.0",
+        "requested_rpm": "2975.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.300",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0183420190000034,
+      "beamPresentError": {
+        "n": 12,
+        "median": 25.0,
+        "p95": 165.71,
+        "min": 17.86,
+        "max": 189.29
+      },
+      "beamPresentBias": {
+        "n": 12,
+        "median": -17.86,
+        "p95": 25.0,
+        "min": -189.29,
+        "max": 25.0
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.12,
+        "p95": 0.26,
+        "min": 0.06,
+        "max": 0.29
+      },
+      "beamClears": [
+        0.243,
+        0.364,
+        0.596,
+        0.783
+      ],
+      "rtToFeed": 0.15504709900000307,
+      "gatePrep": 0.15504709900000307,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 6,
+      "t": 120.754674133,
+      "count": 4,
+      "target": 2975,
+      "actual": 3000,
+      "rpm": {
+        "n": 16,
+        "median": 2914.29,
+        "p95": 3042.86,
+        "min": 2785.71,
+        "max": 3042.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -60.71,
+        "p95": 67.86,
+        "min": -189.29,
+        "max": 67.86
+      },
+      "turret": {
+        "n": 16,
+        "median": 0.88,
+        "p95": 2.66,
+        "min": 0.04,
+        "max": 2.76
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 0.88,
+        "p95": 2.66,
+        "min": 0.04,
+        "max": 2.76
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -0.85,
+        "p95": 0.67,
+        "min": -2.76,
+        "max": 0.9
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -6.57,
+        "p95": -6.55,
+        "min": -6.57,
+        "max": -6.55
+      },
+      "maxTurretVelocity": 12.8,
+      "speedMax": 0.81,
+      "yawMax": 1.3,
+      "targetRange": {
+        "n": 16,
+        "median": 2975.0,
+        "p95": 2975.0,
+        "min": 2975.0,
+        "max": 2975.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        54.18,
+        10.16,
+        -88.4
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 25.0,
+          "p95": 25.0,
+          "min": -189.29,
+          "max": 25.0
+        },
+        "middle": {
+          "n": 5,
+          "median": -103.57,
+          "p95": 50.71,
+          "min": -103.57,
+          "max": 67.86
+        },
+        "late": {
+          "n": 7,
+          "median": -103.57,
+          "p95": 55.0,
+          "min": -146.43,
+          "max": 67.86
+        }
+      },
+      "settings": {
+        "robot_x": "54.175",
+        "robot_y": "10.163",
+        "distance_in": "50.176",
+        "target_x": "58.500",
+        "target_y": "60.000",
+        "base_rpm": "2975.0",
+        "requested_rpm": "2975.0",
+        "intake_power": "0.300",
+        "transfer_power": "0.300",
+        "feeder_power": "0.400",
+        "source": "TUNING"
+      },
+      "duration": 1.0048538920000136,
+      "beamPresentError": {
+        "n": 11,
+        "median": 103.57,
+        "p95": 167.86,
+        "min": 17.86,
+        "max": 189.29
+      },
+      "beamPresentBias": {
+        "n": 11,
+        "median": -103.57,
+        "p95": 46.43,
+        "min": -189.29,
+        "max": 67.86
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.15,
+        "p95": 0.28,
+        "min": 0.0,
+        "max": 0.37
+      },
+      "beamClears": [
+        0.166,
+        0.303,
+        0.559,
+        0.711
+      ],
+      "rtToFeed": 0.13987838899999042,
+      "gatePrep": 0.13987838899999042,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 7,
+      "t": 131.256126813,
+      "count": 4,
+      "target": 2975,
+      "actual": 3000,
+      "rpm": {
+        "n": 16,
+        "median": 3000.0,
+        "p95": 3085.71,
+        "min": 2828.57,
+        "max": 3085.71
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": 25.0,
+        "p95": 110.71,
+        "min": -146.43,
+        "max": 110.71
+      },
+      "turret": {
+        "n": 16,
+        "median": 1.1,
+        "p95": 1.19,
+        "min": 0.9,
+        "max": 1.19
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 1.1,
+        "p95": 1.19,
+        "min": 0.9,
+        "max": 1.19
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": 1.1,
+        "p95": 1.19,
+        "min": 0.9,
+        "max": 1.19
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -5.34,
+        "p95": -5.33,
+        "min": -5.35,
+        "max": -5.33
+      },
+      "maxTurretVelocity": 7.5,
+      "speedMax": 0.2,
+      "yawMax": 1.55,
+      "targetRange": {
+        "n": 16,
+        "median": 2975.0,
+        "p95": 2975.0,
+        "min": 2975.0,
+        "max": 2975.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        54.31,
+        10.19,
+        -89.47
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 25.0,
+          "p95": 25.0,
+          "min": -146.43,
+          "max": 25.0
+        },
+        "middle": {
+          "n": 5,
+          "median": 25.0,
+          "p95": 102.14,
+          "min": -146.43,
+          "max": 110.71
+        },
+        "late": {
+          "n": 7,
+          "median": 25.0,
+          "p95": 110.71,
+          "min": -146.43,
+          "max": 110.71
+        }
+      },
+      "settings": {
+        "robot_x": "54.313",
+        "robot_y": "10.188",
+        "distance_in": "50.135",
+        "target_x": "58.500",
+        "target_y": "60.000",
+        "base_rpm": "2975.0",
+        "requested_rpm": "2975.0",
+        "intake_power": "0.300",
+        "transfer_power": "0.300",
+        "feeder_power": "0.600",
+        "source": "TUNING"
+      },
+      "duration": 1.0147912689999794,
+      "beamPresentError": {
+        "n": 10,
+        "median": 64.29,
+        "p95": 146.43,
+        "min": 25.0,
+        "max": 146.43
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": 25.0,
+        "p95": 91.43,
+        "min": -146.43,
+        "max": 110.71
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.15,
+        "p95": 0.26,
+        "min": 0.06,
+        "max": 0.29
+      },
+      "beamClears": [
+        0.1,
+        0.241,
+        0.467,
+        0.639
+      ],
+      "rtToFeed": 0.14087822199999936,
+      "gatePrep": 0.14087822199999936,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 8,
+      "t": 146.145356101,
+      "count": 4,
+      "target": 2975,
+      "actual": 3000,
+      "rpm": {
+        "n": 18,
+        "median": 3000.0,
+        "p95": 3128.57,
+        "min": 2742.86,
+        "max": 3128.57
+      },
+      "rpmErr": {
+        "n": 18,
+        "median": 25.0,
+        "p95": 153.57,
+        "min": -232.14,
+        "max": 153.57
+      },
+      "turret": {
+        "n": 18,
+        "median": 0.88,
+        "p95": 1.97,
+        "min": 0.01,
+        "max": 2.02
+      },
+      "settledTurret": {
+        "n": 18,
+        "median": 0.88,
+        "p95": 1.97,
+        "min": 0.01,
+        "max": 2.02
+      },
+      "signedTurret": {
+        "n": 18,
+        "median": -0.88,
+        "p95": 0.13,
+        "min": -2.02,
+        "max": 0.18
+      },
+      "targetAngle": {
+        "n": 18,
+        "median": -7.41,
+        "p95": -7.37,
+        "min": -7.43,
+        "max": -7.37
+      },
+      "maxTurretVelocity": 18.1,
+      "speedMax": 0.35,
+      "yawMax": 2.73,
+      "targetRange": {
+        "n": 18,
+        "median": 2975.0,
+        "p95": 2975.0,
+        "min": 2975.0,
+        "max": 2975.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        54.17,
+        10.39,
+        -87.61
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 5,
+          "median": 25.0,
+          "p95": 25.0,
+          "min": -189.29,
+          "max": 25.0
+        },
+        "middle": {
+          "n": 6,
+          "median": 67.86,
+          "p95": 153.57,
+          "min": -232.14,
+          "max": 153.57
+        },
+        "late": {
+          "n": 7,
+          "median": -17.86,
+          "p95": 67.86,
+          "min": -103.57,
+          "max": 67.86
+        }
+      },
+      "settings": {
+        "robot_x": "54.174",
+        "robot_y": "10.386",
+        "distance_in": "49.955",
+        "target_x": "58.500",
+        "target_y": "60.000",
+        "base_rpm": "2975.0",
+        "requested_rpm": "2975.0",
+        "intake_power": "0.300",
+        "transfer_power": "0.300",
+        "feeder_power": "1.000",
+        "source": "TUNING"
+      },
+      "duration": 1.021795643999998,
+      "beamPresentError": {
+        "n": 12,
+        "median": 67.86,
+        "p95": 208.57,
+        "min": 25.0,
+        "max": 232.14
+      },
+      "beamPresentBias": {
+        "n": 12,
+        "median": 25.0,
+        "p95": 153.57,
+        "min": -232.14,
+        "max": 153.57
+      },
+      "turretDisagreement": {
+        "n": 18,
+        "median": 0.18,
+        "p95": 0.36,
+        "min": 0.04,
+        "max": 0.38
+      },
+      "beamClears": [
+        0.152,
+        0.234,
+        0.52,
+        0.699
+      ],
+      "rtToFeed": 0.14391301499999826,
+      "gatePrep": 0.14391301499999826,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 9,
+      "t": 162.236197634,
+      "count": 4,
+      "target": 2975,
+      "actual": 3000,
+      "rpm": {
+        "n": 15,
+        "median": 2957.14,
+        "p95": 3012.86,
+        "min": 2828.57,
+        "max": 3042.86
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": -17.86,
+        "p95": 37.86,
+        "min": -146.43,
+        "max": 67.86
+      },
+      "turret": {
+        "n": 15,
+        "median": 0.97,
+        "p95": 1.06,
+        "min": 0.3,
+        "max": 1.07
+      },
+      "settledTurret": {
+        "n": 15,
+        "median": 0.97,
+        "p95": 1.06,
+        "min": 0.3,
+        "max": 1.07
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": 0.97,
+        "p95": 1.06,
+        "min": 0.3,
+        "max": 1.07
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": -5.41,
+        "p95": -5.39,
+        "min": -5.42,
+        "max": -5.39
+      },
+      "maxTurretVelocity": 10.4,
+      "speedMax": 0.83,
+      "yawMax": 1.49,
+      "targetRange": {
+        "n": 15,
+        "median": 2975.0,
+        "p95": 2975.0,
+        "min": 2975.0,
+        "max": 2975.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        54.36,
+        10.27,
+        -89.37
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 3.57,
+          "p95": 25.0,
+          "min": -17.86,
+          "max": 25.0
+        },
+        "middle": {
+          "n": 4,
+          "median": -103.57,
+          "p95": -24.29,
+          "min": -146.43,
+          "max": -17.86
+        },
+        "late": {
+          "n": 7,
+          "median": -60.71,
+          "p95": 55.0,
+          "min": -103.57,
+          "max": 67.86
+        }
+      },
+      "settings": {
+        "robot_x": "54.360",
+        "robot_y": "10.273",
+        "distance_in": "50.046",
+        "target_x": "58.500",
+        "target_y": "60.000",
+        "base_rpm": "2975.0",
+        "requested_rpm": "2975.0",
+        "intake_power": "0.300",
+        "transfer_power": "0.300",
+        "feeder_power": "0.350",
+        "source": "TUNING"
+      },
+      "duration": 1.0013127669999957,
+      "beamPresentError": {
+        "n": 11,
+        "median": 60.71,
+        "p95": 146.43,
+        "min": 17.86,
+        "max": 146.43
+      },
+      "beamPresentBias": {
+        "n": 11,
+        "median": -17.86,
+        "p95": 46.43,
+        "min": -146.43,
+        "max": 67.86
+      },
+      "turretDisagreement": {
+        "n": 15,
+        "median": 0.15,
+        "p95": 0.22,
+        "min": 0.02,
+        "max": 0.26
+      },
+      "beamClears": [
+        0.14,
+        0.196,
+        0.365,
+        0.601,
+        0.748
+      ],
+      "rtToFeed": 0.15108422300001256,
+      "gatePrep": 0.15108422300001256,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 10,
+      "t": 173.495103474,
+      "count": 4,
+      "target": 2975,
+      "actual": 3000,
+      "rpm": {
+        "n": 16,
+        "median": 2978.57,
+        "p95": 3085.71,
+        "min": 2828.57,
+        "max": 3085.71
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": 3.57,
+        "p95": 110.71,
+        "min": -146.43,
+        "max": 110.71
+      },
+      "turret": {
+        "n": 16,
+        "median": 0.97,
+        "p95": 1.05,
+        "min": 0.88,
+        "max": 1.08
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 0.97,
+        "p95": 1.05,
+        "min": 0.88,
+        "max": 1.08
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": 0.97,
+        "p95": 1.05,
+        "min": 0.88,
+        "max": 1.08
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -3.78,
+        "p95": -3.78,
+        "min": -3.79,
+        "max": -3.78
+      },
+      "maxTurretVelocity": 5.6,
+      "speedMax": 0.75,
+      "yawMax": 1.87,
+      "targetRange": {
+        "n": 16,
+        "median": 2975.0,
+        "p95": 2975.0,
+        "min": 2975.0,
+        "max": 2975.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        54.6,
+        10.45,
+        -90.73
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 25.0,
+          "p95": 61.43,
+          "min": -103.57,
+          "max": 67.86
+        },
+        "middle": {
+          "n": 4,
+          "median": -82.14,
+          "p95": -24.29,
+          "min": -146.43,
+          "max": -17.86
+        },
+        "late": {
+          "n": 8,
+          "median": 46.43,
+          "p95": 110.71,
+          "min": -103.57,
+          "max": 110.71
+        }
+      },
+      "settings": {
+        "robot_x": "54.598",
+        "robot_y": "10.447",
+        "distance_in": "49.846",
+        "target_x": "58.500",
+        "target_y": "60.000",
+        "base_rpm": "2975.0",
+        "requested_rpm": "2975.0",
+        "intake_power": "0.500",
+        "transfer_power": "0.400",
+        "feeder_power": "0.350",
+        "source": "TUNING"
+      },
+      "duration": 1.005159851000004,
+      "beamPresentError": {
+        "n": 9,
+        "median": 67.86,
+        "p95": 129.29,
+        "min": 17.86,
+        "max": 146.43
+      },
+      "beamPresentBias": {
+        "n": 9,
+        "median": -60.71,
+        "p95": 50.71,
+        "min": -146.43,
+        "max": 67.86
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.14,
+        "p95": 0.16,
+        "min": 0.04,
+        "max": 0.19
+      },
+      "beamClears": [
+        0.095,
+        0.195,
+        0.342,
+        0.479,
+        0.589
+      ],
+      "rtToFeed": 0.13737909699999729,
+      "gatePrep": 0.13737909699999729,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 11,
+      "t": 192.064768048,
+      "count": 4,
+      "target": 2975,
+      "actual": 3000,
+      "rpm": {
+        "n": 15,
+        "median": 2957.14,
+        "p95": 3012.86,
+        "min": 2785.71,
+        "max": 3042.86
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": -17.86,
+        "p95": 37.86,
+        "min": -189.29,
+        "max": 67.86
+      },
+      "turret": {
+        "n": 15,
+        "median": 0.52,
+        "p95": 0.84,
+        "min": 0.11,
+        "max": 0.94
+      },
+      "settledTurret": {
+        "n": 15,
+        "median": 0.52,
+        "p95": 0.84,
+        "min": 0.11,
+        "max": 0.94
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": 0.52,
+        "p95": 0.84,
+        "min": 0.11,
+        "max": 0.94
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": -6.68,
+        "p95": -6.45,
+        "min": -6.91,
+        "max": -6.45
+      },
+      "maxTurretVelocity": 19.3,
+      "speedMax": 0.78,
+      "yawMax": 2.61,
+      "targetRange": {
+        "n": 15,
+        "median": 2975.0,
+        "p95": 2975.0,
+        "min": 2975.0,
+        "max": 2975.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        55.17,
+        10.62,
+        -87.41
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 25.0,
+          "p95": 25.0,
+          "min": -60.71,
+          "max": 25.0
+        },
+        "middle": {
+          "n": 5,
+          "median": -60.71,
+          "p95": 50.71,
+          "min": -189.29,
+          "max": 67.86
+        },
+        "late": {
+          "n": 6,
+          "median": -17.86,
+          "p95": 25.0,
+          "min": -146.43,
+          "max": 25.0
+        }
+      },
+      "settings": {
+        "robot_x": "55.166",
+        "robot_y": "10.615",
+        "distance_in": "49.621",
+        "target_x": "58.500",
+        "target_y": "60.000",
+        "base_rpm": "2975.0",
+        "requested_rpm": "2975.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.350",
+        "source": "TUNING"
+      },
+      "duration": 1.006498018000013,
+      "beamPresentError": {
+        "n": 15,
+        "median": 60.71,
+        "p95": 159.29,
+        "min": 17.86,
+        "max": 189.29
+      },
+      "beamPresentBias": {
+        "n": 15,
+        "median": -17.86,
+        "p95": 37.86,
+        "min": -189.29,
+        "max": 67.86
+      },
+      "turretDisagreement": {
+        "n": 15,
+        "median": 0.17,
+        "p95": 0.27,
+        "min": 0.03,
+        "max": 0.34
+      },
+      "beamClears": [
+        0.142,
+        0.34,
+        0.528,
+        0.765
+      ],
+      "rtToFeed": 0.13680013899999904,
+      "gatePrep": 0.13680013899999904,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 12,
+      "t": 205.27168454099998,
+      "count": 4,
+      "target": 2975,
+      "actual": 3000,
+      "rpm": {
+        "n": 16,
+        "median": 2978.57,
+        "p95": 3128.57,
+        "min": 2785.71,
+        "max": 3128.57
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": 3.57,
+        "p95": 153.57,
+        "min": -189.29,
+        "max": 153.57
+      },
+      "turret": {
+        "n": 16,
+        "median": 0.71,
+        "p95": 0.81,
+        "min": 0.59,
+        "max": 0.84
+      },
+      "settledTurret": {
+        "n": 10,
+        "median": 0.71,
+        "p95": 0.82,
+        "min": 0.59,
+        "max": 0.84
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": 0.71,
+        "p95": 0.81,
+        "min": 0.59,
+        "max": 0.84
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -6.66,
+        "p95": -6.65,
+        "min": -6.67,
+        "max": -6.65
+      },
+      "maxTurretVelocity": 8.5,
+      "speedMax": 1.49,
+      "yawMax": 1.32,
+      "targetRange": {
+        "n": 16,
+        "median": 2975.0,
+        "p95": 2975.0,
+        "min": 2975.0,
+        "max": 2975.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        53.57,
+        10.3,
+        -89.01
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 25.0,
+          "p95": 25.0,
+          "min": -146.43,
+          "max": 25.0
+        },
+        "middle": {
+          "n": 5,
+          "median": -60.71,
+          "p95": 16.43,
+          "min": -189.29,
+          "max": 25.0
+        },
+        "late": {
+          "n": 7,
+          "median": 67.86,
+          "p95": 153.57,
+          "min": -103.57,
+          "max": 153.57
+        }
+      },
+      "settings": {
+        "robot_x": "53.575",
+        "robot_y": "10.301",
+        "distance_in": "50.112",
+        "target_x": "58.500",
+        "target_y": "60.000",
+        "base_rpm": "2975.0",
+        "requested_rpm": "2975.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.350",
+        "source": "TUNING"
+      },
+      "duration": 1.012882601999998,
+      "beamPresentError": {
+        "n": 10,
+        "median": 42.86,
+        "p95": 170.0,
+        "min": 17.86,
+        "max": 189.29
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -39.29,
+        "p95": 25.0,
+        "min": -189.29,
+        "max": 25.0
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.21,
+        "p95": 0.3,
+        "min": 0.06,
+        "max": 0.3
+      },
+      "beamClears": [
+        0.199,
+        0.319,
+        0.471,
+        0.577
+      ],
+      "rtToFeed": 0.15093372299999464,
+      "gatePrep": 0.15093372299999464,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 13,
+      "t": 234.823086427,
+      "count": 4,
+      "target": 3200,
+      "actual": 3171,
+      "rpm": {
+        "n": 16,
+        "median": 3171.43,
+        "p95": 3310.71,
+        "min": 3000.0,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -28.57,
+        "p95": 110.71,
+        "min": -200.0,
+        "max": 142.86
+      },
+      "turret": {
+        "n": 16,
+        "median": 2.3,
+        "p95": 2.56,
+        "min": 2.03,
+        "max": 2.57
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 2.3,
+        "p95": 2.56,
+        "min": 2.03,
+        "max": 2.57
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -2.3,
+        "p95": -2.1,
+        "min": -2.57,
+        "max": -2.03
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -47.52,
+        "p95": -47.51,
+        "min": -47.53,
+        "max": -47.51
+      },
+      "maxTurretVelocity": 11.8,
+      "speedMax": 0.94,
+      "yawMax": 2.71,
+      "targetRange": {
+        "n": 16,
+        "median": 3200.0,
+        "p95": 3200.0,
+        "min": 3200.0,
+        "max": 3200.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        6.92,
+        10.33,
+        -88.56
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 14.29,
+          "p95": 14.29,
+          "min": -28.57,
+          "max": 14.29
+        },
+        "middle": {
+          "n": 5,
+          "median": -157.14,
+          "p95": -37.14,
+          "min": -200.0,
+          "max": -28.57
+        },
+        "late": {
+          "n": 7,
+          "median": -28.57,
+          "p95": 130.0,
+          "min": -114.29,
+          "max": 142.86
+        }
+      },
+      "settings": {
+        "robot_x": "6.921",
+        "robot_y": "10.327",
+        "distance_in": "72.696",
+        "target_x": "58.500",
+        "target_y": "60.000",
+        "base_rpm": "3200.0",
+        "requested_rpm": "3200.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.350",
+        "source": "TUNING"
+      },
+      "duration": 1.0169175190000097,
+      "beamPresentError": {
+        "n": 10,
+        "median": 50.0,
+        "p95": 180.71,
+        "min": 14.29,
+        "max": 200.0
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -50.0,
+        "p95": 14.29,
+        "min": -200.0,
+        "max": 14.29
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.85,
+        "p95": 0.98,
+        "min": 0.68,
+        "max": 1.03
+      },
+      "beamClears": [
+        0.209,
+        0.36,
+        0.494,
+        0.633
+      ],
+      "rtToFeed": 0.13808755500000552,
+      "gatePrep": 0.13808755500000552,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 14,
+      "t": 248.675492528,
+      "count": 4,
+      "target": 3275,
+      "actual": 3300,
+      "rpm": {
+        "n": 15,
+        "median": 3257.14,
+        "p95": 3342.86,
+        "min": 3085.71,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": -17.86,
+        "p95": 67.86,
+        "min": -189.29,
+        "max": 67.86
+      },
+      "turret": {
+        "n": 15,
+        "median": 2.55,
+        "p95": 2.81,
+        "min": 2.06,
+        "max": 2.98
+      },
+      "settledTurret": {
+        "n": 7,
+        "median": 2.36,
+        "p95": 2.66,
+        "min": 2.06,
+        "max": 2.7
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": -2.55,
+        "p95": -2.16,
+        "min": -2.98,
+        "max": -2.06
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": -47.55,
+        "p95": -47.54,
+        "min": -47.56,
+        "max": -47.54
+      },
+      "maxTurretVelocity": 7.2,
+      "speedMax": 1.14,
+      "yawMax": 3.44,
+      "targetRange": {
+        "n": 15,
+        "median": 3275.0,
+        "p95": 3275.0,
+        "min": 3275.0,
+        "max": 3275.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        6.97,
+        10.38,
+        -88.53
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 25.0,
+          "p95": 25.0,
+          "min": -17.86,
+          "max": 25.0
+        },
+        "middle": {
+          "n": 5,
+          "median": -103.57,
+          "p95": -17.86,
+          "min": -189.29,
+          "max": -17.86
+        },
+        "late": {
+          "n": 6,
+          "median": -17.86,
+          "p95": 67.86,
+          "min": -103.57,
+          "max": 67.86
+        }
+      },
+      "settings": {
+        "robot_x": "6.965",
+        "robot_y": "10.379",
+        "distance_in": "72.628",
+        "target_x": "58.500",
+        "target_y": "60.000",
+        "base_rpm": "3275.0",
+        "requested_rpm": "3275.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.350",
+        "source": "TUNING"
+      },
+      "duration": 1.0225023520000105,
+      "beamPresentError": {
+        "n": 10,
+        "median": 25.0,
+        "p95": 170.0,
+        "min": 17.86,
+        "max": 189.29
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -17.86,
+        "p95": 25.0,
+        "min": -189.29,
+        "max": 25.0
+      },
+      "turretDisagreement": {
+        "n": 15,
+        "median": 0.85,
+        "p95": 0.95,
+        "min": 0.68,
+        "max": 0.95
+      },
+      "beamClears": [
+        0.206,
+        0.367,
+        0.519,
+        0.662
+      ],
+      "rtToFeed": 0.12997572200000287,
+      "gatePrep": 0.12997572200000287,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 15,
+      "t": 265.011526877,
+      "count": 4,
+      "target": 3200,
+      "actual": 3214,
+      "rpm": {
+        "n": 15,
+        "median": 3171.43,
+        "p95": 3300.0,
+        "min": 3000.0,
+        "max": 3300.0
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": -28.57,
+        "p95": 100.0,
+        "min": -200.0,
+        "max": 100.0
+      },
+      "turret": {
+        "n": 15,
+        "median": 2.2,
+        "p95": 2.54,
+        "min": 2.05,
+        "max": 2.6
+      },
+      "settledTurret": {
+        "n": 15,
+        "median": 2.2,
+        "p95": 2.54,
+        "min": 2.05,
+        "max": 2.6
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": -2.2,
+        "p95": -2.07,
+        "min": -2.6,
+        "max": -2.05
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": -46.84,
+        "p95": -46.83,
+        "min": -46.86,
+        "max": -46.83
+      },
+      "maxTurretVelocity": 4.6,
+      "speedMax": 0.28,
+      "yawMax": 2.17,
+      "targetRange": {
+        "n": 15,
+        "median": 3200.0,
+        "p95": 3200.0,
+        "min": 3200.0,
+        "max": 3200.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.1,
+        10.42,
+        -89.17
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 14.29,
+          "p95": 14.29,
+          "min": -200.0,
+          "max": 14.29
+        },
+        "middle": {
+          "n": 4,
+          "median": -114.29,
+          "p95": -77.86,
+          "min": -157.14,
+          "max": -71.43
+        },
+        "late": {
+          "n": 7,
+          "median": 57.14,
+          "p95": 100.0,
+          "min": -157.14,
+          "max": 100.0
+        }
+      },
+      "settings": {
+        "robot_x": "7.100",
+        "robot_y": "10.420",
+        "distance_in": "72.503",
+        "target_x": "58.500",
+        "target_y": "60.000",
+        "base_rpm": "3200.0",
+        "requested_rpm": "3200.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.400",
+        "source": "TUNING"
+      },
+      "duration": 1.006799600999977,
+      "beamPresentError": {
+        "n": 9,
+        "median": 71.43,
+        "p95": 182.86,
+        "min": 14.29,
+        "max": 200.0
+      },
+      "beamPresentBias": {
+        "n": 9,
+        "median": -71.43,
+        "p95": 14.29,
+        "min": -200.0,
+        "max": 14.29
+      },
+      "turretDisagreement": {
+        "n": 15,
+        "median": 0.84,
+        "p95": 0.95,
+        "min": 0.63,
+        "max": 0.98
+      },
+      "beamClears": [
+        0.158,
+        0.297,
+        0.452,
+        0.591
+      ],
+      "rtToFeed": 0.14809318099997473,
+      "gatePrep": 0.14809318099997473,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 16,
+      "t": 282.10408367800005,
+      "count": 4,
+      "target": 3200,
+      "actual": 3214,
+      "rpm": {
+        "n": 16,
+        "median": 3128.57,
+        "p95": 3267.86,
+        "min": 3042.86,
+        "max": 3300.0
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -71.43,
+        "p95": 67.86,
+        "min": -157.14,
+        "max": 100.0
+      },
+      "turret": {
+        "n": 16,
+        "median": 1.12,
+        "p95": 1.44,
+        "min": 0.91,
+        "max": 1.55
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 1.12,
+        "p95": 1.44,
+        "min": 0.91,
+        "max": 1.55
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -1.12,
+        "p95": -0.95,
+        "min": -1.55,
+        "max": -0.91
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -47.28,
+        "p95": -47.27,
+        "min": -47.29,
+        "max": -47.27
+      },
+      "maxTurretVelocity": 9.2,
+      "speedMax": 0.38,
+      "yawMax": 2.96,
+      "targetRange": {
+        "n": 16,
+        "median": 3200.0,
+        "p95": 3200.0,
+        "min": 3200.0,
+        "max": 3200.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.14,
+        10.46,
+        -88.75
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": -28.57,
+          "p95": 14.29,
+          "min": -157.14,
+          "max": 14.29
+        },
+        "middle": {
+          "n": 5,
+          "median": -71.43,
+          "p95": -2.86,
+          "min": -114.29,
+          "max": 14.29
+        },
+        "late": {
+          "n": 7,
+          "median": 57.14,
+          "p95": 87.14,
+          "min": -114.29,
+          "max": 100.0
+        }
+      },
+      "settings": {
+        "robot_x": "7.137",
+        "robot_y": "10.460",
+        "distance_in": "72.448",
+        "target_x": "58.500",
+        "target_y": "60.000",
+        "base_rpm": "3200.0",
+        "requested_rpm": "3200.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.400",
+        "source": "TUNING"
+      },
+      "duration": 1.019914393999963,
+      "beamPresentError": {
+        "n": 10,
+        "median": 71.43,
+        "p95": 137.86,
+        "min": 14.29,
+        "max": 157.14
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -71.43,
+        "p95": 14.29,
+        "min": -157.14,
+        "max": 14.29
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.86,
+        "p95": 0.95,
+        "min": 0.68,
+        "max": 0.96
+      },
+      "beamClears": [
+        0.127,
+        0.306,
+        0.465,
+        0.616
+      ],
+      "rtToFeed": 0.1559051820000168,
+      "gatePrep": 0.1559051820000168,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 17,
+      "t": 303.51770008,
+      "count": 4,
+      "target": 3200,
+      "actual": 3214,
+      "rpm": {
+        "n": 14,
+        "median": 3150.0,
+        "p95": 3287.14,
+        "min": 3000.0,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 14,
+        "median": -50.0,
+        "p95": 87.14,
+        "min": -200.0,
+        "max": 142.86
+      },
+      "turret": {
+        "n": 14,
+        "median": 2.41,
+        "p95": 2.61,
+        "min": 2.14,
+        "max": 2.68
+      },
+      "settledTurret": {
+        "n": 12,
+        "median": 2.41,
+        "p95": 2.62,
+        "min": 2.14,
+        "max": 2.68
+      },
+      "signedTurret": {
+        "n": 14,
+        "median": -2.41,
+        "p95": -2.21,
+        "min": -2.68,
+        "max": -2.14
+      },
+      "targetAngle": {
+        "n": 14,
+        "median": -47.44,
+        "p95": -47.43,
+        "min": -47.46,
+        "max": -47.43
+      },
+      "maxTurretVelocity": 7.5,
+      "speedMax": 0.72,
+      "yawMax": 3.08,
+      "targetRange": {
+        "n": 14,
+        "median": 3200.0,
+        "p95": 3200.0,
+        "min": 3200.0,
+        "max": 3200.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        6.99,
+        10.51,
+        -88.72
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 3,
+          "median": 14.29,
+          "p95": 52.86,
+          "min": 14.29,
+          "max": 57.14
+        },
+        "middle": {
+          "n": 5,
+          "median": -71.43,
+          "p95": -2.86,
+          "min": -200.0,
+          "max": 14.29
+        },
+        "late": {
+          "n": 6,
+          "median": -71.43,
+          "p95": 121.43,
+          "min": -114.29,
+          "max": 142.86
+        }
+      },
+      "settings": {
+        "robot_x": "6.989",
+        "robot_y": "10.507",
+        "distance_in": "72.524",
+        "target_x": "58.500",
+        "target_y": "60.000",
+        "base_rpm": "3200.0",
+        "requested_rpm": "3200.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.400",
+        "source": "TUNING"
+      },
+      "duration": 0.9998625999999932,
+      "beamPresentError": {
+        "n": 9,
+        "median": 71.43,
+        "p95": 182.86,
+        "min": 14.29,
+        "max": 200.0
+      },
+      "beamPresentBias": {
+        "n": 9,
+        "median": -71.43,
+        "p95": 40.0,
+        "min": -200.0,
+        "max": 57.14
+      },
+      "turretDisagreement": {
+        "n": 14,
+        "median": 0.79,
+        "p95": 1.02,
+        "min": 0.67,
+        "max": 1.03
+      },
+      "beamClears": [
+        0.155,
+        0.349,
+        0.438,
+        0.495,
+        0.627
+      ],
+      "rtToFeed": 0.21638927200000035,
+      "gatePrep": 0.1801718519999995,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {
+        "READY": 0.036217420000000854
+      }
+    },
+    {
+      "seq": 18,
+      "t": 319.48477926699996,
+      "count": 4,
+      "target": 3200,
+      "actual": 3214,
+      "rpm": {
+        "n": 16,
+        "median": 3214.29,
+        "p95": 3342.86,
+        "min": 3042.86,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": 14.29,
+        "p95": 142.86,
+        "min": -157.14,
+        "max": 142.86
+      },
+      "turret": {
+        "n": 16,
+        "median": 1.23,
+        "p95": 1.68,
+        "min": 0.78,
+        "max": 1.79
+      },
+      "settledTurret": {
+        "n": 15,
+        "median": 1.2,
+        "p95": 1.48,
+        "min": 0.78,
+        "max": 1.65
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -1.23,
+        "p95": -0.92,
+        "min": -1.79,
+        "max": -0.78
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -48.26,
+        "p95": -48.26,
+        "min": -48.28,
+        "max": -48.25
+      },
+      "maxTurretVelocity": 7.2,
+      "speedMax": 0.97,
+      "yawMax": 3.06,
+      "targetRange": {
+        "n": 16,
+        "median": 3200.0,
+        "p95": 3200.0,
+        "min": 3200.0,
+        "max": 3200.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        6.96,
+        10.59,
+        -88.23
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 14.29,
+          "p95": 14.29,
+          "min": -157.14,
+          "max": 14.29
+        },
+        "middle": {
+          "n": 4,
+          "median": -50.0,
+          "p95": 14.29,
+          "min": -114.29,
+          "max": 14.29
+        },
+        "late": {
+          "n": 8,
+          "median": 14.29,
+          "p95": 142.86,
+          "min": -157.14,
+          "max": 142.86
+        }
+      },
+      "settings": {
+        "robot_x": "6.967",
+        "robot_y": "10.591",
+        "distance_in": "72.483",
+        "target_x": "59.000",
+        "target_y": "60.000",
+        "base_rpm": "3200.0",
+        "requested_rpm": "3200.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.400",
+        "source": "TUNING"
+      },
+      "duration": 1.0096856430000043,
+      "beamPresentError": {
+        "n": 10,
+        "median": 21.43,
+        "p95": 157.14,
+        "min": 14.29,
+        "max": 157.14
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -7.14,
+        "p95": 14.29,
+        "min": -157.14,
+        "max": 14.29
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.91,
+        "p95": 0.99,
+        "min": 0.7,
+        "max": 1.01
+      },
+      "beamClears": [
+        0.214,
+        0.346,
+        0.492,
+        0.65
+      ],
+      "rtToFeed": 0.15777447399997618,
+      "gatePrep": 0.15777447399997618,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 19,
+      "t": 338.257008695,
+      "count": 4,
+      "target": 3200,
+      "actual": 3214,
+      "rpm": {
+        "n": 16,
+        "median": 3171.43,
+        "p95": 3342.86,
+        "min": 3000.0,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -28.57,
+        "p95": 142.86,
+        "min": -200.0,
+        "max": 142.86
+      },
+      "turret": {
+        "n": 16,
+        "median": 2.64,
+        "p95": 2.76,
+        "min": 2.43,
+        "max": 2.79
+      },
+      "settledTurret": {
+        "n": 5,
+        "median": 2.64,
+        "p95": 2.69,
+        "min": 2.54,
+        "max": 2.69
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -2.64,
+        "p95": -2.43,
+        "min": -2.79,
+        "max": -2.43
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -48.67,
+        "p95": -48.66,
+        "min": -48.69,
+        "max": -48.65
+      },
+      "maxTurretVelocity": 8.7,
+      "speedMax": 1.14,
+      "yawMax": 3.32,
+      "targetRange": {
+        "n": 16,
+        "median": 3200.0,
+        "p95": 3200.0,
+        "min": 3200.0,
+        "max": 3200.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        6.92,
+        10.63,
+        -87.86
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 14.29,
+          "p95": 14.29,
+          "min": -200.0,
+          "max": 14.29
+        },
+        "middle": {
+          "n": 5,
+          "median": -114.29,
+          "p95": 117.14,
+          "min": -157.14,
+          "max": 142.86
+        },
+        "late": {
+          "n": 7,
+          "median": -71.43,
+          "p95": 142.86,
+          "min": -157.14,
+          "max": 142.86
+        }
+      },
+      "settings": {
+        "robot_x": "6.921",
+        "robot_y": "10.634",
+        "distance_in": "72.487",
+        "target_x": "59.000",
+        "target_y": "60.000",
+        "base_rpm": "3200.0",
+        "requested_rpm": "3200.0",
+        "intake_power": "0.350",
+        "transfer_power": "0.350",
+        "feeder_power": "0.400",
+        "source": "TUNING"
+      },
+      "duration": 1.016210226999945,
+      "beamPresentError": {
+        "n": 11,
+        "median": 71.43,
+        "p95": 178.57,
+        "min": 14.29,
+        "max": 200.0
+      },
+      "beamPresentBias": {
+        "n": 11,
+        "median": -71.43,
+        "p95": 78.57,
+        "min": -200.0,
+        "max": 142.86
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.84,
+        "p95": 1.07,
+        "min": 0.73,
+        "max": 1.08
+      },
+      "beamClears": [
+        0.15,
+        0.289,
+        0.504,
+        0.663
+      ],
+      "rtToFeed": 0.13097438800003147,
+      "gatePrep": 0.13097438800003147,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 20,
+      "t": 357.414943703,
+      "count": 4,
+      "target": 3200,
+      "actual": 3214,
+      "rpm": {
+        "n": 16,
+        "median": 3192.86,
+        "p95": 3300.0,
+        "min": 3042.86,
+        "max": 3300.0
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -7.14,
+        "p95": 100.0,
+        "min": -157.14,
+        "max": 100.0
+      },
+      "turret": {
+        "n": 16,
+        "median": 2.27,
+        "p95": 2.84,
+        "min": 1.79,
+        "max": 2.91
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 2.27,
+        "p95": 2.84,
+        "min": 1.79,
+        "max": 2.91
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -2.27,
+        "p95": -1.86,
+        "min": -2.91,
+        "max": -1.79
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -48.84,
+        "p95": -48.84,
+        "min": -48.85,
+        "max": -48.83
+      },
+      "maxTurretVelocity": 7.5,
+      "speedMax": 0.75,
+      "yawMax": 2.18,
+      "targetRange": {
+        "n": 16,
+        "median": 3200.0,
+        "p95": 3200.0,
+        "min": 3200.0,
+        "max": 3200.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        6.9,
+        10.66,
+        -87.72
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 14.29,
+          "p95": 14.29,
+          "min": -114.29,
+          "max": 14.29
+        },
+        "middle": {
+          "n": 5,
+          "median": -114.29,
+          "p95": -45.71,
+          "min": -157.14,
+          "max": -28.57
+        },
+        "late": {
+          "n": 7,
+          "median": 57.14,
+          "p95": 100.0,
+          "min": -71.43,
+          "max": 100.0
+        }
+      },
+      "settings": {
+        "robot_x": "6.902",
+        "robot_y": "10.665",
+        "distance_in": "72.480",
+        "target_x": "59.000",
+        "target_y": "60.000",
+        "base_rpm": "3200.0",
+        "requested_rpm": "3200.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.500",
+        "feeder_power": "0.400",
+        "source": "TUNING"
+      },
+      "duration": 1.0036746849999763,
+      "beamPresentError": {
+        "n": 9,
+        "median": 114.29,
+        "p95": 157.14,
+        "min": 14.29,
+        "max": 157.14
+      },
+      "beamPresentBias": {
+        "n": 9,
+        "median": -114.29,
+        "p95": 14.29,
+        "min": -157.14,
+        "max": 14.29
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.83,
+        "p95": 0.94,
+        "min": 0.51,
+        "max": 0.95
+      },
+      "beamClears": [
+        0.171,
+        0.308,
+        0.453,
+        0.569
+      ],
+      "rtToFeed": 0.13515309700003125,
+      "gatePrep": 0.13515309700003125,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 21,
+      "t": 375.20071349,
+      "count": 4,
+      "target": 3200,
+      "actual": 3257,
+      "rpm": {
+        "n": 15,
+        "median": 3171.43,
+        "p95": 3270.0,
+        "min": 3042.86,
+        "max": 3300.0
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": -28.57,
+        "p95": 70.0,
+        "min": -157.14,
+        "max": 100.0
+      },
+      "turret": {
+        "n": 15,
+        "median": 2.46,
+        "p95": 3.1,
+        "min": 2.11,
+        "max": 3.1
+      },
+      "settledTurret": {
+        "n": 5,
+        "median": 2.75,
+        "p95": 3.1,
+        "min": 2.61,
+        "max": 3.1
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": -2.46,
+        "p95": -2.16,
+        "min": -3.1,
+        "max": -2.11
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": -48.69,
+        "p95": -48.68,
+        "min": -48.7,
+        "max": -48.68
+      },
+      "maxTurretVelocity": 18.7,
+      "speedMax": 0.73,
+      "yawMax": 3.47,
+      "targetRange": {
+        "n": 15,
+        "median": 3200.0,
+        "p95": 3200.0,
+        "min": 3200.0,
+        "max": 3200.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.03,
+        10.68,
+        -87.8
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 14.29,
+          "p95": 14.29,
+          "min": -157.14,
+          "max": 14.29
+        },
+        "middle": {
+          "n": 5,
+          "median": -114.29,
+          "p95": -37.14,
+          "min": -114.29,
+          "max": -28.57
+        },
+        "late": {
+          "n": 6,
+          "median": 35.71,
+          "p95": 89.29,
+          "min": -114.29,
+          "max": 100.0
+        }
+      },
+      "settings": {
+        "robot_x": "7.033",
+        "robot_y": "10.675",
+        "distance_in": "72.377",
+        "target_x": "59.000",
+        "target_y": "60.000",
+        "base_rpm": "3200.0",
+        "requested_rpm": "3200.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.500",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0030102680000128,
+      "beamPresentError": {
+        "n": 9,
+        "median": 71.43,
+        "p95": 140.0,
+        "min": 14.29,
+        "max": 157.14
+      },
+      "beamPresentBias": {
+        "n": 9,
+        "median": -71.43,
+        "p95": 14.29,
+        "min": -157.14,
+        "max": 14.29
+      },
+      "turretDisagreement": {
+        "n": 15,
+        "median": 0.86,
+        "p95": 0.95,
+        "min": 0.68,
+        "max": 1.0
+      },
+      "beamClears": [
+        0.148,
+        0.336,
+        0.466,
+        0.624
+      ],
+      "rtToFeed": 0.15248976500000572,
+      "gatePrep": 0.15248976500000572,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 22,
+      "t": 391.97443513400003,
+      "count": 4,
+      "target": 3200,
+      "actual": 3214,
+      "rpm": {
+        "n": 16,
+        "median": 3171.43,
+        "p95": 3310.71,
+        "min": 3042.86,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -28.57,
+        "p95": 110.71,
+        "min": -157.14,
+        "max": 142.86
+      },
+      "turret": {
+        "n": 16,
+        "median": 2.64,
+        "p95": 2.92,
+        "min": 2.2,
+        "max": 2.99
+      },
+      "settledTurret": {
+        "n": 7,
+        "median": 2.89,
+        "p95": 2.96,
+        "min": 2.39,
+        "max": 2.99
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -2.64,
+        "p95": -2.31,
+        "min": -2.99,
+        "max": -2.2
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -48.73,
+        "p95": -48.71,
+        "min": -48.74,
+        "max": -48.71
+      },
+      "maxTurretVelocity": 11.6,
+      "speedMax": 0.63,
+      "yawMax": 4.96,
+      "targetRange": {
+        "n": 16,
+        "median": 3200.0,
+        "p95": 3200.0,
+        "min": 3200.0,
+        "max": 3200.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.15,
+        10.68,
+        -88.27
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": -28.57,
+          "p95": 14.29,
+          "min": -157.14,
+          "max": 14.29
+        },
+        "middle": {
+          "n": 4,
+          "median": -71.43,
+          "p95": 1.43,
+          "min": -114.29,
+          "max": 14.29
+        },
+        "late": {
+          "n": 8,
+          "median": 35.71,
+          "p95": 127.86,
+          "min": -114.29,
+          "max": 142.86
+        }
+      },
+      "settings": {
+        "robot_x": "7.147",
+        "robot_y": "10.685",
+        "distance_in": "72.287",
+        "target_x": "60.000",
+        "target_y": "60.000",
+        "base_rpm": "3200.0",
+        "requested_rpm": "3200.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.400",
+        "source": "TUNING"
+      },
+      "duration": 1.0230816029999987,
+      "beamPresentError": {
+        "n": 9,
+        "median": 71.43,
+        "p95": 140.0,
+        "min": 14.29,
+        "max": 157.14
+      },
+      "beamPresentBias": {
+        "n": 9,
+        "median": -71.43,
+        "p95": 14.29,
+        "min": -157.14,
+        "max": 14.29
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.88,
+        "p95": 1.04,
+        "min": 0.75,
+        "max": 1.12
+      },
+      "beamClears": [
+        0.167,
+        0.313,
+        0.46,
+        0.614
+      ],
+      "rtToFeed": 0.1283470540000126,
+      "gatePrep": 0.1283470540000126,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 23,
+      "t": 407.969399408,
+      "count": 4,
+      "target": 3200,
+      "actual": 3214,
+      "rpm": {
+        "n": 16,
+        "median": 3171.43,
+        "p95": 3342.86,
+        "min": 3042.86,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -28.57,
+        "p95": 142.86,
+        "min": -157.14,
+        "max": 142.86
+      },
+      "turret": {
+        "n": 16,
+        "median": 2.3,
+        "p95": 2.76,
+        "min": 1.96,
+        "max": 2.87
+      },
+      "settledTurret": {
+        "n": 8,
+        "median": 2.26,
+        "p95": 2.45,
+        "min": 1.96,
+        "max": 2.48
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -2.3,
+        "p95": -1.98,
+        "min": -2.87,
+        "max": -1.96
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -50.12,
+        "p95": -50.11,
+        "min": -50.16,
+        "max": -50.11
+      },
+      "maxTurretVelocity": 9.0,
+      "speedMax": 0.88,
+      "yawMax": 3.48,
+      "targetRange": {
+        "n": 16,
+        "median": 3200.0,
+        "p95": 3200.0,
+        "min": 3200.0,
+        "max": 3200.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.1,
+        10.72,
+        -87.71
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 5,
+          "median": -28.57,
+          "p95": 14.29,
+          "min": -157.14,
+          "max": 14.29
+        },
+        "middle": {
+          "n": 5,
+          "median": -71.43,
+          "p95": -28.57,
+          "min": -114.29,
+          "max": -28.57
+        },
+        "late": {
+          "n": 6,
+          "median": 57.14,
+          "p95": 142.86,
+          "min": -157.14,
+          "max": 142.86
+        }
+      },
+      "settings": {
+        "robot_x": "7.098",
+        "robot_y": "10.725",
+        "distance_in": "72.295",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3200.0",
+        "requested_rpm": "3200.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.400",
+        "source": "TUNING"
+      },
+      "duration": 1.0201138940000092,
+      "beamPresentError": {
+        "n": 10,
+        "median": 50.0,
+        "p95": 137.86,
+        "min": 14.29,
+        "max": 157.14
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -50.0,
+        "p95": 14.29,
+        "min": -157.14,
+        "max": 14.29
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.9,
+        "p95": 0.95,
+        "min": 0.48,
+        "max": 0.97
+      },
+      "beamClears": [
+        0.144,
+        0.328,
+        0.46,
+        0.618
+      ],
+      "rtToFeed": 0.14078051399998368,
+      "gatePrep": 0.14078051399998368,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 24,
+      "t": 427.383538817,
+      "count": 4,
+      "target": 3233,
+      "actual": 3257,
+      "rpm": {
+        "n": 16,
+        "median": 3235.71,
+        "p95": 3353.57,
+        "min": 3000.0,
+        "max": 3385.71
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": 2.71,
+        "p95": 120.57,
+        "min": -233.0,
+        "max": 152.71
+      },
+      "turret": {
+        "n": 16,
+        "median": 2.83,
+        "p95": 3.02,
+        "min": 2.46,
+        "max": 3.09
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 2.83,
+        "p95": 3.02,
+        "min": 2.46,
+        "max": 3.09
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -2.83,
+        "p95": -2.49,
+        "min": -3.09,
+        "max": -2.46
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -50.44,
+        "p95": -50.44,
+        "min": -50.46,
+        "max": -50.44
+      },
+      "maxTurretVelocity": 15.0,
+      "speedMax": 0.33,
+      "yawMax": 2.62,
+      "targetRange": {
+        "n": 16,
+        "median": 3233.0,
+        "p95": 3233.0,
+        "min": 3233.0,
+        "max": 3233.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.13,
+        10.79,
+        -87.41
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 2.71,
+          "p95": 24.14,
+          "min": -233.0,
+          "max": 24.14
+        },
+        "middle": {
+          "n": 5,
+          "median": -61.57,
+          "p95": 7.0,
+          "min": -147.29,
+          "max": 24.14
+        },
+        "late": {
+          "n": 7,
+          "median": 24.14,
+          "p95": 139.86,
+          "min": -147.29,
+          "max": 152.71
+        }
+      },
+      "settings": {
+        "robot_x": "7.135",
+        "robot_y": "10.788",
+        "distance_in": "72.225",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3233.0",
+        "requested_rpm": "3233.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.400",
+        "source": "TUNING"
+      },
+      "duration": 1.0158296020000126,
+      "beamPresentError": {
+        "n": 9,
+        "median": 61.57,
+        "p95": 198.71,
+        "min": 18.71,
+        "max": 233.0
+      },
+      "beamPresentBias": {
+        "n": 9,
+        "median": -61.57,
+        "p95": 24.14,
+        "min": -233.0,
+        "max": 24.14
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.87,
+        "p95": 1.03,
+        "min": 0.69,
+        "max": 1.04
+      },
+      "beamClears": [
+        0.121,
+        0.285,
+        0.457,
+        0.582
+      ],
+      "rtToFeed": 0.1564295989999664,
+      "gatePrep": 0.1564295989999664,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 25,
+      "t": 445.01460304700004,
+      "count": 4,
+      "target": 3215,
+      "actual": 3214,
+      "rpm": {
+        "n": 16,
+        "median": 3192.86,
+        "p95": 3342.86,
+        "min": 2957.14,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -22.14,
+        "p95": 127.86,
+        "min": -257.86,
+        "max": 127.86
+      },
+      "turret": {
+        "n": 16,
+        "median": 2.85,
+        "p95": 3.06,
+        "min": 2.46,
+        "max": 3.25
+      },
+      "settledTurret": {
+        "n": 4,
+        "median": 2.9,
+        "p95": 2.91,
+        "min": 2.81,
+        "max": 2.91
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -2.85,
+        "p95": -2.61,
+        "min": -3.25,
+        "max": -2.46
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -50.4,
+        "p95": -50.39,
+        "min": -50.41,
+        "max": -50.39
+      },
+      "maxTurretVelocity": 9.7,
+      "speedMax": 0.92,
+      "yawMax": 3.65,
+      "targetRange": {
+        "n": 16,
+        "median": 3215.0,
+        "p95": 3215.0,
+        "min": 3215.0,
+        "max": 3215.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.15,
+        10.79,
+        -87.43
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 20.71,
+          "p95": 42.14,
+          "min": -257.86,
+          "max": 42.14
+        },
+        "middle": {
+          "n": 4,
+          "median": -86.43,
+          "p95": 65.71,
+          "min": -172.14,
+          "max": 85.0
+        },
+        "late": {
+          "n": 8,
+          "median": -22.14,
+          "p95": 127.86,
+          "min": -215.0,
+          "max": 127.86
+        }
+      },
+      "settings": {
+        "robot_x": "7.149",
+        "robot_y": "10.787",
+        "distance_in": "72.216",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3215.0",
+        "requested_rpm": "3215.0",
+        "intake_power": "0.350",
+        "transfer_power": "0.350",
+        "feeder_power": "0.400",
+        "source": "TUNING"
+      },
+      "duration": 1.0209226860000054,
+      "beamPresentError": {
+        "n": 10,
+        "median": 64.29,
+        "p95": 219.29,
+        "min": 0.71,
+        "max": 257.86
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -22.14,
+        "p95": 65.71,
+        "min": -257.86,
+        "max": 85.0
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.88,
+        "p95": 1.01,
+        "min": 0.62,
+        "max": 1.03
+      },
+      "beamClears": [
+        0.16,
+        0.313,
+        0.503,
+        0.662
+      ],
+      "rtToFeed": 0.13962784800003283,
+      "gatePrep": 0.13962784800003283,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 26,
+      "t": 462.66329852800004,
+      "count": 4,
+      "target": 3215,
+      "actual": 3214,
+      "rpm": {
+        "n": 16,
+        "median": 3214.29,
+        "p95": 3267.86,
+        "min": 3000.0,
+        "max": 3300.0
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -0.71,
+        "p95": 52.86,
+        "min": -215.0,
+        "max": 85.0
+      },
+      "turret": {
+        "n": 16,
+        "median": 2.71,
+        "p95": 2.94,
+        "min": 2.58,
+        "max": 2.97
+      },
+      "settledTurret": {
+        "n": 13,
+        "median": 2.69,
+        "p95": 2.95,
+        "min": 2.58,
+        "max": 2.97
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -2.71,
+        "p95": -2.59,
+        "min": -2.97,
+        "max": -2.58
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -50.47,
+        "p95": -50.46,
+        "min": -50.48,
+        "max": -50.46
+      },
+      "maxTurretVelocity": 11.7,
+      "speedMax": 0.83,
+      "yawMax": 3.37,
+      "targetRange": {
+        "n": 16,
+        "median": 3215.0,
+        "p95": 3215.0,
+        "min": 3215.0,
+        "max": 3215.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.22,
+        10.81,
+        -87.35
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 5,
+          "median": -0.71,
+          "p95": 33.57,
+          "min": -172.14,
+          "max": 42.14
+        },
+        "middle": {
+          "n": 4,
+          "median": -0.71,
+          "p95": -0.71,
+          "min": -43.57,
+          "max": -0.71
+        },
+        "late": {
+          "n": 7,
+          "median": -0.71,
+          "p95": 72.14,
+          "min": -215.0,
+          "max": 85.0
+        }
+      },
+      "settings": {
+        "robot_x": "7.216",
+        "robot_y": "10.813",
+        "distance_in": "72.150",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3215.0",
+        "requested_rpm": "3215.0",
+        "intake_power": "0.350",
+        "transfer_power": "0.350",
+        "feeder_power": "0.350",
+        "source": "TUNING"
+      },
+      "duration": 1.0028938929999713,
+      "beamPresentError": {
+        "n": 11,
+        "median": 42.14,
+        "p95": 193.57,
+        "min": 0.71,
+        "max": 215.0
+      },
+      "beamPresentBias": {
+        "n": 11,
+        "median": -0.71,
+        "p95": 20.71,
+        "min": -215.0,
+        "max": 42.14
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.87,
+        "p95": 1.01,
+        "min": 0.81,
+        "max": 1.02
+      },
+      "beamClears": [
+        0.162,
+        0.328,
+        0.492,
+        0.674
+      ],
+      "rtToFeed": 0.1471688890000223,
+      "gatePrep": 0.1471688890000223,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 27,
+      "t": 480.61393904000005,
+      "count": 4,
+      "target": 3215,
+      "actual": 3257,
+      "rpm": {
+        "n": 16,
+        "median": 3192.86,
+        "p95": 3267.86,
+        "min": 3042.86,
+        "max": 3300.0
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -22.14,
+        "p95": 52.86,
+        "min": -172.14,
+        "max": 85.0
+      },
+      "turret": {
+        "n": 16,
+        "median": 2.78,
+        "p95": 3.21,
+        "min": 2.49,
+        "max": 3.36
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 2.78,
+        "p95": 3.21,
+        "min": 2.49,
+        "max": 3.36
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -2.78,
+        "p95": -2.51,
+        "min": -3.36,
+        "max": -2.49
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -50.57,
+        "p95": -50.56,
+        "min": -50.58,
+        "max": -50.55
+      },
+      "maxTurretVelocity": 13.0,
+      "speedMax": 0.31,
+      "yawMax": 2.4,
+      "targetRange": {
+        "n": 16,
+        "median": 3215.0,
+        "p95": 3215.0,
+        "min": 3215.0,
+        "max": 3215.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.26,
+        10.83,
+        -87.25
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": -0.71,
+          "p95": 35.71,
+          "min": -172.14,
+          "max": 42.14
+        },
+        "middle": {
+          "n": 5,
+          "median": -43.57,
+          "p95": 42.14,
+          "min": -129.29,
+          "max": 42.14
+        },
+        "late": {
+          "n": 7,
+          "median": -43.57,
+          "p95": 72.14,
+          "min": -172.14,
+          "max": 85.0
+        }
+      },
+      "settings": {
+        "robot_x": "7.261",
+        "robot_y": "10.827",
+        "distance_in": "72.106",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3215.0",
+        "requested_rpm": "3215.0",
+        "intake_power": "0.350",
+        "transfer_power": "0.350",
+        "feeder_power": "0.350",
+        "source": "TUNING"
+      },
+      "duration": 1.0015942259999575,
+      "beamPresentError": {
+        "n": 11,
+        "median": 43.57,
+        "p95": 172.14,
+        "min": 0.71,
+        "max": 172.14
+      },
+      "beamPresentBias": {
+        "n": 11,
+        "median": -43.57,
+        "p95": 42.14,
+        "min": -172.14,
+        "max": 42.14
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.92,
+        "p95": 0.98,
+        "min": 0.74,
+        "max": 0.98
+      },
+      "beamClears": [
+        0.153,
+        0.34,
+        0.517,
+        0.681
+      ],
+      "rtToFeed": 0.15884722400002646,
+      "gatePrep": 0.15884722400002646,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 28,
+      "t": 500.025826199,
+      "count": 4,
+      "target": 3215,
+      "actual": 3214,
+      "rpm": {
+        "n": 16,
+        "median": 3214.29,
+        "p95": 3342.86,
+        "min": 3042.86,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -0.71,
+        "p95": 127.86,
+        "min": -172.14,
+        "max": 127.86
+      },
+      "turret": {
+        "n": 16,
+        "median": 2.52,
+        "p95": 2.84,
+        "min": 2.33,
+        "max": 2.87
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 2.52,
+        "p95": 2.84,
+        "min": 2.33,
+        "max": 2.87
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -2.52,
+        "p95": -2.34,
+        "min": -2.87,
+        "max": -2.33
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -50.71,
+        "p95": -50.7,
+        "min": -50.72,
+        "max": -50.7
+      },
+      "maxTurretVelocity": 8.6,
+      "speedMax": 0.71,
+      "yawMax": 2.53,
+      "targetRange": {
+        "n": 16,
+        "median": 3215.0,
+        "p95": 3215.0,
+        "min": 3215.0,
+        "max": 3215.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.34,
+        10.86,
+        -87.08
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": -0.71,
+          "p95": -0.71,
+          "min": -172.14,
+          "max": -0.71
+        },
+        "middle": {
+          "n": 5,
+          "median": -86.43,
+          "p95": -86.43,
+          "min": -129.29,
+          "max": -86.43
+        },
+        "late": {
+          "n": 7,
+          "median": 85.0,
+          "p95": 127.86,
+          "min": -129.29,
+          "max": 127.86
+        }
+      },
+      "settings": {
+        "robot_x": "7.343",
+        "robot_y": "10.864",
+        "distance_in": "72.022",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3215.0",
+        "requested_rpm": "3215.0",
+        "intake_power": "0.500",
+        "transfer_power": "0.500",
+        "feeder_power": "0.400",
+        "source": "TUNING"
+      },
+      "duration": 1.0024298510000227,
+      "beamPresentError": {
+        "n": 8,
+        "median": 86.43,
+        "p95": 157.14,
+        "min": 0.71,
+        "max": 172.14
+      },
+      "beamPresentBias": {
+        "n": 8,
+        "median": -86.43,
+        "p95": -0.71,
+        "min": -172.14,
+        "max": -0.71
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.85,
+        "p95": 1.01,
+        "min": 0.7,
+        "max": 1.05
+      },
+      "beamClears": [
+        0.304,
+        0.366,
+        0.521
+      ],
+      "rtToFeed": 0.13406955499999457,
+      "gatePrep": 0.13406955499999457,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 29,
+      "t": 518.788497709,
+      "count": 4,
+      "target": 3215,
+      "actual": 3257,
+      "rpm": {
+        "n": 15,
+        "median": 3171.43,
+        "p95": 3300.0,
+        "min": 3085.71,
+        "max": 3300.0
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": -43.57,
+        "p95": 85.0,
+        "min": -129.29,
+        "max": 85.0
+      },
+      "turret": {
+        "n": 15,
+        "median": 2.38,
+        "p95": 2.81,
+        "min": 1.97,
+        "max": 2.92
+      },
+      "settledTurret": {
+        "n": 9,
+        "median": 2.42,
+        "p95": 2.86,
+        "min": 1.97,
+        "max": 2.92
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": -2.38,
+        "p95": -2.12,
+        "min": -2.92,
+        "max": -1.97
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": -50.75,
+        "p95": -50.74,
+        "min": -50.77,
+        "max": -50.74
+      },
+      "maxTurretVelocity": 8.3,
+      "speedMax": 0.75,
+      "yawMax": 3.75,
+      "targetRange": {
+        "n": 15,
+        "median": 3215.0,
+        "p95": 3215.0,
+        "min": 3215.0,
+        "max": 3215.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.39,
+        10.88,
+        -87.03
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": -0.71,
+          "p95": 35.71,
+          "min": -129.29,
+          "max": 42.14
+        },
+        "middle": {
+          "n": 5,
+          "median": -86.43,
+          "p95": -43.57,
+          "min": -129.29,
+          "max": -43.57
+        },
+        "late": {
+          "n": 6,
+          "median": 42.14,
+          "p95": 85.0,
+          "min": -86.43,
+          "max": 85.0
+        }
+      },
+      "settings": {
+        "robot_x": "7.389",
+        "robot_y": "10.878",
+        "distance_in": "71.978",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3215.0",
+        "requested_rpm": "3215.0",
+        "intake_power": "0.500",
+        "transfer_power": "0.400",
+        "feeder_power": "0.400",
+        "source": "TUNING"
+      },
+      "duration": 1.0031645589999971,
+      "beamPresentError": {
+        "n": 9,
+        "median": 43.57,
+        "p95": 129.29,
+        "min": 0.71,
+        "max": 129.29
+      },
+      "beamPresentBias": {
+        "n": 9,
+        "median": -43.57,
+        "p95": 25.0,
+        "min": -129.29,
+        "max": 42.14
+      },
+      "turretDisagreement": {
+        "n": 15,
+        "median": 0.93,
+        "p95": 1.02,
+        "min": 0.76,
+        "max": 1.03
+      },
+      "beamClears": [
+        0.152,
+        0.284,
+        0.437,
+        0.576
+      ],
+      "rtToFeed": 0.14948880600003758,
+      "gatePrep": 0.14948880600003758,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 30,
+      "t": 534.991720754,
+      "count": 4,
+      "target": 3250,
+      "actual": 3257,
+      "rpm": {
+        "n": 16,
+        "median": 3214.29,
+        "p95": 3353.57,
+        "min": 3042.86,
+        "max": 3385.71
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -35.71,
+        "p95": 103.57,
+        "min": -207.14,
+        "max": 135.71
+      },
+      "turret": {
+        "n": 16,
+        "median": 2.59,
+        "p95": 2.74,
+        "min": 2.28,
+        "max": 2.82
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 2.59,
+        "p95": 2.74,
+        "min": 2.28,
+        "max": 2.82
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -2.59,
+        "p95": -2.28,
+        "min": -2.82,
+        "max": -2.28
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -51.04,
+        "p95": -51.03,
+        "min": -51.06,
+        "max": -51.03
+      },
+      "maxTurretVelocity": 11.6,
+      "speedMax": 0.77,
+      "yawMax": 1.92,
+      "targetRange": {
+        "n": 16,
+        "median": 3250.0,
+        "p95": 3250.0,
+        "min": 3250.0,
+        "max": 3250.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.43,
+        10.98,
+        -87.03
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": -14.29,
+          "p95": 7.14,
+          "min": -207.14,
+          "max": 7.14
+        },
+        "middle": {
+          "n": 5,
+          "median": -78.57,
+          "p95": -44.29,
+          "min": -121.43,
+          "max": -35.71
+        },
+        "late": {
+          "n": 7,
+          "median": 92.86,
+          "p95": 122.86,
+          "min": -164.29,
+          "max": 135.71
+        }
+      },
+      "settings": {
+        "robot_x": "7.426",
+        "robot_y": "10.980",
+        "distance_in": "71.881",
+        "target_x": "62.000",
+        "target_y": "60.000",
+        "base_rpm": "3250.0",
+        "requested_rpm": "3250.0",
+        "intake_power": "0.500",
+        "transfer_power": "0.400",
+        "feeder_power": "0.400",
+        "source": "TUNING"
+      },
+      "duration": 1.0214357280000113,
+      "beamPresentError": {
+        "n": 9,
+        "median": 78.57,
+        "p95": 172.86,
+        "min": 7.14,
+        "max": 207.14
+      },
+      "beamPresentBias": {
+        "n": 9,
+        "median": -78.57,
+        "p95": 7.14,
+        "min": -207.14,
+        "max": 7.14
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.9,
+        "p95": 1.03,
+        "min": 0.78,
+        "max": 1.04
+      },
+      "beamClears": [
+        0.09,
+        0.317,
+        0.467,
+        0.596
+      ],
+      "rtToFeed": 0.18921235200006048,
+      "gatePrep": 0.18921235200006048,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 31,
+      "t": 552.492043054,
+      "count": 4,
+      "target": 3250,
+      "actual": 3300,
+      "rpm": {
+        "n": 15,
+        "median": 3171.43,
+        "p95": 3441.43,
+        "min": 3085.71,
+        "max": 3471.43
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": -78.57,
+        "p95": 191.43,
+        "min": -164.29,
+        "max": 221.43
+      },
+      "turret": {
+        "n": 15,
+        "median": 2.83,
+        "p95": 3.07,
+        "min": 2.44,
+        "max": 3.08
+      },
+      "settledTurret": {
+        "n": 10,
+        "median": 2.79,
+        "p95": 3.08,
+        "min": 2.44,
+        "max": 3.08
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": -2.83,
+        "p95": -2.51,
+        "min": -3.08,
+        "max": -2.44
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": -50.72,
+        "p95": -50.71,
+        "min": -50.73,
+        "max": -50.71
+      },
+      "maxTurretVelocity": 6.8,
+      "speedMax": 0.7,
+      "yawMax": 3.37,
+      "targetRange": {
+        "n": 15,
+        "median": 3250.0,
+        "p95": 3250.0,
+        "min": 3250.0,
+        "max": 3250.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.47,
+        11.06,
+        -86.96
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 7.14,
+          "p95": 43.57,
+          "min": -164.29,
+          "max": 50.0
+        },
+        "middle": {
+          "n": 4,
+          "median": -78.57,
+          "p95": -78.57,
+          "min": -164.29,
+          "max": -78.57
+        },
+        "late": {
+          "n": 7,
+          "median": 135.71,
+          "p95": 208.57,
+          "min": -78.57,
+          "max": 221.43
+        }
+      },
+      "settings": {
+        "robot_x": "7.471",
+        "robot_y": "11.056",
+        "distance_in": "71.797",
+        "target_x": "61.225",
+        "target_y": "60.000",
+        "base_rpm": "3250.0",
+        "requested_rpm": "3250.0",
+        "intake_power": "0.500",
+        "transfer_power": "0.400",
+        "feeder_power": "0.400",
+        "source": "TUNING"
+      },
+      "duration": 1.0063985600000014,
+      "beamPresentError": {
+        "n": 9,
+        "median": 78.57,
+        "p95": 164.29,
+        "min": 7.14,
+        "max": 164.29
+      },
+      "beamPresentBias": {
+        "n": 9,
+        "median": -78.57,
+        "p95": 32.86,
+        "min": -164.29,
+        "max": 50.0
+      },
+      "turretDisagreement": {
+        "n": 15,
+        "median": 0.89,
+        "p95": 0.97,
+        "min": 0.74,
+        "max": 0.97
+      },
+      "beamClears": [
+        0.14,
+        0.279,
+        0.469,
+        0.586
+      ],
+      "rtToFeed": 0.1535441400000127,
+      "gatePrep": 0.1535441400000127,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 32,
+      "t": 569.664300404,
+      "count": 4,
+      "target": 3250,
+      "actual": 3300,
+      "rpm": {
+        "n": 16,
+        "median": 3235.71,
+        "p95": 3342.86,
+        "min": 3042.86,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -14.29,
+        "p95": 92.86,
+        "min": -207.14,
+        "max": 92.86
+      },
+      "turret": {
+        "n": 16,
+        "median": 2.85,
+        "p95": 3.08,
+        "min": 2.6,
+        "max": 3.13
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 2.85,
+        "p95": 3.08,
+        "min": 2.6,
+        "max": 3.13
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -2.85,
+        "p95": -2.67,
+        "min": -3.13,
+        "max": -2.6
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -51.01,
+        "p95": -51.0,
+        "min": -51.03,
+        "max": -51.0
+      },
+      "maxTurretVelocity": 8.1,
+      "speedMax": 0.75,
+      "yawMax": 2.55,
+      "targetRange": {
+        "n": 16,
+        "median": 3250.0,
+        "p95": 3250.0,
+        "min": 3250.0,
+        "max": 3250.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.48,
+        10.94,
+        -86.76
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 28.57,
+          "p95": 50.0,
+          "min": 7.14,
+          "max": 50.0
+        },
+        "middle": {
+          "n": 5,
+          "median": -121.43,
+          "p95": -10.0,
+          "min": -207.14,
+          "max": 7.14
+        },
+        "late": {
+          "n": 7,
+          "median": -35.71,
+          "p95": 92.86,
+          "min": -121.43,
+          "max": 92.86
+        }
+      },
+      "settings": {
+        "robot_x": "7.477",
+        "robot_y": "10.945",
+        "distance_in": "71.868",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3250.0",
+        "requested_rpm": "3250.0",
+        "intake_power": "0.500",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0068544349999866,
+      "beamPresentError": {
+        "n": 11,
+        "median": 50.0,
+        "p95": 164.29,
+        "min": 7.14,
+        "max": 207.14
+      },
+      "beamPresentBias": {
+        "n": 11,
+        "median": -35.71,
+        "p95": 50.0,
+        "min": -207.14,
+        "max": 50.0
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.88,
+        "p95": 0.95,
+        "min": 0.66,
+        "max": 0.95
+      },
+      "beamClears": [
+        0.197,
+        0.368,
+        0.516,
+        0.669
+      ],
+      "rtToFeed": 0.13450063799996861,
+      "gatePrep": 0.13450063799996861,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 33,
+      "t": 589.6368654529999,
+      "count": 4,
+      "target": 3250,
+      "actual": 3257,
+      "rpm": {
+        "n": 15,
+        "median": 3214.29,
+        "p95": 3398.57,
+        "min": 3042.86,
+        "max": 3428.57
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": -35.71,
+        "p95": 148.57,
+        "min": -207.14,
+        "max": 178.57
+      },
+      "turret": {
+        "n": 15,
+        "median": 3.04,
+        "p95": 3.24,
+        "min": 2.7,
+        "max": 3.26
+      },
+      "settledTurret": {
+        "n": 8,
+        "median": 3.08,
+        "p95": 3.22,
+        "min": 2.7,
+        "max": 3.23
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": -3.04,
+        "p95": -2.79,
+        "min": -3.26,
+        "max": -2.7
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": -51.5,
+        "p95": -51.48,
+        "min": -51.52,
+        "max": -51.47
+      },
+      "maxTurretVelocity": 10.1,
+      "speedMax": 1.26,
+      "yawMax": 3.98,
+      "targetRange": {
+        "n": 15,
+        "median": 3250.0,
+        "p95": 3250.0,
+        "min": 3250.0,
+        "max": 3250.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.5,
+        11.02,
+        -86.27
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 3,
+          "median": 7.14,
+          "p95": 7.14,
+          "min": 7.14,
+          "max": 7.14
+        },
+        "middle": {
+          "n": 5,
+          "median": -121.43,
+          "p95": -1.43,
+          "min": -207.14,
+          "max": 7.14
+        },
+        "late": {
+          "n": 7,
+          "median": -78.57,
+          "p95": 165.71,
+          "min": -164.29,
+          "max": 178.57
+        }
+      },
+      "settings": {
+        "robot_x": "7.495",
+        "robot_y": "11.017",
+        "distance_in": "71.806",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3250.0",
+        "requested_rpm": "3250.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.280",
+        "source": "TUNING"
+      },
+      "duration": 1.0046176430000924,
+      "beamPresentError": {
+        "n": 10,
+        "median": 57.14,
+        "p95": 168.57,
+        "min": 7.14,
+        "max": 207.14
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -57.14,
+        "p95": 7.14,
+        "min": -207.14,
+        "max": 7.14
+      },
+      "turretDisagreement": {
+        "n": 15,
+        "median": 0.89,
+        "p95": 0.98,
+        "min": 0.74,
+        "max": 1.0
+      },
+      "beamClears": [
+        0.187,
+        0.371,
+        0.517,
+        0.648
+      ],
+      "rtToFeed": 0.16574368299997877,
+      "gatePrep": 0.16574368299997877,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 34,
+      "t": 623.282040709,
+      "count": 4,
+      "target": 3250,
+      "actual": 3257,
+      "rpm": {
+        "n": 15,
+        "median": 3257.14,
+        "p95": 3342.86,
+        "min": 3000.0,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": 7.14,
+        "p95": 92.86,
+        "min": -250.0,
+        "max": 92.86
+      },
+      "turret": {
+        "n": 15,
+        "median": 2.74,
+        "p95": 2.95,
+        "min": 1.86,
+        "max": 2.95
+      },
+      "settledTurret": {
+        "n": 15,
+        "median": 2.74,
+        "p95": 2.95,
+        "min": 1.86,
+        "max": 2.95
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": -2.74,
+        "p95": -2.1,
+        "min": -2.95,
+        "max": -1.86
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": -51.41,
+        "p95": -51.4,
+        "min": -51.43,
+        "max": -51.4
+      },
+      "maxTurretVelocity": 12.8,
+      "speedMax": 0.65,
+      "yawMax": 2.96,
+      "targetRange": {
+        "n": 15,
+        "median": 3250.0,
+        "p95": 3250.0,
+        "min": 3250.0,
+        "max": 3250.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.61,
+        11.06,
+        -86.34
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 3,
+          "median": 7.14,
+          "p95": 7.14,
+          "min": 7.14,
+          "max": 7.14
+        },
+        "middle": {
+          "n": 5,
+          "median": 50.0,
+          "p95": 84.29,
+          "min": -250.0,
+          "max": 92.86
+        },
+        "late": {
+          "n": 7,
+          "median": -35.71,
+          "p95": 80.0,
+          "min": -121.43,
+          "max": 92.86
+        }
+      },
+      "settings": {
+        "robot_x": "7.606",
+        "robot_y": "11.057",
+        "distance_in": "71.698",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3250.0",
+        "requested_rpm": "3250.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.200",
+        "source": "TUNING"
+      },
+      "duration": 1.0108779760000761,
+      "beamPresentError": {
+        "n": 11,
+        "median": 50.0,
+        "p95": 185.71,
+        "min": 7.14,
+        "max": 250.0
+      },
+      "beamPresentBias": {
+        "n": 11,
+        "median": 7.14,
+        "p95": 71.43,
+        "min": -250.0,
+        "max": 92.86
+      },
+      "turretDisagreement": {
+        "n": 15,
+        "median": 0.92,
+        "p95": 1.04,
+        "min": 0.77,
+        "max": 1.07
+      },
+      "beamClears": [
+        0.403,
+        0.492,
+        0.592,
+        0.769
+      ],
+      "rtToFeed": 0.1598636829999741,
+      "gatePrep": 0.1598636829999741,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 35,
+      "t": 643.376361436,
+      "count": 2,
+      "target": 3250,
+      "actual": 3257,
+      "rpm": {
+        "n": 15,
+        "median": 3214.29,
+        "p95": 3312.86,
+        "min": 3042.86,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": -35.71,
+        "p95": 62.86,
+        "min": -207.14,
+        "max": 92.86
+      },
+      "turret": {
+        "n": 15,
+        "median": 2.54,
+        "p95": 2.79,
+        "min": 2.28,
+        "max": 2.82
+      },
+      "settledTurret": {
+        "n": 15,
+        "median": 2.54,
+        "p95": 2.79,
+        "min": 2.28,
+        "max": 2.82
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": -2.54,
+        "p95": -2.29,
+        "min": -2.82,
+        "max": -2.28
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": -51.1,
+        "p95": -51.09,
+        "min": -51.11,
+        "max": -51.09
+      },
+      "maxTurretVelocity": 4.1,
+      "speedMax": 0.32,
+      "yawMax": 2.5,
+      "targetRange": {
+        "n": 15,
+        "median": 3250.0,
+        "p95": 3250.0,
+        "min": 3250.0,
+        "max": 3250.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.68,
+        11.07,
+        -86.63
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 50.0,
+          "p95": 50.0,
+          "min": -207.14,
+          "max": 50.0
+        },
+        "middle": {
+          "n": 4,
+          "median": -78.57,
+          "p95": 37.14,
+          "min": -121.43,
+          "max": 50.0
+        },
+        "late": {
+          "n": 7,
+          "median": -35.71,
+          "p95": 80.0,
+          "min": -164.29,
+          "max": 92.86
+        }
+      },
+      "settings": {
+        "robot_x": "7.683",
+        "robot_y": "11.067",
+        "distance_in": "71.635",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3250.0",
+        "requested_rpm": "3250.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.350",
+        "source": "TUNING"
+      },
+      "duration": 1.0123243520000251,
+      "beamPresentError": {
+        "n": 10,
+        "median": 50.0,
+        "p95": 187.86,
+        "min": 35.71,
+        "max": 207.14
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -35.71,
+        "p95": 50.0,
+        "min": -207.14,
+        "max": 50.0
+      },
+      "turretDisagreement": {
+        "n": 15,
+        "median": 0.87,
+        "p95": 0.99,
+        "min": 0.78,
+        "max": 1.01
+      },
+      "beamClears": [
+        0.179,
+        0.359,
+        0.553,
+        0.66
+      ],
+      "rtToFeed": 0.1271106799999252,
+      "gatePrep": 0.1271106799999252,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 36,
+      "t": 668.117803547,
+      "count": 4,
+      "target": 3250,
+      "actual": 3257,
+      "rpm": {
+        "n": 16,
+        "median": 3235.71,
+        "p95": 3385.71,
+        "min": 3000.0,
+        "max": 3385.71
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -14.29,
+        "p95": 135.71,
+        "min": -250.0,
+        "max": 135.71
+      },
+      "turret": {
+        "n": 16,
+        "median": 1.73,
+        "p95": 2.44,
+        "min": 0.46,
+        "max": 2.56
+      },
+      "settledTurret": {
+        "n": 10,
+        "median": 2.21,
+        "p95": 2.49,
+        "min": 0.46,
+        "max": 2.56
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -1.73,
+        "p95": -0.74,
+        "min": -2.56,
+        "max": -0.46
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -51.27,
+        "p95": -51.27,
+        "min": -51.29,
+        "max": -51.27
+      },
+      "maxTurretVelocity": 9.5,
+      "speedMax": 0.84,
+      "yawMax": 3.1,
+      "targetRange": {
+        "n": 16,
+        "median": 3250.0,
+        "p95": 3250.0,
+        "min": 3250.0,
+        "max": 3250.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.71,
+        11.15,
+        -86.48
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": -57.14,
+          "p95": 7.14,
+          "min": -164.29,
+          "max": 7.14
+        },
+        "middle": {
+          "n": 4,
+          "median": -35.71,
+          "p95": 37.14,
+          "min": -121.43,
+          "max": 50.0
+        },
+        "late": {
+          "n": 8,
+          "median": 50.0,
+          "p95": 135.71,
+          "min": -250.0,
+          "max": 135.71
+        }
+      },
+      "settings": {
+        "robot_x": "7.704",
+        "robot_y": "11.146",
+        "distance_in": "71.565",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3250.0",
+        "requested_rpm": "3250.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.350",
+        "source": "TUNING"
+      },
+      "duration": 1.0272900609999196,
+      "beamPresentError": {
+        "n": 9,
+        "median": 50.0,
+        "p95": 164.29,
+        "min": 7.14,
+        "max": 164.29
+      },
+      "beamPresentBias": {
+        "n": 9,
+        "median": -35.71,
+        "p95": 32.86,
+        "min": -164.29,
+        "max": 50.0
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.93,
+        "p95": 1.03,
+        "min": 0.57,
+        "max": 1.03
+      },
+      "beamClears": [
+        0.178,
+        0.318,
+        0.474,
+        0.584
+      ],
+      "rtToFeed": 0.14249784800002818,
+      "gatePrep": 0.14249784800002818,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 37,
+      "t": 684.263938669,
+      "count": 4,
+      "target": 3250,
+      "actual": 3257,
+      "rpm": {
+        "n": 16,
+        "median": 3192.86,
+        "p95": 3385.71,
+        "min": 3042.86,
+        "max": 3385.71
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -57.14,
+        "p95": 135.71,
+        "min": -207.14,
+        "max": 135.71
+      },
+      "turret": {
+        "n": 16,
+        "median": 3.05,
+        "p95": 3.26,
+        "min": 2.84,
+        "max": 3.29
+      },
+      "settledTurret": {
+        "n": 6,
+        "median": 3.17,
+        "p95": 3.28,
+        "min": 2.99,
+        "max": 3.29
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -3.05,
+        "p95": -2.92,
+        "min": -3.29,
+        "max": -2.84
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -51.71,
+        "p95": -51.69,
+        "min": -51.73,
+        "max": -51.69
+      },
+      "maxTurretVelocity": 7.0,
+      "speedMax": 0.41,
+      "yawMax": 3.21,
+      "targetRange": {
+        "n": 16,
+        "median": 3250.0,
+        "p95": 3250.0,
+        "min": 3250.0,
+        "max": 3250.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.69,
+        11.21,
+        -86.1
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 7.14,
+          "p95": 7.14,
+          "min": -78.57,
+          "max": 7.14
+        },
+        "middle": {
+          "n": 4,
+          "median": -142.86,
+          "p95": -48.57,
+          "min": -164.29,
+          "max": -35.71
+        },
+        "late": {
+          "n": 8,
+          "median": -35.71,
+          "p95": 135.71,
+          "min": -207.14,
+          "max": 135.71
+        }
+      },
+      "settings": {
+        "robot_x": "7.693",
+        "robot_y": "11.206",
+        "distance_in": "71.532",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3250.0",
+        "requested_rpm": "3250.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.325",
+        "source": "TUNING"
+      },
+      "duration": 1.0129768099999055,
+      "beamPresentError": {
+        "n": 10,
+        "median": 78.57,
+        "p95": 164.29,
+        "min": 7.14,
+        "max": 164.29
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -78.57,
+        "p95": 7.14,
+        "min": -164.29,
+        "max": 7.14
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.91,
+        "p95": 1.08,
+        "min": 0.83,
+        "max": 1.11
+      },
+      "beamClears": [
+        0.094,
+        0.187,
+        0.382,
+        0.511,
+        0.645
+      ],
+      "rtToFeed": 0.144024430999998,
+      "gatePrep": 0.144024430999998,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 38,
+      "t": 702.489619125,
+      "count": 4,
+      "target": 3220,
+      "actual": 3214,
+      "rpm": {
+        "n": 17,
+        "median": 3214.29,
+        "p95": 3300.0,
+        "min": 3042.86,
+        "max": 3300.0
+      },
+      "rpmErr": {
+        "n": 17,
+        "median": -5.71,
+        "p95": 80.0,
+        "min": -177.14,
+        "max": 80.0
+      },
+      "turret": {
+        "n": 17,
+        "median": 3.22,
+        "p95": 3.34,
+        "min": 2.96,
+        "max": 3.35
+      },
+      "settledTurret": {
+        "n": 17,
+        "median": 3.22,
+        "p95": 3.34,
+        "min": 2.96,
+        "max": 3.35
+      },
+      "signedTurret": {
+        "n": 17,
+        "median": -3.22,
+        "p95": -2.97,
+        "min": -3.35,
+        "max": -2.96
+      },
+      "targetAngle": {
+        "n": 17,
+        "median": -52.48,
+        "p95": -52.45,
+        "min": -52.52,
+        "max": -52.45
+      },
+      "maxTurretVelocity": 8.5,
+      "speedMax": 0.33,
+      "yawMax": 2.59,
+      "targetRange": {
+        "n": 17,
+        "median": 3220.0,
+        "p95": 3220.0,
+        "min": 3220.0,
+        "max": 3220.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.61,
+        11.28,
+        -85.37
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": -5.71,
+          "p95": 30.71,
+          "min": -5.71,
+          "max": 37.14
+        },
+        "middle": {
+          "n": 5,
+          "median": -91.43,
+          "p95": 20.0,
+          "min": -177.14,
+          "max": 37.14
+        },
+        "late": {
+          "n": 8,
+          "median": -5.71,
+          "p95": 80.0,
+          "min": -177.14,
+          "max": 80.0
+        }
+      },
+      "settings": {
+        "robot_x": "7.612",
+        "robot_y": "11.283",
+        "distance_in": "71.539",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3220.0",
+        "requested_rpm": "3220.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.325",
+        "source": "TUNING"
+      },
+      "duration": 1.0102371849999763,
+      "beamPresentError": {
+        "n": 11,
+        "median": 48.57,
+        "p95": 177.14,
+        "min": 5.71,
+        "max": 177.14
+      },
+      "beamPresentBias": {
+        "n": 11,
+        "median": -48.57,
+        "p95": 37.14,
+        "min": -177.14,
+        "max": 37.14
+      },
+      "turretDisagreement": {
+        "n": 17,
+        "median": 0.93,
+        "p95": 1.08,
+        "min": 0.74,
+        "max": 1.16
+      },
+      "beamClears": [
+        0.196,
+        0.369,
+        0.525,
+        0.681
+      ],
+      "rtToFeed": 0.14562568099994677,
+      "gatePrep": 0.14562568099994677,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 39,
+      "t": 703.955680023,
+      "count": 0,
+      "target": 3220,
+      "actual": 3257,
+      "rpm": {
+        "n": 16,
+        "median": 3257.14,
+        "p95": 3300.0,
+        "min": 3214.29,
+        "max": 3300.0
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": 37.14,
+        "p95": 80.0,
+        "min": -5.71,
+        "max": 80.0
+      },
+      "turret": {
+        "n": 16,
+        "median": 2.95,
+        "p95": 3.2,
+        "min": 2.89,
+        "max": 3.2
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 2.95,
+        "p95": 3.2,
+        "min": 2.89,
+        "max": 3.2
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -2.95,
+        "p95": -2.89,
+        "min": -3.2,
+        "max": -2.89
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -52.45,
+        "p95": -52.44,
+        "min": -52.45,
+        "max": -52.44
+      },
+      "maxTurretVelocity": 4.0,
+      "speedMax": 0.3,
+      "yawMax": 2.32,
+      "targetRange": {
+        "n": 16,
+        "median": 3220.0,
+        "p95": 3220.0,
+        "min": 3220.0,
+        "max": 3220.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.62,
+        11.29,
+        -85.44
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 37.14,
+          "p95": 37.14,
+          "min": 37.14,
+          "max": 37.14
+        },
+        "middle": {
+          "n": 5,
+          "median": 37.14,
+          "p95": 37.14,
+          "min": 37.14,
+          "max": 37.14
+        },
+        "late": {
+          "n": 7,
+          "median": 37.14,
+          "p95": 80.0,
+          "min": -5.71,
+          "max": 80.0
+        }
+      },
+      "settings": {
+        "robot_x": "7.623",
+        "robot_y": "11.290",
+        "distance_in": "71.526",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3220.0",
+        "requested_rpm": "3220.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.325",
+        "source": "TUNING"
+      },
+      "duration": 1.0181492269999581,
+      "beamPresentError": {},
+      "beamPresentBias": {},
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.91,
+        "p95": 0.96,
+        "min": 0.85,
+        "max": 0.96
+      },
+      "beamClears": [],
+      "rtToFeed": 1.611686578999972,
+      "gatePrep": 0.15210943199996838,
+      "heldAcrossPrevious": true,
+      "initialWaitReasons": {
+        "READY": 0.3372521590000251,
+        "FEED_COMMITTED": 1.008488351000007,
+        "ENTRY_OUTSIDE_RPM_BAND": 0.03828008699999191,
+        "ENTRY_HOLD": 0.07555654999997932
+      }
+    },
+    {
+      "seq": 40,
+      "t": 719.0742529580001,
+      "count": 4,
+      "target": 3220,
+      "actual": 3214,
+      "rpm": {
+        "n": 15,
+        "median": 3171.43,
+        "p95": 3270.0,
+        "min": 3042.86,
+        "max": 3300.0
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": -48.57,
+        "p95": 50.0,
+        "min": -177.14,
+        "max": 80.0
+      },
+      "turret": {
+        "n": 15,
+        "median": 3.18,
+        "p95": 3.49,
+        "min": 2.88,
+        "max": 3.49
+      },
+      "settledTurret": {
+        "n": 5,
+        "median": 3.43,
+        "p95": 3.48,
+        "min": 3.33,
+        "max": 3.49
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": -3.18,
+        "p95": -2.96,
+        "min": -3.49,
+        "max": -2.88
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": -52.5,
+        "p95": -52.49,
+        "min": -52.53,
+        "max": -52.49
+      },
+      "maxTurretVelocity": 14.6,
+      "speedMax": 0.73,
+      "yawMax": 4.59,
+      "targetRange": {
+        "n": 15,
+        "median": 3220.0,
+        "p95": 3220.0,
+        "min": 3220.0,
+        "max": 3220.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.71,
+        11.35,
+        -85.38
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 3,
+          "median": 37.14,
+          "p95": 37.14,
+          "min": -5.71,
+          "max": 37.14
+        },
+        "middle": {
+          "n": 5,
+          "median": -48.57,
+          "p95": -48.57,
+          "min": -177.14,
+          "max": -48.57
+        },
+        "late": {
+          "n": 7,
+          "median": -48.57,
+          "p95": 67.14,
+          "min": -91.43,
+          "max": 80.0
+        }
+      },
+      "settings": {
+        "robot_x": "7.707",
+        "robot_y": "11.349",
+        "distance_in": "71.424",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3220.0",
+        "requested_rpm": "3220.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0010922679998913,
+      "beamPresentError": {
+        "n": 10,
+        "median": 48.57,
+        "p95": 138.57,
+        "min": 5.71,
+        "max": 177.14
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -48.57,
+        "p95": 37.14,
+        "min": -177.14,
+        "max": 37.14
+      },
+      "turretDisagreement": {
+        "n": 15,
+        "median": 0.93,
+        "p95": 1.05,
+        "min": 0.81,
+        "max": 1.08
+      },
+      "beamClears": [
+        0.19,
+        0.355,
+        0.539,
+        0.619,
+        0.686
+      ],
+      "rtToFeed": 0.13019622100004927,
+      "gatePrep": 0.13019622100004927,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 41,
+      "t": 736.233283807,
+      "count": 4,
+      "target": 3200,
+      "actual": 3257,
+      "rpm": {
+        "n": 16,
+        "median": 3171.43,
+        "p95": 3342.86,
+        "min": 3085.71,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -28.57,
+        "p95": 142.86,
+        "min": -114.29,
+        "max": 142.86
+      },
+      "turret": {
+        "n": 16,
+        "median": 2.72,
+        "p95": 2.99,
+        "min": 2.56,
+        "max": 3.0
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 2.72,
+        "p95": 2.99,
+        "min": 2.56,
+        "max": 3.0
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -2.72,
+        "p95": -2.59,
+        "min": -3.0,
+        "max": -2.56
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -51.32,
+        "p95": -51.3,
+        "min": -51.33,
+        "max": -51.3
+      },
+      "maxTurretVelocity": 7.4,
+      "speedMax": 0.76,
+      "yawMax": 2.77,
+      "targetRange": {
+        "n": 16,
+        "median": 3200.0,
+        "p95": 3200.0,
+        "min": 3200.0,
+        "max": 3200.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.88,
+        11.33,
+        -85.92
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 5,
+          "median": 14.29,
+          "p95": 57.14,
+          "min": -114.29,
+          "max": 57.14
+        },
+        "middle": {
+          "n": 4,
+          "median": -114.29,
+          "p95": -77.86,
+          "min": -114.29,
+          "max": -71.43
+        },
+        "late": {
+          "n": 7,
+          "median": -28.57,
+          "p95": 142.86,
+          "min": -114.29,
+          "max": 142.86
+        }
+      },
+      "settings": {
+        "robot_x": "7.882",
+        "robot_y": "11.330",
+        "distance_in": "71.309",
+        "target_x": "60.500",
+        "target_y": "60.000",
+        "base_rpm": "3200.0",
+        "requested_rpm": "3200.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0141111019999953,
+      "beamPresentError": {
+        "n": 11,
+        "median": 71.43,
+        "p95": 114.29,
+        "min": 14.29,
+        "max": 114.29
+      },
+      "beamPresentBias": {
+        "n": 11,
+        "median": -71.43,
+        "p95": 57.14,
+        "min": -114.29,
+        "max": 57.14
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.9,
+        "p95": 1.02,
+        "min": 0.74,
+        "max": 1.03
+      },
+      "beamClears": [
+        0.192,
+        0.342,
+        0.485,
+        0.655
+      ],
+      "rtToFeed": 0.15357214000006206,
+      "gatePrep": 0.15357214000006206,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 42,
+      "t": 752.835107892,
+      "count": 4,
+      "target": 3225,
+      "actual": 3257,
+      "rpm": {
+        "n": 16,
+        "median": 3171.43,
+        "p95": 3342.86,
+        "min": 3000.0,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -53.57,
+        "p95": 117.86,
+        "min": -225.0,
+        "max": 117.86
+      },
+      "turret": {
+        "n": 16,
+        "median": 3.0,
+        "p95": 3.17,
+        "min": 2.79,
+        "max": 3.24
+      },
+      "settledTurret": {
+        "n": 10,
+        "median": 2.97,
+        "p95": 3.17,
+        "min": 2.79,
+        "max": 3.24
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -3.0,
+        "p95": -2.8,
+        "min": -3.24,
+        "max": -2.79
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -52.2,
+        "p95": -52.19,
+        "min": -52.22,
+        "max": -52.19
+      },
+      "maxTurretVelocity": 6.1,
+      "speedMax": 0.78,
+      "yawMax": 3.56,
+      "targetRange": {
+        "n": 16,
+        "median": 3225.0,
+        "p95": 3225.0,
+        "min": 3225.0,
+        "max": 3225.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.71,
+        11.42,
+        -85.18
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 32.14,
+          "p95": 32.14,
+          "min": -10.71,
+          "max": 32.14
+        },
+        "middle": {
+          "n": 5,
+          "median": -96.43,
+          "p95": -53.57,
+          "min": -225.0,
+          "max": -53.57
+        },
+        "late": {
+          "n": 7,
+          "median": -96.43,
+          "p95": 117.86,
+          "min": -182.14,
+          "max": 117.86
+        }
+      },
+      "settings": {
+        "robot_x": "7.714",
+        "robot_y": "11.423",
+        "distance_in": "71.369",
+        "target_x": "60.500",
+        "target_y": "60.000",
+        "base_rpm": "3225.0",
+        "requested_rpm": "3225.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0167352269999683,
+      "beamPresentError": {
+        "n": 11,
+        "median": 53.57,
+        "p95": 203.57,
+        "min": 10.71,
+        "max": 225.0
+      },
+      "beamPresentBias": {
+        "n": 11,
+        "median": -53.57,
+        "p95": 32.14,
+        "min": -225.0,
+        "max": 32.14
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.91,
+        "p95": 1.04,
+        "min": 0.65,
+        "max": 1.07
+      },
+      "beamClears": [
+        0.214,
+        0.401,
+        0.559,
+        0.681
+      ],
+      "rtToFeed": 0.1573037239999976,
+      "gatePrep": 0.12361155399994458,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {
+        "READY": 0.033692170000053014
+      }
+    },
+    {
+      "seq": 43,
+      "t": 776.463488933,
+      "count": 4,
+      "target": 3225,
+      "actual": 3214,
+      "rpm": {
+        "n": 16,
+        "median": 3214.29,
+        "p95": 3310.71,
+        "min": 3000.0,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -10.71,
+        "p95": 85.71,
+        "min": -225.0,
+        "max": 117.86
+      },
+      "turret": {
+        "n": 16,
+        "median": 3.13,
+        "p95": 3.36,
+        "min": 2.56,
+        "max": 3.44
+      },
+      "settledTurret": {
+        "n": 6,
+        "median": 3.23,
+        "p95": 3.41,
+        "min": 2.56,
+        "max": 3.44
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -3.13,
+        "p95": -2.6,
+        "min": -3.44,
+        "max": -2.56
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -52.89,
+        "p95": -52.88,
+        "min": -52.9,
+        "max": -52.88
+      },
+      "maxTurretVelocity": 13.3,
+      "speedMax": 1.05,
+      "yawMax": 5.33,
+      "targetRange": {
+        "n": 16,
+        "median": 3225.0,
+        "p95": 3225.0,
+        "min": 3225.0,
+        "max": 3225.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.81,
+        11.49,
+        -85.02
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 10.71,
+          "p95": 32.14,
+          "min": -10.71,
+          "max": 32.14
+        },
+        "middle": {
+          "n": 5,
+          "median": -139.29,
+          "p95": -19.29,
+          "min": -225.0,
+          "max": -10.71
+        },
+        "late": {
+          "n": 7,
+          "median": -10.71,
+          "p95": 105.0,
+          "min": -96.43,
+          "max": 117.86
+        }
+      },
+      "settings": {
+        "robot_x": "7.807",
+        "robot_y": "11.494",
+        "distance_in": "71.253",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3225.0",
+        "requested_rpm": "3225.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0289271869999357,
+      "beamPresentError": {
+        "n": 10,
+        "median": 42.86,
+        "p95": 186.43,
+        "min": 10.71,
+        "max": 225.0
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -32.14,
+        "p95": 32.14,
+        "min": -225.0,
+        "max": 32.14
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.91,
+        "p95": 1.0,
+        "min": 0.75,
+        "max": 1.06
+      },
+      "beamClears": [
+        0.197,
+        0.342,
+        0.483,
+        0.634
+      ],
+      "rtToFeed": 0.16134039100003428,
+      "gatePrep": 0.16134039100003428,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 44,
+      "t": 793.948928648,
+      "count": 4,
+      "target": 3250,
+      "actual": 3257,
+      "rpm": {
+        "n": 16,
+        "median": 3257.14,
+        "p95": 3310.71,
+        "min": 3042.86,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": 7.14,
+        "p95": 60.71,
+        "min": -207.14,
+        "max": 92.86
+      },
+      "turret": {
+        "n": 16,
+        "median": 3.23,
+        "p95": 3.58,
+        "min": 2.77,
+        "max": 3.66
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 3.23,
+        "p95": 3.58,
+        "min": 2.77,
+        "max": 3.66
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -3.23,
+        "p95": -2.8,
+        "min": -3.66,
+        "max": -2.77
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -53.3,
+        "p95": -53.29,
+        "min": -53.31,
+        "max": -53.28
+      },
+      "maxTurretVelocity": 9.0,
+      "speedMax": 0.29,
+      "yawMax": 2.31,
+      "targetRange": {
+        "n": 16,
+        "median": 3250.0,
+        "p95": 3250.0,
+        "min": 3250.0,
+        "max": 3250.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.81,
+        11.54,
+        -84.64
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 28.57,
+          "p95": 50.0,
+          "min": 7.14,
+          "max": 50.0
+        },
+        "middle": {
+          "n": 5,
+          "median": -121.43,
+          "p95": -1.43,
+          "min": -207.14,
+          "max": 7.14
+        },
+        "late": {
+          "n": 7,
+          "median": 7.14,
+          "p95": 80.0,
+          "min": -164.29,
+          "max": 92.86
+        }
+      },
+      "settings": {
+        "robot_x": "7.805",
+        "robot_y": "11.535",
+        "distance_in": "71.226",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3250.0",
+        "requested_rpm": "3250.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0218729359999998,
+      "beamPresentError": {
+        "n": 11,
+        "median": 50.0,
+        "p95": 185.71,
+        "min": 7.14,
+        "max": 207.14
+      },
+      "beamPresentBias": {
+        "n": 11,
+        "median": 7.14,
+        "p95": 50.0,
+        "min": -207.14,
+        "max": 50.0
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.92,
+        "p95": 1.02,
+        "min": 0.66,
+        "max": 1.05
+      },
+      "beamClears": [
+        0.223,
+        0.415,
+        0.576,
+        0.703
+      ],
+      "rtToFeed": 0.13602109699998982,
+      "gatePrep": 0.13602109699998982,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 45,
+      "t": 805.59053211,
+      "count": 4,
+      "target": 3250,
+      "actual": 3300,
+      "rpm": {
+        "n": 16,
+        "median": 3235.71,
+        "p95": 3300.0,
+        "min": 3042.86,
+        "max": 3300.0
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -14.29,
+        "p95": 50.0,
+        "min": -207.14,
+        "max": 50.0
+      },
+      "turret": {
+        "n": 16,
+        "median": 3.23,
+        "p95": 3.45,
+        "min": 2.69,
+        "max": 3.47
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 3.23,
+        "p95": 3.45,
+        "min": 2.69,
+        "max": 3.47
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -3.23,
+        "p95": -2.92,
+        "min": -3.47,
+        "max": -2.69
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -53.03,
+        "p95": -53.01,
+        "min": -53.04,
+        "max": -53.01
+      },
+      "maxTurretVelocity": 17.1,
+      "speedMax": 0.34,
+      "yawMax": 2.69,
+      "targetRange": {
+        "n": 16,
+        "median": 3250.0,
+        "p95": 3250.0,
+        "min": 3250.0,
+        "max": 3250.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.84,
+        11.59,
+        -84.91
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 5,
+          "median": 7.14,
+          "p95": 50.0,
+          "min": -207.14,
+          "max": 50.0
+        },
+        "middle": {
+          "n": 4,
+          "median": -57.14,
+          "p95": 37.14,
+          "min": -121.43,
+          "max": 50.0
+        },
+        "late": {
+          "n": 7,
+          "median": -35.71,
+          "p95": 50.0,
+          "min": -164.29,
+          "max": 50.0
+        }
+      },
+      "settings": {
+        "robot_x": "7.836",
+        "robot_y": "11.592",
+        "distance_in": "71.164",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3250.0",
+        "requested_rpm": "3250.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.001903684000019,
+      "beamPresentError": {
+        "n": 11,
+        "median": 50.0,
+        "p95": 185.71,
+        "min": 7.14,
+        "max": 207.14
+      },
+      "beamPresentBias": {
+        "n": 11,
+        "median": -35.71,
+        "p95": 50.0,
+        "min": -207.14,
+        "max": 50.0
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.95,
+        "p95": 1.08,
+        "min": 0.73,
+        "max": 1.12
+      },
+      "beamClears": [
+        0.18,
+        0.327,
+        0.383,
+        0.52,
+        0.676
+      ],
+      "rtToFeed": 0.14035759799997322,
+      "gatePrep": 0.14035759799997322,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 46,
+      "t": 819.088767341,
+      "count": 4,
+      "target": 3250,
+      "actual": 3300,
+      "rpm": {
+        "n": 15,
+        "median": 3214.29,
+        "p95": 3342.86,
+        "min": 3042.86,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": -35.71,
+        "p95": 92.86,
+        "min": -207.14,
+        "max": 92.86
+      },
+      "turret": {
+        "n": 15,
+        "median": 3.04,
+        "p95": 3.31,
+        "min": 1.35,
+        "max": 3.44
+      },
+      "settledTurret": {
+        "n": 9,
+        "median": 2.58,
+        "p95": 3.36,
+        "min": 1.35,
+        "max": 3.44
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": -3.04,
+        "p95": -1.55,
+        "min": -3.44,
+        "max": -1.35
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": -52.31,
+        "p95": -52.3,
+        "min": -52.32,
+        "max": -52.3
+      },
+      "maxTurretVelocity": 9.5,
+      "speedMax": 0.62,
+      "yawMax": 4.86,
+      "targetRange": {
+        "n": 15,
+        "median": 3250.0,
+        "p95": 3250.0,
+        "min": 3250.0,
+        "max": 3250.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.96,
+        11.53,
+        -85.53
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 28.57,
+          "p95": 50.0,
+          "min": -78.57,
+          "max": 50.0
+        },
+        "middle": {
+          "n": 5,
+          "median": -35.71,
+          "p95": 32.86,
+          "min": -207.14,
+          "max": 50.0
+        },
+        "late": {
+          "n": 6,
+          "median": -14.29,
+          "p95": 92.86,
+          "min": -164.29,
+          "max": 92.86
+        }
+      },
+      "settings": {
+        "robot_x": "7.956",
+        "robot_y": "11.526",
+        "distance_in": "71.122",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3250.0",
+        "requested_rpm": "3250.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0182063939999788,
+      "beamPresentError": {
+        "n": 10,
+        "median": 50.0,
+        "p95": 187.86,
+        "min": 7.14,
+        "max": 207.14
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -35.71,
+        "p95": 50.0,
+        "min": -207.14,
+        "max": 50.0
+      },
+      "turretDisagreement": {
+        "n": 15,
+        "median": 0.96,
+        "p95": 1.13,
+        "min": 0.65,
+        "max": 1.15
+      },
+      "beamClears": [
+        0.163,
+        0.353,
+        0.522,
+        0.668
+      ],
+      "rtToFeed": 0.14649251500004903,
+      "gatePrep": 0.14649251500004903,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 47,
+      "t": 839.053866889,
+      "count": 4,
+      "target": 3275,
+      "actual": 3300,
+      "rpm": {
+        "n": 16,
+        "median": 3257.14,
+        "p95": 3342.86,
+        "min": 3085.71,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -17.86,
+        "p95": 67.86,
+        "min": -189.29,
+        "max": 67.86
+      },
+      "turret": {
+        "n": 16,
+        "median": 3.12,
+        "p95": 3.32,
+        "min": 2.97,
+        "max": 3.33
+      },
+      "settledTurret": {
+        "n": 10,
+        "median": 3.23,
+        "p95": 3.33,
+        "min": 3.02,
+        "max": 3.33
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -3.12,
+        "p95": -3.01,
+        "min": -3.33,
+        "max": -2.97
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -53.89,
+        "p95": -53.88,
+        "min": -53.91,
+        "max": -53.88
+      },
+      "maxTurretVelocity": 6.6,
+      "speedMax": 0.4,
+      "yawMax": 3.15,
+      "targetRange": {
+        "n": 16,
+        "median": 3275.0,
+        "p95": 3275.0,
+        "min": 3275.0,
+        "max": 3275.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.74,
+        11.69,
+        -84.17
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 3.57,
+          "p95": 25.0,
+          "min": -103.57,
+          "max": 25.0
+        },
+        "middle": {
+          "n": 4,
+          "median": -39.29,
+          "p95": 18.57,
+          "min": -189.29,
+          "max": 25.0
+        },
+        "late": {
+          "n": 8,
+          "median": -17.86,
+          "p95": 67.86,
+          "min": -146.43,
+          "max": 67.86
+        }
+      },
+      "settings": {
+        "robot_x": "7.739",
+        "robot_y": "11.694",
+        "distance_in": "71.166",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3275.0",
+        "requested_rpm": "3275.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.002560516999918,
+      "beamPresentError": {
+        "n": 10,
+        "median": 42.86,
+        "p95": 170.0,
+        "min": 17.86,
+        "max": 189.29
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -39.29,
+        "p95": 25.0,
+        "min": -189.29,
+        "max": 25.0
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.92,
+        "p95": 1.03,
+        "min": 0.82,
+        "max": 1.05
+      },
+      "beamClears": [
+        0.096,
+        0.17,
+        0.371,
+        0.5,
+        0.666
+      ],
+      "rtToFeed": 0.15889360000006855,
+      "gatePrep": 0.15889360000006855,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 48,
+      "t": 859.4840666079999,
+      "count": 4,
+      "target": 3333,
+      "actual": 3343,
+      "rpm": {
+        "n": 16,
+        "median": 3321.43,
+        "p95": 3385.71,
+        "min": 3128.57,
+        "max": 3385.71
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -11.57,
+        "p95": 52.71,
+        "min": -204.43,
+        "max": 52.71
+      },
+      "turret": {
+        "n": 16,
+        "median": 2.74,
+        "p95": 3.32,
+        "min": 2.49,
+        "max": 3.36
+      },
+      "settledTurret": {
+        "n": 6,
+        "median": 3.09,
+        "p95": 3.35,
+        "min": 2.77,
+        "max": 3.36
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -2.74,
+        "p95": -2.51,
+        "min": -3.36,
+        "max": -2.49
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -53.17,
+        "p95": -53.14,
+        "min": -53.19,
+        "max": -53.14
+      },
+      "maxTurretVelocity": 8.0,
+      "speedMax": 0.81,
+      "yawMax": 4.81,
+      "targetRange": {
+        "n": 16,
+        "median": 3333.0,
+        "p95": 3333.0,
+        "min": 3333.0,
+        "max": 3333.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.88,
+        11.68,
+        -84.83
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 9.86,
+          "p95": 9.86,
+          "min": 9.86,
+          "max": 9.86
+        },
+        "middle": {
+          "n": 5,
+          "median": -75.86,
+          "p95": -75.86,
+          "min": -204.43,
+          "max": -75.86
+        },
+        "late": {
+          "n": 7,
+          "median": 9.86,
+          "p95": 52.71,
+          "min": -161.57,
+          "max": 52.71
+        }
+      },
+      "settings": {
+        "robot_x": "7.878",
+        "robot_y": "11.675",
+        "distance_in": "71.077",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3333.0",
+        "requested_rpm": "3333.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0203518940000795,
+      "beamPresentError": {
+        "n": 10,
+        "median": 75.86,
+        "p95": 185.14,
+        "min": 9.86,
+        "max": 204.43
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -75.86,
+        "p95": 9.86,
+        "min": -204.43,
+        "max": 9.86
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.91,
+        "p95": 0.95,
+        "min": 0.77,
+        "max": 0.95
+      },
+      "beamClears": [
+        0.209,
+        0.359,
+        0.54,
+        0.669
+      ],
+      "rtToFeed": 0.12144534500001464,
+      "gatePrep": 0.12144534500001464,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 49,
+      "t": 877.839684286,
+      "count": 4,
+      "target": 3250,
+      "actual": 3300,
+      "rpm": {
+        "n": 16,
+        "median": 3214.29,
+        "p95": 3310.71,
+        "min": 3042.86,
+        "max": 3342.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -35.71,
+        "p95": 60.71,
+        "min": -207.14,
+        "max": 92.86
+      },
+      "turret": {
+        "n": 16,
+        "median": 3.17,
+        "p95": 3.56,
+        "min": 2.61,
+        "max": 3.64
+      },
+      "settledTurret": {
+        "n": 9,
+        "median": 3.2,
+        "p95": 3.6,
+        "min": 2.61,
+        "max": 3.64
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -3.17,
+        "p95": -2.61,
+        "min": -3.64,
+        "max": -2.61
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -52.74,
+        "p95": -52.73,
+        "min": -52.75,
+        "max": -52.73
+      },
+      "maxTurretVelocity": 13.0,
+      "speedMax": 1.14,
+      "yawMax": 3.24,
+      "targetRange": {
+        "n": 16,
+        "median": 3250.0,
+        "p95": 3250.0,
+        "min": 3250.0,
+        "max": 3250.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.91,
+        11.68,
+        -85.22
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 5,
+          "median": 50.0,
+          "p95": 50.0,
+          "min": -207.14,
+          "max": 50.0
+        },
+        "middle": {
+          "n": 4,
+          "median": -121.43,
+          "p95": -12.14,
+          "min": -164.29,
+          "max": 7.14
+        },
+        "late": {
+          "n": 7,
+          "median": -78.57,
+          "p95": 80.0,
+          "min": -164.29,
+          "max": 92.86
+        }
+      },
+      "settings": {
+        "robot_x": "7.910",
+        "robot_y": "11.681",
+        "distance_in": "71.050",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3250.0",
+        "requested_rpm": "3250.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.008029268000042,
+      "beamPresentError": {
+        "n": 11,
+        "median": 78.57,
+        "p95": 185.71,
+        "min": 7.14,
+        "max": 207.14
+      },
+      "beamPresentBias": {
+        "n": 11,
+        "median": -78.57,
+        "p95": 50.0,
+        "min": -207.14,
+        "max": 50.0
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.88,
+        "p95": 1.04,
+        "min": 0.75,
+        "max": 1.05
+      },
+      "beamClears": [
+        0.179,
+        0.374,
+        0.565,
+        0.675
+      ],
+      "rtToFeed": 0.14806313999998383,
+      "gatePrep": 0.14806313999998383,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 50,
+      "t": 896.4108553179999,
+      "count": 4,
+      "target": 3375,
+      "actual": 3386,
+      "rpm": {
+        "n": 16,
+        "median": 3321.43,
+        "p95": 3471.43,
+        "min": 3171.43,
+        "max": 3471.43
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -53.57,
+        "p95": 96.43,
+        "min": -203.57,
+        "max": 96.43
+      },
+      "turret": {
+        "n": 16,
+        "median": 3.07,
+        "p95": 3.49,
+        "min": 2.98,
+        "max": 3.52
+      },
+      "settledTurret": {
+        "n": 10,
+        "median": 3.06,
+        "p95": 3.5,
+        "min": 2.98,
+        "max": 3.52
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -3.07,
+        "p95": -3.0,
+        "min": -3.52,
+        "max": -2.98
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -54.43,
+        "p95": -54.41,
+        "min": -54.44,
+        "max": -54.41
+      },
+      "maxTurretVelocity": 14.3,
+      "speedMax": 0.86,
+      "yawMax": 3.11,
+      "targetRange": {
+        "n": 16,
+        "median": 3375.0,
+        "p95": 3375.0,
+        "min": 3375.0,
+        "max": 3375.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.7,
+        11.81,
+        -83.71
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 5,
+          "median": -32.14,
+          "p95": 45.0,
+          "min": -203.57,
+          "max": 53.57
+        },
+        "middle": {
+          "n": 5,
+          "median": -117.86,
+          "p95": -40.71,
+          "min": -160.71,
+          "max": -32.14
+        },
+        "late": {
+          "n": 6,
+          "median": 32.14,
+          "p95": 96.43,
+          "min": -75.0,
+          "max": 96.43
+        }
+      },
+      "settings": {
+        "robot_x": "7.699",
+        "robot_y": "11.804",
+        "distance_in": "71.121",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3375.0",
+        "requested_rpm": "3375.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0010228510000743,
+      "beamPresentError": {
+        "n": 11,
+        "median": 75.0,
+        "p95": 182.14,
+        "min": 10.71,
+        "max": 203.57
+      },
+      "beamPresentBias": {
+        "n": 11,
+        "median": -75.0,
+        "p95": 32.14,
+        "min": -203.57,
+        "max": 53.57
+      },
+      "turretDisagreement": {
+        "n": 16,
+        "median": 0.96,
+        "p95": 1.04,
+        "min": 0.76,
+        "max": 1.07
+      },
+      "beamClears": [
+        0.192,
+        0.334,
+        0.463,
+        0.645
+      ],
+      "rtToFeed": 0.1523016399999615,
+      "gatePrep": 0.1523016399999615,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 51,
+      "t": 916.931348922,
+      "count": 4,
+      "target": 3350,
+      "actual": 3343,
+      "rpm": {
+        "n": 17,
+        "median": 3342.86,
+        "p95": 3471.43,
+        "min": 3171.43,
+        "max": 3471.43
+      },
+      "rpmErr": {
+        "n": 17,
+        "median": -7.14,
+        "p95": 121.43,
+        "min": -178.57,
+        "max": 121.43
+      },
+      "turret": {
+        "n": 17,
+        "median": 2.93,
+        "p95": 3.27,
+        "min": 2.4,
+        "max": 3.28
+      },
+      "settledTurret": {
+        "n": 17,
+        "median": 2.93,
+        "p95": 3.27,
+        "min": 2.4,
+        "max": 3.28
+      },
+      "signedTurret": {
+        "n": 17,
+        "median": -2.93,
+        "p95": -2.55,
+        "min": -3.28,
+        "max": -2.4
+      },
+      "targetAngle": {
+        "n": 17,
+        "median": -53.16,
+        "p95": -53.15,
+        "min": -53.18,
+        "max": -53.14
+      },
+      "maxTurretVelocity": 10.0,
+      "speedMax": 0.69,
+      "yawMax": 2.81,
+      "targetRange": {
+        "n": 17,
+        "median": 3350.0,
+        "p95": 3350.0,
+        "min": 3350.0,
+        "max": 3350.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.9,
+        11.77,
+        -84.86
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": -7.14,
+          "p95": 29.29,
+          "min": -92.86,
+          "max": 35.71
+        },
+        "middle": {
+          "n": 5,
+          "median": -50.0,
+          "p95": 27.14,
+          "min": -92.86,
+          "max": 35.71
+        },
+        "late": {
+          "n": 8,
+          "median": 14.29,
+          "p95": 121.43,
+          "min": -178.57,
+          "max": 121.43
+        }
+      },
+      "settings": {
+        "robot_x": "7.897",
+        "robot_y": "11.766",
+        "distance_in": "71.002",
+        "target_x": "61.500",
+        "target_y": "60.000",
+        "base_rpm": "3350.0",
+        "requested_rpm": "3350.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0180130189999472,
+      "beamPresentError": {
+        "n": 10,
+        "median": 42.86,
+        "p95": 140.0,
+        "min": 7.14,
+        "max": 178.57
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -28.57,
+        "p95": 35.71,
+        "min": -178.57,
+        "max": 35.71
+      },
+      "turretDisagreement": {
+        "n": 17,
+        "median": 0.9,
+        "p95": 1.12,
+        "min": 0.67,
+        "max": 1.14
+      },
+      "beamClears": [
+        0.154,
+        0.375,
+        0.495,
+        0.635
+      ],
+      "rtToFeed": 0.13171726300008596,
+      "gatePrep": 0.13171726300008596,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 52,
+      "t": 934.3367296289999,
+      "count": 4,
+      "target": 3350,
+      "actual": 3386,
+      "rpm": {
+        "n": 15,
+        "median": 3300.0,
+        "p95": 3471.43,
+        "min": 3171.43,
+        "max": 3471.43
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": -50.0,
+        "p95": 121.43,
+        "min": -178.57,
+        "max": 121.43
+      },
+      "turret": {
+        "n": 15,
+        "median": 3.22,
+        "p95": 3.49,
+        "min": 2.78,
+        "max": 3.57
+      },
+      "settledTurret": {
+        "n": 15,
+        "median": 3.22,
+        "p95": 3.49,
+        "min": 2.78,
+        "max": 3.57
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": -3.22,
+        "p95": -2.85,
+        "min": -3.57,
+        "max": -2.78
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": -52.67,
+        "p95": -52.66,
+        "min": -52.68,
+        "max": -52.66
+      },
+      "maxTurretVelocity": 9.3,
+      "speedMax": 0.33,
+      "yawMax": 2.61,
+      "targetRange": {
+        "n": 15,
+        "median": 3350.0,
+        "p95": 3350.0,
+        "min": 3350.0,
+        "max": 3350.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.89,
+        11.78,
+        -84.55
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 3,
+          "median": -7.14,
+          "p95": 31.43,
+          "min": -92.86,
+          "max": 35.71
+        },
+        "middle": {
+          "n": 5,
+          "median": -50.0,
+          "p95": -15.71,
+          "min": -135.71,
+          "max": -7.14
+        },
+        "late": {
+          "n": 7,
+          "median": -50.0,
+          "p95": 121.43,
+          "min": -178.57,
+          "max": 121.43
+        }
+      },
+      "settings": {
+        "robot_x": "7.892",
+        "robot_y": "11.779",
+        "distance_in": "70.997",
+        "target_x": "60.000",
+        "target_y": "60.000",
+        "base_rpm": "3350.0",
+        "requested_rpm": "3350.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0106011850000358,
+      "beamPresentError": {
+        "n": 9,
+        "median": 50.0,
+        "p95": 161.43,
+        "min": 7.14,
+        "max": 178.57
+      },
+      "beamPresentBias": {
+        "n": 9,
+        "median": -50.0,
+        "p95": 18.57,
+        "min": -178.57,
+        "max": 35.71
+      },
+      "turretDisagreement": {
+        "n": 15,
+        "median": 0.92,
+        "p95": 1.11,
+        "min": 0.75,
+        "max": 1.29
+      },
+      "beamClears": [
+        0.178,
+        0.296,
+        0.345,
+        0.495,
+        0.627
+      ],
+      "rtToFeed": 0.13059842999989632,
+      "gatePrep": 0.13059842999989632,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 53,
+      "t": 949.649225626,
+      "count": 4,
+      "target": 3350,
+      "actual": 3386,
+      "rpm": {
+        "n": 17,
+        "median": 3342.86,
+        "p95": 3471.43,
+        "min": 3171.43,
+        "max": 3471.43
+      },
+      "rpmErr": {
+        "n": 17,
+        "median": -7.14,
+        "p95": 121.43,
+        "min": -178.57,
+        "max": 121.43
+      },
+      "turret": {
+        "n": 17,
+        "median": 3.21,
+        "p95": 3.34,
+        "min": 2.83,
+        "max": 3.41
+      },
+      "settledTurret": {
+        "n": 11,
+        "median": 3.21,
+        "p95": 3.32,
+        "min": 2.83,
+        "max": 3.32
+      },
+      "signedTurret": {
+        "n": 17,
+        "median": -3.21,
+        "p95": -2.98,
+        "min": -3.41,
+        "max": -2.83
+      },
+      "targetAngle": {
+        "n": 17,
+        "median": -51.74,
+        "p95": -51.73,
+        "min": -51.76,
+        "max": -51.73
+      },
+      "maxTurretVelocity": 9.2,
+      "speedMax": 1.14,
+      "yawMax": 1.62,
+      "targetRange": {
+        "n": 17,
+        "median": 3350.0,
+        "p95": 3350.0,
+        "min": 3350.0,
+        "max": 3350.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        8.08,
+        11.83,
+        -85.4
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 5,
+          "median": -7.14,
+          "p95": 35.71,
+          "min": -178.57,
+          "max": 35.71
+        },
+        "middle": {
+          "n": 4,
+          "median": -114.29,
+          "p95": -20.0,
+          "min": -135.71,
+          "max": -7.14
+        },
+        "late": {
+          "n": 8,
+          "median": -7.14,
+          "p95": 121.43,
+          "min": -135.71,
+          "max": 121.43
+        }
+      },
+      "settings": {
+        "robot_x": "8.079",
+        "robot_y": "11.826",
+        "distance_in": "70.828",
+        "target_x": "60.000",
+        "target_y": "60.000",
+        "base_rpm": "3350.0",
+        "requested_rpm": "3350.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0715426079999888,
+      "beamPresentError": {
+        "n": 11,
+        "median": 50.0,
+        "p95": 157.14,
+        "min": 7.14,
+        "max": 178.57
+      },
+      "beamPresentBias": {
+        "n": 11,
+        "median": -50.0,
+        "p95": 35.71,
+        "min": -178.57,
+        "max": 35.71
+      },
+      "turretDisagreement": {
+        "n": 17,
+        "median": 0.93,
+        "p95": 1.1,
+        "min": 0.62,
+        "max": 1.21
+      },
+      "beamClears": [
+        0.194,
+        0.363,
+        0.512,
+        0.653
+      ],
+      "rtToFeed": 0.15519672399992124,
+      "gatePrep": 0.15519672399992124,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 54,
+      "t": 961.2400257070001,
+      "count": 4,
+      "target": 3350,
+      "actual": 3386,
+      "rpm": {
+        "n": 15,
+        "median": 3342.86,
+        "p95": 3441.43,
+        "min": 3171.43,
+        "max": 3471.43
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": -7.14,
+        "p95": 91.43,
+        "min": -178.57,
+        "max": 121.43
+      },
+      "turret": {
+        "n": 15,
+        "median": 3.32,
+        "p95": 3.58,
+        "min": 2.73,
+        "max": 3.62
+      },
+      "settledTurret": {
+        "n": 15,
+        "median": 3.32,
+        "p95": 3.58,
+        "min": 2.73,
+        "max": 3.62
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": -3.32,
+        "p95": -2.87,
+        "min": -3.62,
+        "max": -2.73
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": -52.68,
+        "p95": -52.67,
+        "min": -52.68,
+        "max": -52.67
+      },
+      "maxTurretVelocity": 8.3,
+      "speedMax": 0.23,
+      "yawMax": 1.8,
+      "targetRange": {
+        "n": 15,
+        "median": 3350.0,
+        "p95": 3350.0,
+        "min": 3350.0,
+        "max": 3350.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.84,
+        12.21,
+        -84.82
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 14.29,
+          "p95": 35.71,
+          "min": -7.14,
+          "max": 35.71
+        },
+        "middle": {
+          "n": 4,
+          "median": -157.14,
+          "p95": -99.29,
+          "min": -178.57,
+          "max": -92.86
+        },
+        "late": {
+          "n": 7,
+          "median": -7.14,
+          "p95": 108.57,
+          "min": -135.71,
+          "max": 121.43
+        }
+      },
+      "settings": {
+        "robot_x": "7.842",
+        "robot_y": "12.207",
+        "distance_in": "70.744",
+        "target_x": "60.000",
+        "target_y": "60.000",
+        "base_rpm": "3350.0",
+        "requested_rpm": "3350.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0201523939999753,
+      "beamPresentError": {
+        "n": 10,
+        "median": 64.29,
+        "p95": 178.57,
+        "min": 7.14,
+        "max": 178.57
+      },
+      "beamPresentBias": {
+        "n": 10,
+        "median": -50.0,
+        "p95": 35.71,
+        "min": -178.57,
+        "max": 35.71
+      },
+      "turretDisagreement": {
+        "n": 15,
+        "median": 0.93,
+        "p95": 1.04,
+        "min": 0.69,
+        "max": 1.1
+      },
+      "beamClears": [
+        0.238,
+        0.392,
+        0.56,
+        0.734
+      ],
+      "rtToFeed": 0.1281309290000936,
+      "gatePrep": 0.1281309290000936,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 55,
+      "t": 979.5336604199999,
+      "count": 4,
+      "target": 3333,
+      "actual": 3343,
+      "rpm": {
+        "n": 17,
+        "median": 3300.0,
+        "p95": 3437.14,
+        "min": 3171.43,
+        "max": 3471.43
+      },
+      "rpmErr": {
+        "n": 17,
+        "median": -33.0,
+        "p95": 104.14,
+        "min": -161.57,
+        "max": 138.43
+      },
+      "turret": {
+        "n": 17,
+        "median": 3.43,
+        "p95": 3.69,
+        "min": 2.59,
+        "max": 3.84
+      },
+      "settledTurret": {
+        "n": 17,
+        "median": 3.43,
+        "p95": 3.69,
+        "min": 2.59,
+        "max": 3.84
+      },
+      "signedTurret": {
+        "n": 17,
+        "median": -3.43,
+        "p95": -2.74,
+        "min": -3.84,
+        "max": -2.59
+      },
+      "targetAngle": {
+        "n": 17,
+        "median": -52.76,
+        "p95": -52.75,
+        "min": -52.78,
+        "max": -52.75
+      },
+      "maxTurretVelocity": 15.9,
+      "speedMax": 0.9,
+      "yawMax": 2.25,
+      "targetRange": {
+        "n": 17,
+        "median": 3333.0,
+        "p95": 3333.0,
+        "min": 3333.0,
+        "max": 3333.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.91,
+        12.62,
+        -84.94
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 9.86,
+          "p95": 46.29,
+          "min": -75.86,
+          "max": 52.71
+        },
+        "middle": {
+          "n": 5,
+          "median": -75.86,
+          "p95": 27.0,
+          "min": -161.57,
+          "max": 52.71
+        },
+        "late": {
+          "n": 8,
+          "median": -33.0,
+          "p95": 123.43,
+          "min": -161.57,
+          "max": 138.43
+        }
+      },
+      "settings": {
+        "robot_x": "7.908",
+        "robot_y": "12.615",
+        "distance_in": "70.419",
+        "target_x": "60.000",
+        "target_y": "60.000",
+        "base_rpm": "3333.0",
+        "requested_rpm": "3333.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0261058950000443,
+      "beamPresentError": {
+        "n": 11,
+        "median": 75.86,
+        "p95": 161.57,
+        "min": 9.86,
+        "max": 161.57
+      },
+      "beamPresentBias": {
+        "n": 11,
+        "median": -75.86,
+        "p95": 52.71,
+        "min": -161.57,
+        "max": 52.71
+      },
+      "turretDisagreement": {
+        "n": 17,
+        "median": 1.0,
+        "p95": 1.22,
+        "min": 0.75,
+        "max": 1.36
+      },
+      "beamClears": [
+        0.196,
+        0.341,
+        0.392,
+        0.541,
+        0.688
+      ],
+      "rtToFeed": 0.13385051299992484,
+      "gatePrep": 0.13385051299992484,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 56,
+      "t": 996.5486965880001,
+      "count": 4,
+      "target": 3345,
+      "actual": 3343,
+      "rpm": {
+        "n": 15,
+        "median": 3342.86,
+        "p95": 3441.43,
+        "min": 3171.43,
+        "max": 3471.43
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": -2.14,
+        "p95": 96.43,
+        "min": -173.57,
+        "max": 126.43
+      },
+      "turret": {
+        "n": 15,
+        "median": 3.09,
+        "p95": 3.35,
+        "min": 2.37,
+        "max": 3.39
+      },
+      "settledTurret": {
+        "n": 9,
+        "median": 3.1,
+        "p95": 3.37,
+        "min": 2.37,
+        "max": 3.39
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": -3.09,
+        "p95": -2.53,
+        "min": -3.39,
+        "max": -2.37
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": -52.74,
+        "p95": -52.73,
+        "min": -52.75,
+        "max": -52.73
+      },
+      "maxTurretVelocity": 8.2,
+      "speedMax": 0.95,
+      "yawMax": 3.02,
+      "targetRange": {
+        "n": 15,
+        "median": 3345.0,
+        "p95": 3345.0,
+        "min": 3345.0,
+        "max": 3345.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        8.03,
+        11.83,
+        -84.42
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": -2.14,
+          "p95": 34.29,
+          "min": -45.0,
+          "max": 40.71
+        },
+        "middle": {
+          "n": 4,
+          "median": -109.29,
+          "p95": -8.57,
+          "min": -173.57,
+          "max": -2.14
+        },
+        "late": {
+          "n": 7,
+          "median": -2.14,
+          "p95": 113.57,
+          "min": -173.57,
+          "max": 126.43
+        }
+      },
+      "settings": {
+        "robot_x": "8.034",
+        "robot_y": "11.827",
+        "distance_in": "70.860",
+        "target_x": "60.000",
+        "target_y": "60.000",
+        "base_rpm": "3345.0",
+        "requested_rpm": "3345.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0180739769999636,
+      "beamPresentError": {
+        "n": 9,
+        "median": 45.0,
+        "p95": 173.57,
+        "min": 2.14,
+        "max": 173.57
+      },
+      "beamPresentBias": {
+        "n": 9,
+        "median": -45.0,
+        "p95": 23.57,
+        "min": -173.57,
+        "max": 40.71
+      },
+      "turretDisagreement": {
+        "n": 15,
+        "median": 0.95,
+        "p95": 1.17,
+        "min": 0.81,
+        "max": 1.39
+      },
+      "beamClears": [
+        0.182,
+        0.365,
+        0.503,
+        0.624
+      ],
+      "rtToFeed": 0.15473647400003393,
+      "gatePrep": 0.15473647400003393,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    },
+    {
+      "seq": 57,
+      "t": 1023.946214008,
+      "count": 4,
+      "target": 3345,
+      "actual": 3343,
+      "rpm": {
+        "n": 15,
+        "median": 3300.0,
+        "p95": 3484.29,
+        "min": 3171.43,
+        "max": 3514.29
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": -45.0,
+        "p95": 139.29,
+        "min": -173.57,
+        "max": 169.29
+      },
+      "turret": {
+        "n": 15,
+        "median": 1.29,
+        "p95": 1.41,
+        "min": 1.19,
+        "max": 1.57
+      },
+      "settledTurret": {
+        "n": 9,
+        "median": 1.33,
+        "p95": 1.48,
+        "min": 1.25,
+        "max": 1.57
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": -1.29,
+        "p95": -1.23,
+        "min": -1.57,
+        "max": -1.19
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": -53.18,
+        "p95": -53.17,
+        "min": -53.19,
+        "max": -53.17
+      },
+      "maxTurretVelocity": 6.5,
+      "speedMax": 0.4,
+      "yawMax": 3.16,
+      "targetRange": {
+        "n": 15,
+        "median": 3345.0,
+        "p95": 3345.0,
+        "min": 3345.0,
+        "max": 3345.0
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        7.94,
+        11.85,
+        -84.06
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 3,
+          "median": -2.14,
+          "p95": 75.0,
+          "min": -45.0,
+          "max": 83.57
+        },
+        "middle": {
+          "n": 5,
+          "median": -45.0,
+          "p95": 23.57,
+          "min": -173.57,
+          "max": 40.71
+        },
+        "late": {
+          "n": 7,
+          "median": 40.71,
+          "p95": 156.43,
+          "min": -173.57,
+          "max": 169.29
+        }
+      },
+      "settings": {
+        "robot_x": "7.943",
+        "robot_y": "11.851",
+        "distance_in": "70.910",
+        "target_x": "60.000",
+        "target_y": "60.000",
+        "base_rpm": "3345.0",
+        "requested_rpm": "3345.0",
+        "intake_power": "0.400",
+        "transfer_power": "0.400",
+        "feeder_power": "0.300",
+        "source": "TUNING"
+      },
+      "duration": 1.0103538509999634,
+      "beamPresentError": {
+        "n": 9,
+        "median": 45.0,
+        "p95": 156.43,
+        "min": 2.14,
+        "max": 173.57
+      },
+      "beamPresentBias": {
+        "n": 9,
+        "median": -45.0,
+        "p95": 66.43,
+        "min": -173.57,
+        "max": 83.57
+      },
+      "turretDisagreement": {
+        "n": 15,
+        "median": 0.95,
+        "p95": 1.0,
+        "min": 0.83,
+        "max": 1.02
+      },
+      "beamClears": [
+        0.217,
+        0.349,
+        0.499,
+        0.638
+      ],
+      "rtToFeed": 0.13771305599994957,
+      "gatePrep": 0.13771305599994957,
+      "heldAcrossPrevious": false,
+      "initialWaitReasons": {}
+    }
+  ],
+  "rpmAbsError": {
+    "n": 900,
+    "median": 67.86,
+    "p95": 178.57,
+    "min": 0.71,
+    "max": 257.86
+  },
+  "rpmWithin75": 0.5366666666666666,
+  "columns": 129,
+  "events": {
+    "SESSION_START": 1,
+    "LOG_RESUME": 1,
+    "SAMPLE": 14149,
+    "DETAIL_LOG": 1,
+    "CONFIG": 67,
+    "SHOOTER_PROFILE": 1,
+    "TURRET_CALIBRATION": 1,
+    "TURRET_STATE": 1,
+    "FIRE_REQUEST": 566,
+    "TURRET_INTEGRAL_RESET": 139,
+    "BEAM_EDGE": 1394,
+    "BALL_COUNT": 278,
+    "SHOT_START": 57,
+    "STAGE": 112,
+    "SHOT_GATE_PREPARATION": 57,
+    "SHOT_SETTINGS": 57,
+    "SHOT_GATE_REASON": 147,
+    "OUTPUT_STATE": 228,
+    "SHOT_FEED_START": 57,
+    "SHOT_END": 57,
+    "BALL_COUNT_RECOVERY": 18,
+    "CHECKPOINT": 91,
+    "SESSION_END": 1
+  },
+  "rowCount": 17481
+}

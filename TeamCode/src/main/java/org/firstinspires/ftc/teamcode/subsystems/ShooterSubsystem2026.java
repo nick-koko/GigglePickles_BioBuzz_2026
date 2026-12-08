@@ -34,12 +34,24 @@ public class ShooterSubsystem2026 implements Subsystem {
     public static double kS =0.09;
     public static double kV =0.000134;
     public static double kA = 0.0;
+    // Practice trial: replaces the timed floor while feeding. False restores the tuned boost.
+    public static boolean ENABLE_RPM_RECOVERY_ASSIST = true;
+    public static double RECOVERY_ASSIST_POWER_PER_RPM = 0.0015;
+    public static double RECOVERY_ASSIST_DEADBAND_RPM = 25.0;
+    public static double RECOVERY_ASSIST_MAX_POWER = 0.25;
+    public static double RECOVERY_ASSIST_RISE_PER_SECOND = 4.0;
+    public static double RECOVERY_ASSIST_FALL_PER_SECOND = 4.0;
+    public static boolean ENABLE_FEEDING_LOAD_SUPPORT = true;
+    public static double FEEDING_LOAD_SUPPORT_POWER = 0.12; // Log27 follow-up trial: previously 0.09 (original 0.06).
+    public static double FEEDING_LOAD_SUPPORT_TAPER_RPM = 50.0;
 
     public static double SLEW_PER_SECOND = 1.5;
-    // Nov 23 tested profile: fast cold starts, then 1.5/s for running adjustments.
+    // Fast cold starts; recover running RPM faster while retaining gentler power reduction.
     public static boolean ENABLE_ASYMMETRIC_SLEW = true;
-    public static double RUNNING_SLEW_UP_PER_SECOND = 1.5;
-    public static double RUNNING_SLEW_DOWN_PER_SECOND = 1.5;
+    public static double RUNNING_SLEW_UP_PER_SECOND = 3.0;
+    public static boolean ENABLE_FEEDING_FAST_SLEW = true;
+    public static double FEEDING_SLEW_UP_PER_SECOND = 6.0;
+    public static double RUNNING_SLEW_DOWN_PER_SECOND = 3.0; // Previously 1.5; remove excess power faster after ball loading ends.
     public static boolean ENABLE_STARTUP_PROFILE = true;
     public static double STARTUP_SLEW_UP_PER_SECOND = 6.0;
     public static double STARTUP_SLEW_DOWN_PER_SECOND = 6.0;
@@ -64,6 +76,8 @@ public class ShooterSubsystem2026 implements Subsystem {
     public static boolean ENABLE_VOLTAGE_COMPENSATION = true;
     public static double VOLTAGE_COMP_NOMINAL_V = 12.5;
     public static double VOLTAGE_COMP_FILTER_TAU_SEC = 0.5;
+    // Faster load-sag response only during feeding with TeleOp recovery assist selected.
+    public static double FEEDING_VOLTAGE_COMP_FILTER_TAU_SEC = 0.15;
     public static double VOLTAGE_COMP_MIN_GAIN = 0.90;
     public static double VOLTAGE_COMP_MAX_GAIN = 1.10;
     public static double VOLTAGE_COMP_MIN_VALID_V = 7.0;
@@ -82,6 +96,9 @@ public class ShooterSubsystem2026 implements Subsystem {
     private double lastBoostVoltageGain = 1.0, lastBoostScaledFloor;
     private double lastBoostOverspeedMultiplier = 1.0, lastBoostEffectiveFloor;
     private boolean lastBoostBypassedSlew;
+    private double recoveryAssistPower, lastRecoveryAssistPower;
+    private double lastFeedingLoadSupportPower;
+    private boolean recoveryAssistAllowed;
 
     // Controller state and cached diagnostic/logging values.
     private long lastTimestampNanos;
@@ -210,7 +227,10 @@ public class ShooterSubsystem2026 implements Subsystem {
                 STARTUP_EXIT_STABLE_SECONDS);
         boolean startup = powerProfile.getState() == ShooterPowerProfile2026.State.STARTUP;
         lastSlewUp = startup ? STARTUP_SLEW_UP_PER_SECOND
-                : ENABLE_ASYMMETRIC_SLEW ? RUNNING_SLEW_UP_PER_SECOND : SLEW_PER_SECOND;
+                : ENABLE_ASYMMETRIC_SLEW
+                    ? shotFeeding && isRecoveryAssistSelected() && ENABLE_FEEDING_FAST_SLEW
+                        ? FEEDING_SLEW_UP_PER_SECOND : RUNNING_SLEW_UP_PER_SECOND
+                    : SLEW_PER_SECOND;
         lastSlewDown = startup ? STARTUP_SLEW_DOWN_PER_SECOND
                 : ENABLE_ASYMMETRIC_SLEW ? RUNNING_SLEW_DOWN_PER_SECOND : SLEW_PER_SECOND;
 
@@ -263,7 +283,23 @@ public class ShooterSubsystem2026 implements Subsystem {
         double downStep = Math.max(0.0, lastSlewDown) * dt;
         lastOutputWithoutBoostThisLoop = Range.clip(requestedOutput,
                 lastAppliedPower - downStep, lastAppliedPower + upStep);
-        lastPowerOverrideActive = Double.isFinite(minimumPowerOverride);
+        // An explicitly selected assist trial replaces the timed floor, rather than stacking power.
+        lastRecoveryAssistPower = 0;
+        lastFeedingLoadSupportPower = 0;
+        if (isRecoveryAssistSelected() && shotFeeding && validRecoveryAssistSettings()) {
+            lastFeedingLoadSupportPower = ENABLE_FEEDING_LOAD_SUPPORT
+                    ? FEEDING_LOAD_SUPPORT_POWER * Range.clip(1 + error / FEEDING_LOAD_SUPPORT_TAPER_RPM, 0, 1) : 0;
+            double reactive = Math.max(0, (error - RECOVERY_ASSIST_DEADBAND_RPM) * RECOVERY_ASSIST_POWER_PER_RPM);
+            // Anticipatory support shares the assist cap; it is not another stacked boost floor.
+            double wanted = Range.clip(lastFeedingLoadSupportPower + reactive, 0, RECOVERY_ASSIST_MAX_POWER);
+            recoveryAssistPower = Range.clip(wanted,
+                    recoveryAssistPower - RECOVERY_ASSIST_FALL_PER_SECOND * dt,
+                    recoveryAssistPower + RECOVERY_ASSIST_RISE_PER_SECOND * dt);
+            recoveryAssistPower = Range.clip(recoveryAssistPower, 0, RECOVERY_ASSIST_MAX_POWER);
+            lastRecoveryAssistPower = recoveryAssistPower;
+            requestedOutput = Range.clip(requestedOutput + lastRecoveryAssistPower, 0, 1);
+        } else recoveryAssistPower = 0;
+        lastPowerOverrideActive = Double.isFinite(minimumPowerOverride) && !isRecoveryAssistSelected();
         lastOverrideFloor = lastBoostScaledFloor = lastBoostEffectiveFloor = 0.0;
         lastBoostVoltageGain = lastBoostOverspeedMultiplier = 1.0;
         if (lastPowerOverrideActive) {
@@ -348,7 +384,18 @@ public class ShooterSubsystem2026 implements Subsystem {
     }
 
     /** Notification only: does not command a gate, motor, or permission to shoot. */
-    public void setShotFeeding(boolean feeding) { shotFeeding = feeding; }
+    public void setShotFeeding(boolean feeding) {
+        shotFeeding = feeding;
+        if (!feeding) recoveryAssistPower = 0;
+    }
+    public double getRecoveryAssistPower() { return lastRecoveryAssistPower; }
+    public double getFeedingLoadSupportPower() { return lastFeedingLoadSupportPower; }
+    /** OpMode opt-in; autonomous and other fixtures retain their existing timed boost. */
+    public void setRecoveryAssistAllowed(boolean allowed) {
+        recoveryAssistAllowed = allowed;
+        if (!allowed) recoveryAssistPower = 0;
+    }
+    public boolean isRecoveryAssistSelected() { return ENABLE_RPM_RECOVERY_ASSIST && recoveryAssistAllowed; }
 
     public void clearMinimumPowerOverride() {
         minimumPowerOverride = Double.NaN;
@@ -365,6 +412,9 @@ public class ShooterSubsystem2026 implements Subsystem {
     }
 
     private void resetRuntimeState() {
+        recoveryAssistPower = lastRecoveryAssistPower = 0;
+        lastFeedingLoadSupportPower = 0;
+        recoveryAssistAllowed = false;
         powerProfile.reset();
         shotFeeding = false;
         boostVoltageScaling = false;
@@ -417,7 +467,8 @@ public class ShooterSubsystem2026 implements Subsystem {
     }
 
     public static void validateConfiguration() {
-        double[] nonnegative = {SLEW_PER_SECOND, RUNNING_SLEW_UP_PER_SECOND, RUNNING_SLEW_DOWN_PER_SECOND,
+        if (!validRecoveryAssistSettings()) throw new IllegalArgumentException("Invalid RPM recovery assist settings");
+        double[] nonnegative = {SLEW_PER_SECOND, RUNNING_SLEW_UP_PER_SECOND, FEEDING_SLEW_UP_PER_SECOND, RUNNING_SLEW_DOWN_PER_SECOND,
                 STARTUP_SLEW_UP_PER_SECOND, STARTUP_SLEW_DOWN_PER_SECOND, STARTUP_ENTRY_MAX_RPM,
                 STARTUP_EXIT_TOLERANCE_RPM, STARTUP_EXIT_MAX_SLOPE_RPM_PER_SECOND,
                 STARTUP_EXIT_STABLE_SECONDS, STARTUP_MAX_SECONDS};
@@ -430,8 +481,18 @@ public class ShooterSubsystem2026 implements Subsystem {
                 || VOLTAGE_COMP_MIN_GAIN < 0 || VOLTAGE_COMP_MAX_GAIN < VOLTAGE_COMP_MIN_GAIN
                 || !Double.isFinite(VOLTAGE_COMP_NOMINAL_V) || VOLTAGE_COMP_NOMINAL_V <= 0
                 || !Double.isFinite(VOLTAGE_COMP_FILTER_TAU_SEC) || VOLTAGE_COMP_FILTER_TAU_SEC < 0
+                || !Double.isFinite(FEEDING_VOLTAGE_COMP_FILTER_TAU_SEC) || FEEDING_VOLTAGE_COMP_FILTER_TAU_SEC < 0
                 || !Double.isFinite(VOLTAGE_COMP_MIN_VALID_V) || VOLTAGE_COMP_MIN_VALID_V <= 0)
             throw new IllegalArgumentException("Invalid shooter voltage compensation settings");
+    }
+
+    private static boolean validRecoveryAssistSettings() {
+        double[] settings = {RECOVERY_ASSIST_POWER_PER_RPM, RECOVERY_ASSIST_DEADBAND_RPM,
+                RECOVERY_ASSIST_MAX_POWER, RECOVERY_ASSIST_RISE_PER_SECOND, RECOVERY_ASSIST_FALL_PER_SECOND,
+                FEEDING_LOAD_SUPPORT_POWER};
+        for (double setting : settings) if (!Double.isFinite(setting) || setting < 0) return false;
+        return RECOVERY_ASSIST_MAX_POWER <= 1 && FEEDING_LOAD_SUPPORT_POWER <= 1
+                && Double.isFinite(FEEDING_LOAD_SUPPORT_TAPER_RPM) && FEEDING_LOAD_SUPPORT_TAPER_RPM > 0;
     }
 
     private void applyPower(double power) {
@@ -493,12 +554,14 @@ public class ShooterSubsystem2026 implements Subsystem {
             return;
         }
 
-        double tau = Math.max(0.01, VOLTAGE_COMP_FILTER_TAU_SEC);
-        double alpha = dtSeconds <= 0.0
-                ? 1.0
-                : Range.clip(dtSeconds / (tau + dtSeconds), 0.0, 1.0);
+        double alpha = voltageFilterAlpha(dtSeconds,shotFeeding && isRecoveryAssistSelected());
         lastBatteryVoltageFiltered +=
                 alpha * (lastBatteryVoltageRaw - lastBatteryVoltageFiltered);
+    }
+
+    private static double voltageFilterAlpha(double dtSeconds,boolean feedingRecovery) {
+        double tau=Math.max(0.01,feedingRecovery?FEEDING_VOLTAGE_COMP_FILTER_TAU_SEC:VOLTAGE_COMP_FILTER_TAU_SEC);
+        return dtSeconds<=0?1.0:Range.clip(dtSeconds/(tau+dtSeconds),0,1);
     }
 
     private double computeVoltageCompGain() {

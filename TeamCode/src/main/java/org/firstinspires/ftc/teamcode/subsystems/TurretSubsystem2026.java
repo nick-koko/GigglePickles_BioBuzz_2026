@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.GlobalRobotData;
+import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 import org.firstinspires.ftc.teamcode.util.TurretController2026;
 import org.firstinspires.ftc.teamcode.util.TurretAimPrediction2026;
 import dev.nextftc.core.subsystems.Subsystem;
@@ -66,8 +67,25 @@ public final class TurretSubsystem2026 implements Subsystem {
 
     // These control settings and the fixed angle may be adjusted live in Panels.
     public static double RATE_LIMIT_DEGREES_PER_SECOND = 532.5;
-    public static double OUTER_LOOP_KP = 0.23; // Trial progression: 0.12 -> 0.18 -> 0.23.
+    // User-selected trial: compensate the measured 1.5-inch forward pivot relative to wheelbase center.
+    public static boolean ENABLE_PIVOT_COMPENSATION = true;
+    public static boolean ENABLE_NEGATIVE_ANGLE_ASSIST = false;
+    public static double NEGATIVE_ANGLE_ASSIST_GAIN = 0.25;
+    public static double NEGATIVE_ANGLE_ASSIST_MAX_DEGREES = 1.0;
+    public static boolean ENABLE_SETTLED_ERROR_ASSIST = true;
+    public static double SETTLED_ASSIST_GAIN = 0.35;
+    public static double SETTLED_ASSIST_MAX_DEGREES = 1.0;
+    public static double SETTLED_ASSIST_DEADBAND_DEGREES = 0.75;
+    public static double SETTLED_ASSIST_MAX_ENCODER_DISAGREEMENT_DEGREES = 3.0;
+    public static double SETTLED_ASSIST_DWELL_SECONDS = 0.10;
+    public static double OUTER_LOOP_KP = 0.32; // User-requested slight reduction from 0.33 for the aim trial.
     public static double OUTER_LOOP_MAX_TRIM_DEGREES = 8.0;
+    public static boolean ENABLE_INTEGRAL_TRIM = true;
+    public static double OUTER_LOOP_KI = 0.15;
+    public static double INTEGRAL_MAX_TRIM_DEGREES = 4.0;
+    public static double INTEGRAL_RESET_TARGET_DELTA_DEGREES = 5.0;
+    public static double INTEGRAL_PAUSE_SECONDS = 0.30;
+    public static double INTEGRAL_MAX_ENCODER_DISAGREEMENT_DEGREES = 2.0;
     public static double FIXED_ANGLE_DEGREES = 0.0;
     // Existing autonomous paths already turn the chassis to shoot. Hold a constant turret angle.
     public static double AUTONOMOUS_HOLD_ANGLE_DEGREES = 0.0;
@@ -126,6 +144,24 @@ public final class TurretSubsystem2026 implements Subsystem {
     }
 
     private void initialize(HardwareMap hardwareMap, TurretController2026.Mode selected) {
+        if (!Double.isFinite(OUTER_LOOP_KI) || OUTER_LOOP_KI < 0
+                || !Double.isFinite(INTEGRAL_MAX_TRIM_DEGREES) || INTEGRAL_MAX_TRIM_DEGREES < 0
+                || !Double.isFinite(INTEGRAL_RESET_TARGET_DELTA_DEGREES) || INTEGRAL_RESET_TARGET_DELTA_DEGREES <= 0
+                || !Double.isFinite(INTEGRAL_PAUSE_SECONDS) || INTEGRAL_PAUSE_SECONDS < 0
+                || !Double.isFinite(INTEGRAL_MAX_ENCODER_DISAGREEMENT_DEGREES)
+                || INTEGRAL_MAX_ENCODER_DISAGREEMENT_DEGREES <= 0)
+            throw new IllegalArgumentException("Invalid turret integral trim settings");
+        if (selected == TurretController2026.Mode.TRACKING
+                && (!Double.isFinite(NEGATIVE_ANGLE_ASSIST_GAIN) || NEGATIVE_ANGLE_ASSIST_GAIN < 0
+                || !Double.isFinite(NEGATIVE_ANGLE_ASSIST_MAX_DEGREES) || NEGATIVE_ANGLE_ASSIST_MAX_DEGREES < 0))
+            throw new IllegalArgumentException("Invalid turret negative-angle assist settings");
+        if (selected == TurretController2026.Mode.TRACKING
+                && (!Double.isFinite(SETTLED_ASSIST_GAIN) || SETTLED_ASSIST_GAIN < 0
+                || !Double.isFinite(SETTLED_ASSIST_MAX_DEGREES) || SETTLED_ASSIST_MAX_DEGREES < 0
+                || !Double.isFinite(SETTLED_ASSIST_DEADBAND_DEGREES) || SETTLED_ASSIST_DEADBAND_DEGREES < 0
+                || !Double.isFinite(SETTLED_ASSIST_MAX_ENCODER_DISAGREEMENT_DEGREES) || SETTLED_ASSIST_MAX_ENCODER_DISAGREEMENT_DEGREES <= 0
+                || !Double.isFinite(SETTLED_ASSIST_DWELL_SECONDS) || SETTLED_ASSIST_DWELL_SECONDS < 0))
+            throw new IllegalArgumentException("Invalid turret settled-error assist settings");
         resetPredictiveFilter();
         if (ENABLE_PREDICTIVE_AIM && selected == TurretController2026.Mode.TRACKING)
             predictionSettings().validate();
@@ -173,12 +209,14 @@ public final class TurretSubsystem2026 implements Subsystem {
     }
 
     public void prepareAutonomous() {
+        controller.setAngleAssistAllowed(false);
+        controller.setIntegralMotionAllowed(false);
         GlobalRobotData.shotSpotPoseHandoff = null;
         GlobalRobotData.endAutonTurret2026 = null;
         controller.start(now(), true); // Movement is allowed during autonomous Init.
     }
 
-    public void startTeleop() { controller.start(now(), false); }
+    public void startTeleop() { controller.setAngleAssistAllowed(true); controller.start(now(), false); }
     public void startBench() { controller.startBench(now()); }
     public void setBenchTuning(double differential, double zeroOffset) {
         controller.setBenchTuning(differential, zeroOffset);
@@ -190,15 +228,41 @@ public final class TurretSubsystem2026 implements Subsystem {
     @Override
     public void periodic() {
         config.rateLimit = RATE_LIMIT_DEGREES_PER_SECOND;
+        config.settledAssistEnabled = ENABLE_SETTLED_ERROR_ASSIST;
+        config.settledAssistGain = SETTLED_ASSIST_GAIN;
+        config.settledAssistMax = SETTLED_ASSIST_MAX_DEGREES;
+        config.settledAssistDeadband = SETTLED_ASSIST_DEADBAND_DEGREES;
+        config.settledAssistDisagreement = SETTLED_ASSIST_MAX_ENCODER_DISAGREEMENT_DEGREES;
+        config.settledAssistDwellSeconds = SETTLED_ASSIST_DWELL_SECONDS;
+        config.negativeAngleAssistEnabled = ENABLE_NEGATIVE_ANGLE_ASSIST;
+        config.negativeAngleAssistGain = NEGATIVE_ANGLE_ASSIST_GAIN;
+        config.negativeAngleAssistMax = NEGATIVE_ANGLE_ASSIST_MAX_DEGREES;
         config.outerKp = OUTER_LOOP_KP;
+        config.outerKi = ENABLE_INTEGRAL_TRIM ? OUTER_LOOP_KI : 0;
+        config.maxIntegralTrim = INTEGRAL_MAX_TRIM_DEGREES;
+        config.integralResetTargetDelta = INTEGRAL_RESET_TARGET_DELTA_DEGREES;
+        config.integralPauseSeconds = INTEGRAL_PAUSE_SECONDS;
+        config.integralEncoderDisagreementDegrees = INTEGRAL_MAX_ENCODER_DISAGREEMENT_DEGREES;
         config.maxTrim = OUTER_LOOP_MAX_TRIM_DEGREES;
         config.fixedAngle = FIXED_ANGLE_DEGREES;
         config.unreachableSwitchHysteresis = UNREACHABLE_SWITCH_HYSTERESIS_DEGREES;
         controller.update(now());
     }
 
+    public static double pivotFieldX(double robotX, double heading) {
+        double forward=ENABLE_PIVOT_COMPENSATION ? Constants.TURRET_PIVOT_FORWARD_OF_WHEELBASE_CENTER_INCHES : 0;
+        return robotX+forward*Math.cos(heading)-(ENABLE_PIVOT_COMPENSATION?Constants.TURRET_PIVOT_LEFT_OF_CENTER_INCHES:0)*Math.sin(heading);
+    }
+    public static double pivotFieldY(double robotY, double heading) {
+        double forward=ENABLE_PIVOT_COMPENSATION ? Constants.TURRET_PIVOT_FORWARD_OF_WHEELBASE_CENTER_INCHES : 0;
+        return robotY+forward*Math.sin(heading)+(ENABLE_PIVOT_COMPENSATION?Constants.TURRET_PIVOT_LEFT_OF_CENTER_INCHES:0)*Math.cos(heading);
+    }
+    public static double fieldBearingRadians(double targetX,double targetY,double robotX,double robotY,double heading) {
+        return Math.atan2(targetY-pivotFieldY(robotY,heading),targetX-pivotFieldX(robotX,heading));
+    }
+
     public void aimAt(double targetX, double targetY, double robotX, double robotY, double heading) {
-        double bearing = Math.toDegrees(Math.atan2(targetY - robotY, targetX - robotX));
+        double bearing = Math.toDegrees(fieldBearingRadians(targetX,targetY,robotX,robotY,heading));
         instantAimDegrees = predictedAimDegrees = relativeAimDegrees(bearing, heading);
         predictiveAimApplied = false;
         prediction.clearCorrection();
@@ -225,6 +289,12 @@ public final class TurretSubsystem2026 implements Subsystem {
 
     public boolean usesTurretAim() { return controller.getMode() == TurretController2026.Mode.TRACKING; }
     public void holdCommandedAngle() { controller.setTarget(controller.getCommandedAngle()); }
+    /** TeleOp opts in only with finite, nearly stationary chassis observations. */
+    public void setIntegralChassisMotion(double vx, double vy, double omegaRadians) {
+        controller.setIntegralMotionAllowed(Double.isFinite(vx) && Double.isFinite(vy)
+                && Double.isFinite(omegaRadians) && Math.hypot(vx, vy) <= 1
+                && Math.abs(Math.toDegrees(omegaRadians)) <= 3);
+    }
     public void stepTarget(double degrees) { controller.setTarget(controller.getTarget() + degrees); }
     public boolean canShoot() { return controller.canShoot(now()); }
     public double getAimErrorDegrees() { return controller.getTarget() - controller.getMeasuredAngle(); }
@@ -285,6 +355,8 @@ public final class TurretSubsystem2026 implements Subsystem {
                 prediction.getFilteredVelocityX(), prediction.getFilteredVelocityY());
         telemetry.addData("Turret filtered rotation", "%.2f deg/s",
                 Math.toDegrees(prediction.getFilteredAngularVelocity()));
+        telemetry.addData("Turret settled assist / state", "%+.2f / %s",controller.getSettledAssistDegrees(),controller.getSettledAssistState());
+        telemetry.addData("Turret negative-angle assist deg", controller.getAngleAssistDegrees());
         telemetry.addData("Turret prediction enabled / correction", "%s / %+.2f deg",
                 ENABLE_PREDICTIVE_AIM, prediction.getCorrectionDegrees());
     }
@@ -311,8 +383,12 @@ public final class TurretSubsystem2026 implements Subsystem {
             aimAt(targetX, targetY, robotX, robotY, heading);
             return;
         }
+        double pivotX=pivotFieldX(robotX,heading),pivotY=pivotFieldY(robotY,heading);
+        double omega=Double.isFinite(angularVelocity)?angularVelocity:0;
+        double pivotVelocityX=velocityX-omega*(pivotY-robotY);
+        double pivotVelocityY=velocityY+omega*(pivotX-robotX);
         TurretAimPrediction2026.Aim aim = prediction.calculate(sampleTimeSeconds, targetX, targetY,
-                robotX, robotY, heading, velocityX, velocityY, angularVelocity, predictionSettings());
+                pivotX, pivotY, heading, pivotVelocityX, pivotVelocityY, angularVelocity, predictionSettings());
         if (aim == null) {
             predictiveAimApplied = false;
             instantAimDegrees = predictedAimDegrees = Double.NaN;
@@ -383,7 +459,21 @@ public final class TurretSubsystem2026 implements Subsystem {
         c.readySpeed = READY_SPEED_DEGREES_PER_SECOND;
         c.readyLoops = READY_LOOPS_REQUIRED;
         c.rateLimit = RATE_LIMIT_DEGREES_PER_SECOND;
+        c.settledAssistEnabled = ENABLE_SETTLED_ERROR_ASSIST;
+        c.settledAssistGain = SETTLED_ASSIST_GAIN;
+        c.settledAssistMax = SETTLED_ASSIST_MAX_DEGREES;
+        c.settledAssistDeadband = SETTLED_ASSIST_DEADBAND_DEGREES;
+        c.settledAssistDisagreement = SETTLED_ASSIST_MAX_ENCODER_DISAGREEMENT_DEGREES;
+        c.settledAssistDwellSeconds = SETTLED_ASSIST_DWELL_SECONDS;
+        c.negativeAngleAssistEnabled = ENABLE_NEGATIVE_ANGLE_ASSIST;
+        c.negativeAngleAssistGain = NEGATIVE_ANGLE_ASSIST_GAIN;
+        c.negativeAngleAssistMax = NEGATIVE_ANGLE_ASSIST_MAX_DEGREES;
         c.outerKp = OUTER_LOOP_KP;
+        c.outerKi = ENABLE_INTEGRAL_TRIM ? OUTER_LOOP_KI : 0;
+        c.maxIntegralTrim = INTEGRAL_MAX_TRIM_DEGREES;
+        c.integralResetTargetDelta = INTEGRAL_RESET_TARGET_DELTA_DEGREES;
+        c.integralPauseSeconds = INTEGRAL_PAUSE_SECONDS;
+        c.integralEncoderDisagreementDegrees = INTEGRAL_MAX_ENCODER_DISAGREEMENT_DEGREES;
         c.maxTrim = OUTER_LOOP_MAX_TRIM_DEGREES;
         c.fixedAngle = FIXED_ANGLE_DEGREES;
         c.autonomousAngle = AUTONOMOUS_HOLD_ANGLE_DEGREES;

@@ -228,7 +228,7 @@ public final class ShotTuningRecorder2026 implements AutoCloseable {
         }
         StringBuilder text = new StringBuilder("// Operator-kept tuning requests; not verified scoring data.\n")
                 .append("// Sorted by input; the latest kept sample wins an EXACT duplicate input.\n")
-                .append("// Review nearby/repeated points in samples.csv before using this calibration.\n\n")
+                .append("// Review nearby/repeated points in samples.csv before using this calibration.\n// Captures contain FINAL commanded RPM and target X/Y. Do not paste these rows over the current maps:\n// distance bonuses, picture blending and regional offsets would otherwise be applied twice.\n// samples.csv is authoritative for position-based import (including target Y).\n\n")
                 .append("public static AimPoint[] AIM_POINTS = {\n");
         for (Sample sample : aim.values()) text.append("    new AimPoint(").append(sample.robotX == 0 ? 0.0 : sample.robotX)
                 .append(", ").append(sample.targetX).append("), // volley ").append(sample.sequenceId).append('\n');

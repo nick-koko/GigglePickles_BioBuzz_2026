@@ -21,6 +21,10 @@ public final class TurretController2026Test {
         encoderFallback();
         benchCalibrationFallback();
         benchRebuildCalibration();
+        cachedDiagnostics();
+        integralCorrection();
+        negativeAngleAssist();
+        settledErrorAssist();
         System.out.println("Passed " + checks + " turret controller checks.");
     }
 
@@ -603,6 +607,158 @@ public final class TurretController2026Test {
         TurretController2026 tw=new TurretController2026(Mode.TRACKING,wrap,hw,3);tw.restore(sw);
         hw.angle=.6;tw.update(3.08);hw.angle=.9;tw.update(3.18);
         check("moving handoff accepts real 360-to-zero phase crossing",tw.isCalibrated() && !tw.isHandoffPending());
+    }
+
+    private static void settledErrorAssist() {
+        Config c=new Config();c.outerKp=.32;c.outerKi=.15;c.settledAssistEnabled=true;
+        FakeHardware h=new FakeHardware(c);TurretController2026 t=calibrated(c,h);
+        t.setIntegralMotionAllowed(true);t.setTarget(-77);h.angle=-72.5;h.phaseErrorDegrees=2.1*c.encoderRatio;
+        for(int i=1;i<=30;i++)t.update(2.1+i*.05);
+        close("default/autonomous caller does not opt in",0,t.getSettledAssistDegrees());
+        t.setAngleAssistAllowed(true);t.update(3.65);
+        check("settled assist waits for dwell",t.getSettledAssistState().equals("SETTLING"));
+        close("dwell does not add new feed delay or output",0,t.getSettledAssistDegrees());
+        for(int i=1;i<=30;i++)t.update(3.65+i*.05);
+        close("both encoders support capped negative correction",-1,t.getSettledAssistDegrees());
+        check("original2degree integral guard remains",t.getIntegralState().equals("RESET_ENCODER_DISAGREEMENT"));
+        check("assist does not accumulate integral outside trust",t.getIntegralTrimDegrees()==0);
+        c.negativeAngleAssistEnabled=true;t.update(5.2);
+        close("old angle assist does not stack",0,t.getAngleAssistDegrees());
+        h.phaseErrorDegrees=.5*c.encoderRatio;t.setTarget(30);h.angle=26;
+        for(int i=1;i<=30;i++)t.update(5.2+i*.05);
+        check("positive error receives positive bounded help",t.getSettledAssistDegrees()>.8 && t.getSettledAssistDegrees()<=1);
+        near("both sensor errors determine common correction",3.5,t.getSettledCommonErrorDegrees(),.03);
+        c.maxTrim=.25;t.update(6.75);
+        check("existing totaltrim clamp still holds",Math.abs(t.getAppliedFeedbackTrimDegrees())<=.250001);
+        c.maxTrim=8;h.angle=29;h.phaseErrorDegrees=2*c.encoderRatio;t.update(6.8);t.update(6.85);
+        close("conflicting sensor directions clear help",0,t.getSettledAssistDegrees());
+        check("conflict reason logged",t.getSettledAssistState().equals("ENCODER_DIRECTION_CONFLICT"));
+        h.angle=26;h.phaseErrorDegrees=3.2*c.encoderRatio;t.update(6.9);t.update(6.95);
+        close("larger disagreement blocks nonintegrating help",0,t.getSettledAssistDegrees());
+        check("disagreement reason logged",t.getSettledAssistState().equals("ENCODER_DISAGREEMENT"));
+        h.phaseErrorDegrees=0;
+        for(int i=1;i<=25;i++)t.update(6.95+i*.05);
+        t.setIntegralMotionAllowed(false);t.update(8.25);
+        close("motion clears helper without changing shooting permission",0,t.getSettledAssistDegrees());
+        check("motion reason",t.getSettledAssistState().equals("CHASSIS_MOTION"));
+        t.setIntegralMotionAllowed(true);c.settledAssistEnabled=false;t.update(8.3);
+        close("live disable clears helper",0,t.getSettledAssistDegrees());
+        c.settledAssistEnabled=true;
+        for(int i=1;i<=25;i++)t.update(8.3+i*.05);
+        t.update(9.8);check("stale loop blocks helper",t.getSettledAssistState().equals("CONTROL_SAMPLE_GAP"));
+        t.stop();close("Stop clears helper",0,t.getSettledAssistDegrees());
+        check("Stop reason",t.getSettledAssistState().equals("STOP"));
+        double baseline=stationaryPlant(false),assisted=stationaryPlant(true);
+        check("closed-loop bounded helper reduces simulated servo bias",assisted<baseline-.25);
+    }
+
+    private static double stationaryPlant(boolean enabled) {
+        Config c=new Config();c.outerKp=.32;c.settledAssistEnabled=enabled;
+        FakeHardware h=new FakeHardware(c);TurretController2026 t=calibrated(c,h);
+        t.setIntegralMotionAllowed(true);t.setAngleAssistAllowed(true);t.setTarget(-60);
+        h.angle=-56;h.phaseErrorDegrees=2.1*c.encoderRatio;
+        for(int i=1;i<=200;i++) {
+            t.update(2.1+i*.05);
+            double requested=t.getCommandedAngle()+t.getAppliedFeedbackTrimDegrees();
+            h.angle+=.2*(requested+4-h.angle);
+        }
+        return Math.abs(t.getTarget()-t.getMeasuredAngle());
+    }
+
+    private static void negativeAngleAssist() {
+        Config c = new Config(); c.negativeAngleAssistEnabled = true; c.outerKp = .32;
+        FakeHardware h = new FakeHardware(c); TurretController2026 t = calibrated(c,h);
+        t.setIntegralMotionAllowed(true); t.setTarget(-80); h.angle = -76;
+        for(int i=1;i<=30;i++) t.update(2.1+i*.05);
+        close("autonomous/default caller does not opt in",0,t.getAngleAssistDegrees());
+        t.setAngleAssistAllowed(true);
+        for(int i=1;i<=20;i++) t.update(3.6+i*.05);
+        near("negative residual gets modest corrective trim",-.75,t.getAngleAssistDegrees(),.02);
+        check("assist moves output toward target without changing target",t.getAppliedFeedbackTrimDegrees() < -1.9 && t.getTarget()==-80);
+        h.angle=-60; for(int i=1;i<=20;i++)t.update(4.6+i*.05);
+        close("assist respects one-degree cap",-1,t.getAngleAssistDegrees());
+        c.maxTrim=.5; t.update(5.65);
+        check("existing total trim limit still holds",Math.abs(t.getAppliedFeedbackTrimDegrees())<=.500001);
+        c.maxTrim=8; h.angle=-84;
+        for(int i=1;i<=20;i++) t.update(5.65+i*.05);
+        close("opposite calibration error does not receive fixed offset",0,t.getAngleAssistDegrees());
+        h.angle=-76; t.update(6.7);t.update(6.75);
+        check("assist gradually ramps",t.getAngleAssistDegrees()<0 && t.getAngleAssistDegrees()>=-.100001);
+        c.negativeAngleAssistEnabled=false;t.update(6.8);
+        close("Panels disable removes trial immediately",0,t.getAngleAssistDegrees());
+        c.negativeAngleAssistEnabled=true;t.setTarget(-60);h.angle=-56;
+        for(int i=1;i<=20;i++)t.update(6.8+i*.05);
+        near("angle fade is half strength at minus60",-.375,t.getAngleAssistDegrees(),.02);
+        t.setIntegralMotionAllowed(false);t.update(7.85);
+        close("moving chassis removes trial without blocking volley",0,t.getAngleAssistDegrees());
+        t.setIntegralMotionAllowed(true);t.setTarget(0);h.angle=4;
+        for(int i=1;i<=20;i++)t.update(7.85+i*.05);
+        close("center unchanged",0,t.getAngleAssistDegrees());
+        t.setTarget(-80);h.angle=-76;
+        for(int i=1;i<=20;i++)t.update(8.85+i*.05);
+        h.phaseErrorDegrees=5*c.encoderRatio;t.update(9.9);
+        close("encoder disagreement disables assist",0,t.getAngleAssistDegrees());
+        t.stop();close("Stop clears trial",0,t.getAngleAssistDegrees());
+    }
+
+    private static void integralCorrection() {
+        Config c = new Config();c.outerKp=.33;c.outerKi=.15;c.maxIntegralTrim=4;
+        FakeHardware h = new FakeHardware(c);TurretController2026 t=calibrated(c,h);
+        t.setIntegralMotionAllowed(true);t.setTarget(4);
+        for(int i=1;i<=30;i++)t.update(2.1+i*.05);
+        check("steady bias builds bounded integral",t.getIntegralTrimDegrees()>.5 && t.getIntegralTrimDegrees()<=4);
+        double learned=t.getIntegralTrimDegrees();
+        t.setIntegralMotionAllowed(false);t.update(3.65);
+        close("brief chassis motion retains integral",learned,t.getIntegralTrimDegrees());
+        check("brief motion reason recorded",t.getIntegralState().equals("PAUSED_CHASSIS_MOTION"));
+        t.setIntegralMotionAllowed(true);t.update(3.7);
+        check("accumulation resumes after brief motion",t.getIntegralTrimDegrees()>learned);
+        t.setIntegralMotionAllowed(false);t.update(3.75);t.update(3.85);t.update(3.95);t.update(4.06);
+        close("sustained chassis motion clears integral",0,t.getIntegralTrimDegrees());
+        check("reset reason retained",t.getIntegralResetReason().equals("SUSTAINED_CHASSIS_MOTION"));
+        t.setIntegralMotionAllowed(true);
+        for(int i=1;i<=300;i++)t.update(4.06+i*.05);
+        close("persistent bias reaches integral cap",4,t.getIntegralTrimDegrees());
+        t.setTarget(40);t.update(19.11);
+        close("large target change resets integral",0,t.getIntegralTrimDegrees());
+        check("target jump has explicit reset reason",t.getIntegralResetReason().equals("TARGET_JUMP"));
+        for(int i=1;i<=30;i++)t.update(19.11+i*.05);
+        close("saturated trim does not wind up integral",0,t.getIntegralTrimDegrees());
+        t.setTarget(4);for(int i=1;i<=30;i++)t.update(20.61+i*.05);
+        check("integral can restart at new stable target",t.getIntegralTrimDegrees()>0);
+        c.outerKi=0;t.update(22.16);close("live disable removes integral",0,t.getIntegralTrimDegrees());
+        check("test exercised actual correction",learned>0);
+    }
+
+    private static void cachedDiagnostics() {
+        Config c = new Config();
+        c.outerKp = .33; c.maxTrim = 8;
+        FakeHardware h = new FakeHardware(c);
+        TurretController2026 t = calibrated(c, h);
+        check("startup summary contains analog/reference/mapping",t.getCalibrationSummary().contains("settled_analog_phase_deg=")
+                && t.getCalibrationSummary().contains("quad_reference_deg=")
+                && t.getCalibrationSummary().contains("resolved_center_deg=")
+                && t.getCalibrationSummary().contains("learned_servo_zero_deg="));
+        t.setTarget(10); t.update(5);
+        close("cached feedback trim", 3.3, t.getAppliedFeedbackTrimDegrees());
+        close("cached controller error", 10, t.getFeedbackErrorDegrees());
+        t.setTarget(20);
+        close("later request does not rewrite sampled error", 10, t.getFeedbackErrorDegrees());
+        check("small trim not limited", !t.isFeedbackTrimLimited());
+        t.setTarget(80); t.update(5.1);
+        close("feedback cap is cached", 8, t.getAppliedFeedbackTrimDegrees());
+        check("trim cap visible", t.isFeedbackTrimLimited());
+        h.phaseErrorDegrees = 3.6;
+        t.update(5.2);
+        close("modulo encoder disagreement in turret degrees", 2, t.getEncoderDisagreementDegrees());
+        close("signed analog-minus-quad error retained",2,t.getSignedEncoderDisagreementDegrees());
+        double voltage = h.absoluteVoltage();
+        h.encodersForbidden = true;
+        close("raw voltage getter uses cached sample", voltage, t.getRawVoltage());
+        close("disagreement getter does not read hardware", 2, t.getEncoderDisagreementDegrees());
+        t.getRawDegrees(); t.getCachedEncoderTicks(); t.getLeftPosition(); t.getRightPosition();
+        t.getAppliedFeedbackTrimDegrees(); t.isFeedbackTrimLimited();
+        check("diagnostic getters remain read only", true);
     }
 
     private static final class FakeHardware implements TurretController2026.Hardware {

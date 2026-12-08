@@ -1,0 +1,9 @@
+# Latest practice follow-up
+
+Latest downloaded log31 is byte-identical to log30 (SHA256 prefixd9883a22db50d5e9),17feeding sequences plus2prep cancellations. Operator observed15physicalvolleys; do not assign individual notes to IDs without mapping. No new pose-specific map changes were made from these ambiguous notes. Existing approved corrections remain.
+
+Latest log30/31 trial: FEEDING_VOLTAGE_COMP_FILTER_TAU_SEC=0.15 replaces0.5 only while shotFeeding AND recovery assist selected (TeleOp opt-in). Idle/legacy/autonomous without selected recovery retain0.5. Existing gain cap1.10 and RPM targets/PID/assist powers unchanged. Responds faster to sustained battery sag and recovery; not measured scoring proof. Raw and filtered voltage already logged, scalar configuration exposes setting.8 voltage-response and6061 shooter checks pass. Set feeding tau0.5 to rollback.
+
+Latest log30/31: MIDDLE_HIGH_CLEAR_CONFIRM_SECONDS=0.10 (previous0.05) rejects longer upper-beam holes before a fresh second-position edge can rearm. Timed overlap still requires arrival evidence. A directly observed first shooter ball seeds one entry credit when its entry pulse was missed, without double crediting a pending pulse. Preserve legitimate fresh-rearmed upper-pair evidence and missing-top/lower-stack recovery; fixed-sensor replay must not be called physical count proof.150 counting checks pass. Latest replay start counts incl prep cancellations:4,3,3,4,3,4,4,2,4,4,2,4,3,1,3,4,4,1,1. Operator15 observations do not align uniquely with17fed log sequences, so no claim every physical count is resolved.
+
+Final settings: tuningOFF; mapped/default shooting intake0.4 transfer0.4 feeder0.3; one-ball0.6; fixed heldRPM and committed feed unchanged. No globalRPM/P/boost increase. Voltage response is a bounded software trial to test against fresh-battery practice. Compilation plus8voltage,6061shooter,150counting,201shotcontrol,14settling,171logging and7visualizer checks passed.

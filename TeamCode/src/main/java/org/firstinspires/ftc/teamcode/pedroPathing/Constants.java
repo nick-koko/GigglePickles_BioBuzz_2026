@@ -18,6 +18,14 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 public class Constants {
 
+    // Full driving/shooting footprint INCLUDING the intake, not wheelbase or odometry offsets.
+    public static final double ROBOT_FOOTPRINT_LENGTH_INCHES = 17.5;
+    public static final double ROBOT_FOOTPRINT_WIDTH_INCHES = 12.75;
+    // Physical pivot relative to the Pedro wheelbase-center pose; independent of footprint size.
+    public static final double TURRET_PIVOT_FORWARD_OF_WHEELBASE_CENTER_INCHES = 1.5;
+    public static final double TURRET_PIVOT_FROM_BACK_INCHES = 8.25;
+    public static final double TURRET_PIVOT_LEFT_OF_CENTER_INCHES = 0.0;
+
     /* public static FollowerConstants followerConstants = new FollowerConstants()
             .mass(12.106)
             .forwardZeroPowerAcceleration(-30.5)

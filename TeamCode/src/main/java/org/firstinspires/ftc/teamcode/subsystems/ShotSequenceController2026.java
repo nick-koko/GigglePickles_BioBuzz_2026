@@ -23,13 +23,13 @@ public final class ShotSequenceController2026 {
     public static double GATE_OPEN_DELAY_SECONDS = 0.1;
     public static boolean ENABLE_TIMED_BOOST = true;
     public static double BOOST_DELAY_SECONDS = 0.04;
-    public static double BOOST_DURATION_SECONDS = 0.50;
+    public static double BOOST_DURATION_SECONDS = 0.65; // Previously 0.50; support the late-volley RPM dips.
     public static double BOOST_MINIMUM_POWER = 0.75;
     public static boolean BOOST_BYPASSES_SLEW = true;
     // Nov 23 candidate: voltage-scaled ramp with an overspeed taper.
     public static boolean ENABLE_RAMPED_BOOST = true;
     public static double BOOST_START_POWER = 0.80;
-    public static double BOOST_END_POWER = 0.82; // Previously 0.90, 0.88, 0.87, then 0.85; slightly soften the late boost ramp.
+    public static double BOOST_END_POWER = 0.78; // Previously 0.82; soften the longer boost's ending power.
     public static boolean ENABLE_BOOST_VOLTAGE_SCALING = true;
     public static double BOOST_NOMINAL_V = 12.5;
     public static double BOOST_OVERSPEED_TAPER_RPM = 100.0;
@@ -100,6 +100,12 @@ public final class ShotSequenceController2026 {
 
     /** Capture the selected TeleOp feed settings only when a new volley starts. */
     public void update(boolean shootRequested, IntakeWithSensorsSubsystem2026.ShotFeedPowers feedPowers) {
+        update(shootRequested, feedPowers, GATE_OPEN_DELAY_SECONDS);
+    }
+
+    /** Per-caller gate delay is captured with the feed profile; autonomous defaults are unchanged. */
+    public void update(boolean shootRequested, IntakeWithSensorsSubsystem2026.ShotFeedPowers feedPowers,
+                       double gateOpenDelaySeconds) {
         startedThisUpdate = false;
         completedThisUpdate = false;
 
@@ -111,7 +117,7 @@ public final class ShotSequenceController2026 {
         previousShootRequest = shootRequested;
 
         if (!active && risingEdge && !requireTriggerRelease) {
-            startSequence(feedPowers);
+            startSequence(feedPowers, gateOpenDelaySeconds);
         }
 
         updateActiveSequence(shootRequested);
@@ -129,7 +135,7 @@ public final class ShotSequenceController2026 {
         startedThisUpdate = false;
         completedThisUpdate = false;
         if (!active) {
-            startSequence(feedPowers);
+            startSequence(feedPowers, GATE_OPEN_DELAY_SECONDS);
         }
     }
 
@@ -234,9 +240,14 @@ public final class ShotSequenceController2026 {
         stopSequenceOutputs();
     }
 
-    private void startSequence(IntakeWithSensorsSubsystem2026.ShotFeedPowers feedPowers) {
+    private void startSequence(IntakeWithSensorsSubsystem2026.ShotFeedPowers feedPowers, double gateOpenDelaySeconds) {
         validateConfiguration();
+<<<<<<< Updated upstream
         autonomousGatePrepared = false; // Keep the intake's existing open-command timestamp.
+=======
+        if (!Double.isFinite(gateOpenDelaySeconds) || gateOpenDelaySeconds < 0)
+            throw new IllegalArgumentException("Shot gate delay must be finite and nonnegative");
+>>>>>>> Stashed changes
         activeFeedPowers = feedPowers;
         activeShotPassLimitEnabled = USE_SHOT_PASS_LIMIT;
         detectedShotPasses = 0;
@@ -247,7 +258,7 @@ public final class ShotSequenceController2026 {
         startBeamMask = IntakeWithSensorsSubsystem2026.INSTANCE.getCachedBeamMask();
         endReason = "";
         activeFeedSeconds = Math.max(0.0, FEED_SECONDS);
-        activeGateOpenDelaySeconds = Math.max(0.0, GATE_OPEN_DELAY_SECONDS);
+        activeGateOpenDelaySeconds = gateOpenDelaySeconds;
         activeBoostEnabled = ENABLE_TIMED_BOOST;
         activeBoostDelaySeconds = Math.max(0.0, BOOST_DELAY_SECONDS);
         activeBoostDurationSeconds = Math.max(0.0, BOOST_DURATION_SECONDS);

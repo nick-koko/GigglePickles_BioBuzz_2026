@@ -22,6 +22,12 @@ public final class ShotTable2026Test {
     private static final double[] powers = new double[3], velocities = new double[3];
 
     public static void main(String[] args) throws Exception {
+        Pickles2026Teleop.ENABLE_FIRST_BALL_SETTLE=false;
+        ShotTable.ENABLE_SIDE_RPM_CURVES=false; // Synthetic shared-map fixtures; side selection has its own integration suite.
+        ShotTable.TUNING_MODE=false;ShotTable.TUNING_FOLLOW_CALCULATED=false;
+        ShotTable.ADDITIONAL_RPM_BONUS = 0;
+        ShotTable.DISTANCE_RPM_BONUS = 0; // Synthetic tests isolate base interpolation; bonus has boundary checks.
+        org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.ENFORCE_VISUAL_INTERIOR = false;
         // Existing synthetic X-map cases are independent of the production position calibration.
         org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.ENABLED = false;
         calculate = Pickles2026Teleop.class.getDeclaredMethod("calculateShotSettings", Pose.class);
@@ -37,7 +43,11 @@ public final class ShotTable2026Test {
         fixedAutonomousPreload();
         chassisMotionGate();
         waitingForShotPermission();
+        boolean rpmGate = Pickles2026Teleop.ENABLE_SHOOT_RPM_READY_GATE;
+        Pickles2026Teleop.ENABLE_SHOOT_RPM_READY_GATE = false;
         committedTeleopVolley();
+        Pickles2026Teleop.ENABLE_SHOOT_RPM_READY_GATE = rpmGate;
+        rpmReadyGate();
         System.out.println("Passed " + checks + " unified shot-table and feed integration checks.");
     }
 
@@ -138,6 +148,8 @@ public final class ShotTable2026Test {
         Object tuning = shot(50,20);
         close("manual tuning target is exact without trim", 3450, value(tuning,"rpm"));
         close("manual tuning aim is exact", 56, value(tuning,"aimX"));
+        close("tuning retains automatic RPM reference", ShotTable.lookupDistance(distance).flywheelRpm, value(tuning,"automaticMapRpm"));
+        close("tuning retains automatic aim reference", ShotTable.lookupAimX(50,20).targetX, value(tuning,"automaticMapAimX"));
         close("manual tuning has no hidden motion correction", 0, (Double)motion.invoke(null,new Pose(50,20,0),tuning,0.0,10.0));
         close("autonomous regression ignores TeleOp tuning",autonomousBefore,Pickles2026Teleop.regressionFlywheelRpm(50,20));
         ShotTable.TUNING_MODE = false;
@@ -161,6 +173,7 @@ public final class ShotTable2026Test {
         ShotFeedPowers initial = new ShotFeedPowers(.3,.25,.4), changed = new ShotFeedPowers(.6,.55,.7);
         sequence.update(true, initial);
         check("mapped volley waits for gate",sequence.isWaitingForGate());
+        close("default caller retains shared gate delay", ShotSequenceController2026.GATE_OPEN_DELAY_SECONDS, sequence.getActiveGateOpenDelaySeconds());
         intake.periodic();
         close("gate preparation stops feeder",0,velocities[2]);
         put(intake,"shotGateCommandNanos",System.nanoTime()-200_000_000L);
@@ -219,6 +232,9 @@ public final class ShotTable2026Test {
             close("count " + count + " retains mapped feeder", mapped.feeder, selected.feeder);
         }
         setTrackedCount(1);
+        ShotTable.ENABLE_SINGLE_BALL_FEEDER_OVERRIDE=false;
+        close("untrusted count cannot change feeder",mapped.feeder,((ShotFeedPowers)select.invoke(teleop,settings)).feeder);
+        ShotTable.ENABLE_SINGLE_BALL_FEEDER_OVERRIDE=true; // Explicit opt-in preserves the legacy mode.
         ShotFeedPowers single = (ShotFeedPowers) select.invoke(teleop, settings);
         close("single ball selects faster feeder", .6, single.feeder);
         close("single ball retains intake", mapped.intake, single.intake);
@@ -247,6 +263,7 @@ public final class ShotTable2026Test {
         ShotTable.SINGLE_BALL_FEEDER_POWER = Double.NaN;
         rejects("invalid single-ball power fails validation", ShotTable::validateConfiguration);
         ShotTable.SINGLE_BALL_FEEDER_POWER = .6;
+        ShotTable.ENABLE_SINGLE_BALL_FEEDER_OVERRIDE=false;
         intake.stopAll();
     }
 
@@ -359,6 +376,9 @@ public final class ShotTable2026Test {
     }
 
     private static void chassisMotionGate() throws Exception {
+        double priorTranslation = Pickles2026Teleop.MAX_SHOOT_TRANSLATION_IPS;
+        double priorRotation = Pickles2026Teleop.MAX_SHOOT_ROTATION_DEGREES_PER_SECOND;
+        double priorSettle = Pickles2026Teleop.SHOOT_MOTION_SETTLE_SECONDS;
         Pickles2026Teleop teleop = new Pickles2026Teleop();
         Method gate = Pickles2026Teleop.class.getDeclaredMethod("shootingMotionAllowsFeed",
                 double.class, double.class, double.class, long.class);
@@ -398,7 +418,13 @@ public final class ShotTable2026Test {
         }
         check("invalid motion limit fails Init", rejected);
         check("invalid live limit blocks feed", !(boolean)gate.invoke(teleop, 0., 0., 0., 2_000_000_000L));
-        Pickles2026Teleop.MAX_SHOOT_TRANSLATION_IPS = 3;
+        Pickles2026Teleop.MAX_SHOOT_TRANSLATION_IPS = priorTranslation;
+        Pickles2026Teleop.MAX_SHOOT_ROTATION_DEGREES_PER_SECOND = priorRotation;
+        Pickles2026Teleop.SHOOT_MOTION_SETTLE_SECONDS = priorSettle;
+        check("new motion profile allows first within-limit sample", (boolean)gate.invoke(teleop, 12., 0., Math.toRadians(15), 3_000_000_000L));
+        check("new motion profile still blocks fast travel", !(boolean)gate.invoke(teleop, 12.1, 0., 0., 3_010_000_000L));
+        check("new motion profile still blocks fast yaw", !(boolean)gate.invoke(teleop, 0., 0., Math.toRadians(15.1), 3_020_000_000L));
+        check("slowing below limits needs no extra settle", (boolean)gate.invoke(teleop, 5., 0., 0., 3_030_000_000L));
     }
 
     private static void waitingForShotPermission() throws Exception {
@@ -445,6 +471,11 @@ public final class ShotTable2026Test {
         close("blocked initial RT keeps gate closed",IntakeWithSensorsSubsystem2026.GATE_CLOSED_POSITION,gatePosition);
         permission.invoke(teleop,true,true,false,feed);intake.periodic();
         check("initial permission begins gate preparation",shots.isWaitingForGate());
+        close("actual TeleOp uses shorter gate delay", .05, shots.getActiveGateOpenDelaySeconds());
+        Pickles2026Teleop.SHOOT_GATE_OPEN_DELAY_SECONDS=.08;
+        permission.invoke(teleop,true,true,false,feed);
+        close("active gate delay ignores live edit", .05, shots.getActiveGateOpenDelaySeconds());
+        Pickles2026Teleop.SHOOT_GATE_OPEN_DELAY_SECONDS=.05;
         permission.invoke(teleop,false,true,false,feed);intake.periodic();
         check("lost permission during preparation still cancels",!shots.isActive() && intake.isWaitingForShotPermission());
 
@@ -453,6 +484,7 @@ public final class ShotTable2026Test {
         permission.invoke(teleop,true,true,false,feed);intake.periodic();
         check("feeding commits after initial permission",shots.isActive() && shots.getFeedStartNanos()!=0 && intake.isFeedingToShooter());
         long began=shots.getFeedStartNanos();int count=shots.getSequenceCount();
+        Pickles2026Teleop.ENABLE_FIRST_BALL_SETTLE=true; // Active feeding must bypass the new entry gate.
         check("spatial permission loss cannot interrupt committed feed",(boolean)permission.invoke(teleop,false,true,false,feed));
         intake.periodic();
         check("motion range or aim loss preserves original sequence",shots.isActive() && shots.getFeedStartNanos()==began && shots.getSequenceCount()==count);
@@ -469,6 +501,7 @@ public final class ShotTable2026Test {
         check("held RT waits for next permission after completion",intake.isWaitingForShotPermission());
         permission.invoke(teleop,false,true,false,feed);
         check("held RT cannot restart while conditions remain blocked",!shots.isActive());
+        Pickles2026Teleop.ENABLE_FIRST_BALL_SETTLE=false;
         permission.invoke(teleop,true,true,false,feed);intake.periodic();
         check("approved held RT restarts when permission returns",shots.isActive() && shots.getSequenceCount()==count+1);
         put(intake,"shotGateCommandNanos",System.nanoTime()-200_000_000L);
@@ -486,6 +519,88 @@ public final class ShotTable2026Test {
         close("reverse closes committed gate",IntakeWithSensorsSubsystem2026.GATE_CLOSED_POSITION,gatePosition);
         check("reverse motors retain priority",velocities[0]<0 && velocities[1]<0 && velocities[2]<0);
         intake.setJamReversing(false);shots.reset();intake.stopAll();
+    }
+
+    private static void rpmReadyGate() throws Exception {
+        check("RPM gate enabled for practice", Pickles2026Teleop.ENABLE_SHOOT_RPM_READY_GATE);
+        Pickles2026Teleop teleop = new Pickles2026Teleop();
+        Method gate = Pickles2026Teleop.class.getDeclaredMethod("shootingRpmAllowsFeed", long.class);
+        gate.setAccessible(true);
+        org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem2026 shooter =
+                org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem2026.INSTANCE;
+        shooter.stop();
+        check("stopped shooter blocks initial feed", !(Boolean)gate.invoke(teleop,1_000_000_000L));
+        shooter.spinUp(3000);
+        put(shooter,"lastMeasuredFlywheelRpm",3000.0);put(shooter,"lastTimestampNanos",1_000_000_000L);
+        check("first good sample starts dwell", !(Boolean)gate.invoke(teleop,1_000_000_000L));
+        check("frozen sample cannot satisfy dwell", !(Boolean)gate.invoke(teleop,1_110_000_000L));
+        put(shooter,"lastTimestampNanos",1_025_000_000L);
+        check("short dwell still waits", !(Boolean)gate.invoke(teleop,1_025_000_000L));
+        put(shooter,"lastTimestampNanos",1_110_000_000L);
+        check("fresh stable RPM permits feed", (Boolean)gate.invoke(teleop,1_110_000_000L));
+        put(shooter,"lastMeasuredFlywheelRpm",3110.0);put(shooter,"lastTimestampNanos",1_120_000_000L);
+        check("overspeed resets readiness", !(Boolean)gate.invoke(teleop,1_120_000_000L));
+        put(shooter,"lastMeasuredFlywheelRpm",3000.0);
+        check("stale sample blocks", !(Boolean)gate.invoke(teleop,1_500_000_000L));
+        put(shooter,"lastMeasuredFlywheelRpm",Double.NaN);put(shooter,"lastTimestampNanos",1_510_000_000L);
+        check("invalid RPM blocks", !(Boolean)gate.invoke(teleop,1_510_000_000L));
+
+        ShotSequenceController2026 shots = (ShotSequenceController2026)get(teleop,"shotSequence");
+        Method permission = Pickles2026Teleop.class.getDeclaredMethod("updateShotPermission",
+                boolean.class,boolean.class,boolean.class,ShotFeedPowers.class);permission.setAccessible(true);
+        ShotFeedPowers feed = new ShotFeedPowers(.4,.5,.3);shots.reset();intake.stopAll();
+        permission.invoke(teleop,true,true,false,feed);intake.periodic();
+        check("held RT waits on bad RPM", !shots.isActive() && intake.isWaitingForShotPermission());
+        long now = System.nanoTime();
+        put(shooter,"lastMeasuredFlywheelRpm",3000.0);put(shooter,"lastTimestampNanos",now);
+        put(teleop,"rpmReadySinceNanos",now-120_000_000L);put(teleop,"rpmReadyPreviousSampleNanos",now-60_000_000L);
+        permission.invoke(teleop,true,true,false,feed);intake.periodic();
+        check("same held RT starts when RPM returns", shots.isWaitingForGate());
+        put(shooter,"lastMeasuredFlywheelRpm",3110.0);
+        permission.invoke(teleop,true,true,false,feed);intake.periodic();
+        check("preparation retains RPM within wider band",shots.isWaitingForGate());
+        put(shooter,"lastMeasuredFlywheelRpm",3130.0);
+        permission.invoke(teleop,true,true,false,feed);intake.periodic();
+        check("preparation cancels outside wider band",!shots.isActive());
+        check("preparation cancellation logs reason",get(teleop,"rpmGateReason").equals("PREPARATION_OUTSIDE_RPM_BAND"));
+        put(shooter,"lastMeasuredFlywheelRpm",3110.0);
+        permission.invoke(teleop,true,true,false,feed);
+        check("cancelled preparation cannot reenter on retention band",!shots.isActive());
+        now=System.nanoTime();
+        put(shooter,"lastMeasuredFlywheelRpm",3000.0);put(shooter,"lastTimestampNanos",now);
+        put(teleop,"rpmReadySinceNanos",now-120_000_000L);put(teleop,"rpmReadyPreviousSampleNanos",now-60_000_000L);
+        permission.invoke(teleop,true,true,false,feed);intake.periodic();
+        put(intake,"shotGateCommandNanos",System.nanoTime()-200_000_000L);
+        permission.invoke(teleop,true,true,false,feed);intake.periodic();
+        check("ready initial feed commits", shots.getFeedStartNanos()!=0 && intake.isFeedingToShooter());
+        Method updateHeld = Pickles2026Teleop.class.getDeclaredMethod("updateShooterForCurrentVolley",double.class);
+        updateHeld.setAccessible(true);
+        updateHeld.invoke(teleop,3300.0);
+        close("pose/compensation changes cannot retarget active feed",3000,shooter.getTargetFlywheelRpm());
+        check("hold is logged as active",(Boolean)get(teleop,"shotRpmHeld"));
+        put(shooter,"lastMeasuredFlywheelRpm",2700.0);
+        permission.invoke(teleop,true,true,false,feed);intake.periodic();
+        check("RPM dip cannot cancel committed volley", shots.isActive() && intake.isFeedingToShooter());
+        updateHeld.invoke(teleop,3400.0);
+        close("readiness reset cannot clear active RPM hold",3000,shooter.getTargetFlywheelRpm());
+        permission.invoke(teleop,true,true,true,feed);intake.periodic();
+        check("X still cancels despite committed RPM policy", !shots.isActive());
+        updateHeld.invoke(teleop,3200.0);
+        close("cancel releases held RPM back to map",3200,shooter.getTargetFlywheelRpm());
+        Pickles2026Teleop.ENABLE_SHOOT_RPM_READY_GATE=false;
+        permission.invoke(teleop,true,true,false,feed);intake.periodic();
+        updateHeld.invoke(teleop,3150.0);
+        close("preparation keeps live RPM",3150,shooter.getTargetFlywheelRpm());
+        put(intake,"shotGateCommandNanos",System.nanoTime()-200_000_000L);
+        permission.invoke(teleop,true,true,false,feed);intake.periodic();
+        updateHeld.invoke(teleop,3500.0);
+        close("next volley captures its own feed-start target",3150,shooter.getTargetFlywheelRpm());
+        put(shots,"feedStartNanos",System.nanoTime()-2_000_000_000L);
+        permission.invoke(teleop,true,true,false,feed);
+        updateHeld.invoke(teleop,3250.0);
+        close("normal completion releases RPM hold",3250,shooter.getTargetFlywheelRpm());
+        Pickles2026Teleop.ENABLE_SHOOT_RPM_READY_GATE=true;
+        shots.reset();intake.stopAll();shooter.stop();
     }
 
     private static void setTrackedCount(int count) throws Exception {
