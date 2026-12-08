@@ -60,7 +60,7 @@ public final class TurretSubsystem2026 implements Subsystem {
     public static double STARTUP_ANALOG_SPREAD_DEGREES = 2.0;
     public static double HANDOFF_ANALOG_TOLERANCE_DEGREES = 5.0;
     public static double HANDOFF_CONFIRM_SECONDS = 0.15;
-    public static double READY_TOLERANCE_DEGREES = 4.0;
+    public static double READY_TOLERANCE_DEGREES = 8.0;
     public static double READY_SPEED_DEGREES_PER_SECOND = 15.0;
     public static int READY_LOOPS_REQUIRED = 3;
 

@@ -17,6 +17,7 @@ public final class AutonomousDeparture2026Test {
         shots.reset();
         rpm.reset(3100, true);
         rpm.start(3100, false, null, true);
+        preopenAndReadiness();
         int[] completions = {0};
         Command first = coordinator.shoot(.8, () -> {
             rpm.finishFirstVolley();
@@ -99,6 +100,58 @@ public final class AutonomousDeparture2026Test {
             check("invalid departure rejected", failed);
         }
         System.out.println("Passed " + checks + " autonomous departure/feed integration checks.");
+    }
+
+    private static void preopenAndReadiness() throws Exception {
+        coordinator.prepareGateDuringInit();
+        shots.update();
+        check("Init preopens without feeding or starting a volley", shots.getPhase().equals("AUTON_GATE_PREOPEN")
+                && !shots.isActive() && shots.getSequenceCount() == 0
+                && !IntakeWithSensorsSubsystem2026.INSTANCE.isFeedingToShooter());
+        Field gate = IntakeWithSensorsSubsystem2026.class.getDeclaredField("shotGateCommandNanos");
+        gate.setAccessible(true);
+        long preopened = System.nanoTime() - 200_000_000L;
+        gate.setLong(IntakeWithSensorsSubsystem2026.INSTANCE, preopened);
+        boolean[] ready = {false}; int[] begun = {0}, accepted = {0};
+        Command shot = coordinator.shoot(.8, () -> {}, () -> ready[0], () -> begun[0]++, () -> accepted[0]++);
+        shot.start();
+        check("not-ready turret cannot request a volley", !shots.isActive() && begun[0] == 1 && accepted[0] == 0);
+        shots.update();
+        check("readiness wait preserves earlier gate command", gate.getLong(IntakeWithSensorsSubsystem2026.INSTANCE) == preopened);
+        ready[0] = true;
+        shot.update();
+        check("one ready update starts feeding without another gate delay", shots.isActive()
+                && !shots.isWaitingForGate() && shots.getFeedStartNanos() != 0 && accepted[0] == 1);
+        check("logged gate timestamp is the actual earlier command", shots.getGateOpenCommandNanos() == preopened);
+        shot.update();
+        check("readiness and request callbacks run once", begun[0] == 1 && accepted[0] == 1 && shots.getSequenceCount() == 1);
+        shot.stop(true);
+        check("interrupting shot closes preopen and feed", !shots.isActive()
+                && !IntakeWithSensorsSubsystem2026.INSTANCE.isPreparingShotGate()
+                && !IntakeWithSensorsSubsystem2026.INSTANCE.isFeedingToShooter());
+
+        coordinator.setGatePreparationAllowed(true);
+        coordinator.updateGatePreparation(0, 0, 0); shots.update();
+        check("stationary arrival preopens", IntakeWithSensorsSubsystem2026.INSTANCE.isPreparingShotGate());
+        gate.setLong(IntakeWithSensorsSubsystem2026.INSTANCE, preopened);
+        coordinator.updateGatePreparation(3, 0, 0); shots.update();
+        check("moving closes gate and invalidates earlier timestamp", !IntakeWithSensorsSubsystem2026.INSTANCE.isPreparingShotGate()
+                && gate.getLong(IntakeWithSensorsSubsystem2026.INSTANCE) == 0);
+        coordinator.updateGatePreparation(0, 0, 11);
+        check("rotation also prevents preopening", !IntakeWithSensorsSubsystem2026.INSTANCE.isPreparingShotGate());
+        coordinator.updateGatePreparation(Double.NaN, 0, 0);
+        check("invalid velocity cannot preopen", !IntakeWithSensorsSubsystem2026.INSTANCE.isPreparingShotGate());
+        coordinator.updateGatePreparation(0, 0, 0);
+        coordinator.setGatePreparationAllowed(false); shots.update();
+        check("collection and driving disarm preopen", !IntakeWithSensorsSubsystem2026.INSTANCE.isPreparingShotGate());
+
+        coordinator.prepareGateDuringInit();
+        boolean[] blocked = {false};
+        Command waiting = coordinator.shoot(.8, () -> {}, () -> blocked[0], () -> {}, () -> {});
+        waiting.start(); waiting.stop(true); blocked[0] = true; waiting.update();
+        check("cancelled readiness wait cannot fire later", !shots.isActive()
+                && !IntakeWithSensorsSubsystem2026.INSTANCE.isPreparingShotGate());
+        coordinator.cancel(); shots.reset();
     }
 
     private static void pump(Command command) {

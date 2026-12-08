@@ -37,6 +37,7 @@ public final class ShotSequenceController2026 {
     private boolean previousShootRequest;
     private boolean requireTriggerRelease;
     private boolean active;
+    private boolean autonomousGatePrepared;
     private boolean boostActive;
     private boolean startedThisUpdate;
     private boolean completedThisUpdate;
@@ -70,6 +71,7 @@ public final class ShotSequenceController2026 {
         previousShootRequest = false;
         requireTriggerRelease = false;
         active = false;
+        autonomousGatePrepared = false;
         boostActive = false;
         startedThisUpdate = false;
         completedThisUpdate = false;
@@ -140,8 +142,22 @@ public final class ShotSequenceController2026 {
         updateActiveSequence(false);
     }
 
+    /** Autonomous only: open the gate with all feed motors stopped, before requesting a shot. */
+    public void prepareAutonomousGate(boolean prepare) {
+        if (active) return;
+        autonomousGatePrepared = prepare;
+        IntakeWithSensorsSubsystem2026.INSTANCE.setPreparingShotGate(prepare);
+    }
+
     private void updateActiveSequence(boolean shootRequestStillHeld) {
         if (!active) {
+            if (autonomousGatePrepared) {
+                IntakeWithSensorsSubsystem2026.INSTANCE.setFeedingToShooter(false);
+                IntakeWithSensorsSubsystem2026.INSTANCE.setPreparingShotGate(true);
+                ShooterSubsystem2026.INSTANCE.setShotFeeding(false);
+                ShooterSubsystem2026.INSTANCE.clearMinimumPowerOverride();
+                return;
+            }
             stopSequenceOutputs();
             return;
         }
@@ -212,6 +228,7 @@ public final class ShotSequenceController2026 {
     public void cancel() {
         if (active) endReason = "CANCELLED";
         active = false;
+        autonomousGatePrepared = false;
         boostActive = false;
         requireTriggerRelease = true;
         stopSequenceOutputs();
@@ -219,6 +236,7 @@ public final class ShotSequenceController2026 {
 
     private void startSequence(IntakeWithSensorsSubsystem2026.ShotFeedPowers feedPowers) {
         validateConfiguration();
+        autonomousGatePrepared = false; // Keep the intake's existing open-command timestamp.
         activeFeedPowers = feedPowers;
         activeShotPassLimitEnabled = USE_SHOT_PASS_LIMIT;
         detectedShotPasses = 0;
@@ -271,6 +289,7 @@ public final class ShotSequenceController2026 {
     }
 
     private void stopSequenceOutputs() {
+        autonomousGatePrepared = false;
         requestedBoostFloor = 0.0;
         ShooterSubsystem2026.INSTANCE.setShotFeeding(false);
         IntakeWithSensorsSubsystem2026.INSTANCE.setPreparingShotGate(false);
@@ -320,6 +339,7 @@ public final class ShotSequenceController2026 {
     public double getGateWaitElapsedSeconds() { return gateWaitElapsedSeconds; }
     public String getPhase() {
         if (active) return feedStartNanos == 0L ? "GATE_PREPARATION" : "FEEDING";
+        if (autonomousGatePrepared) return "AUTON_GATE_PREOPEN";
         return endReason.isEmpty() ? "IDLE" : endReason;
     }
     public String getEndReason() { return endReason; }

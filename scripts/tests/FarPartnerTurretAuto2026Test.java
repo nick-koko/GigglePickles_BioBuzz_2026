@@ -53,7 +53,7 @@ public final class FarPartnerTurretAuto2026Test {
         close("pasted transit endpoint Y",auto.throughHive().endPose().getY(),45.3394);
         heading("close flower finishes rotation by pasted progress",auto.closeFlowerFromHive().getHeadingGoal(.4093),Math.PI);
         Path aloneReturn=new CloseShootingAloneWithTurret().closeShootingFromFlower();
-        close("updated close flower return starts at Y=48.5",auto.closeShootingFromFlower().getPoint(0).getY(),48.5);
+        close("updated close flower return starts at Y=49",auto.closeShootingFromFlower().getPoint(0).getY(),49);
         for(int i=1;i<aloneReturn.getControlPoints().size();i++)sameLocation("return retains Alone controls/end",auto.closeShootingFromFlower().getControlPoints().get(i),aloneReturn.getControlPoints().get(i));
         for(double t:new double[]{0,.25,.5,.75,1})heading("return retains Alone heading interpolation",auto.closeShootingFromFlower().getHeadingGoal(t),aloneReturn.getHeadingGoal(t));
         for(double t:new double[]{0,.25,.5,.75,1})
@@ -211,18 +211,21 @@ public final class FarPartnerTurretAuto2026Test {
             check("transit has no lowering callback",((PathChain)get(auto,"closeFlowerTransitPath")).getCallbacks().isEmpty());
             var registered=(com.pedropathing.util.FiniteRunAction)approach.getCallbacks().get(0);
             var callback=(com.pedropathing.paths.callbacks.ParametricCallback)get(registered,"callback");
-            close("lowering is on path t=0.42",callback.getStartCondition(),.42);
+            close("lowering is at 42 percent distance completion",callback.getStartCondition(),.42);
             check("callback belongs to the close approach path",callback.getPathIndex()==0);
             check("building/starting the approach does not lower",writes[0]==0);
             registered.initialize();
-            follower.progress=.4093;check("servo not requested down at turn completion",!registered.isReady());
+            follower.progress=auto.closeFlowerFromHive().getPathCompletion(.4093);check("servo not requested down at turn completion",!registered.isReady());
             follower.progress=.419;check("servo not requested before configured point",!registered.isReady());
-            follower.progress=.42;follower.pose=auto.closeFlowerFromHive().getPose(.42);
+            double lo=0,hi=1;
+            for(int i=0;i<40;i++){double mid=(lo+hi)/2;if(auto.closeFlowerFromHive().getPathCompletion(mid)<.42)lo=mid;else hi=mid;}
+            double lowerT=(lo+hi)/2;
+            follower.progress=.42;follower.pose=auto.closeFlowerFromHive().getPose(lowerT);
             check("lowering becomes ready after the planned turn",registered.isReady());
-            heading("planned heading is 180 at lowering",auto.closeFlowerFromHive().getHeadingGoal(.42),Math.PI);
+            heading("planned heading is 180 at lowering",auto.closeFlowerFromHive().getHeadingGoal(lowerT),Math.PI);
             double remaining=0;Pose previous=follower.pose;
-            for(int i=1;i<=200;i++){Pose current=auto.closeFlowerFromHive().getPoint(.42+.58*i/200.);remaining+=current.distanceFrom(previous);previous=current;}
-            check("lowering leaves about 30 inches",remaining>29&&remaining<30);
+            for(int i=1;i<=200;i++){Pose current=auto.closeFlowerFromHive().getPoint(lowerT+(1-lowerT)*i/200.);remaining+=current.distanceFrom(previous);previous=current;}
+            check("lowering leaves 58 percent of curve length",Math.abs(remaining-.58*auto.closeFlowerFromHive().length())<.25);
             registered.run();registered.run();check("path callback commands the flower down once",writes[0]==1&&FlowerIntakeSubsystem2026.INSTANCE.getPosition()==FlowerIntakeSubsystem2026.Position.DOWN);
             close("testing final-shot cutoff is 28 seconds",FarWithPartnerWithTurret.LATEST_FINAL_CLOSE_SHOT_START_SECONDS,28);
             set(auto,"startPressedNanos",System.nanoTime()-27_500_000_000L);

@@ -60,11 +60,11 @@ class PedroExportTest(unittest.TestCase):
                 self.assertEqual(source.poses[source.paths['throughHive'].points[0]][:2],(46.22,128.8))
                 self.assertEqual(transit['endPoint'],{'x':55.9669,'y':45.3394})
                 near=next(line for line in pp['lines'] if line['name']=='closeFlowerFromHive')
-                self.assertEqual(near['endPoint'],{'x':13,'y':48.5})
+                self.assertEqual(near['endPoint'],{'x':12,'y':49})
                 self.assertEqual(near['heading']['piecewiseHeading']['segments'][0]['endProgress'],.4093)
                 alone=load_opmode(PEDRO_DIR/'CloseShootingAloneWithTurret.java',constants)
                 a=source.paths['closeShootingFromFlower'];b=alone.paths['closeShootingFromFlower']
-                self.assertEqual(source.poses[a.points[0]],(13,48.5,180))
+                self.assertEqual(source.poses[a.points[0]],(12,49,180))
                 self.assertEqual([source.poses[p] for p in a.points[1:]],[alone.poses[p] for p in b.points[1:]])
                 self.assertEqual([source.poses[p][2] for p in a.heading['poses']],[alone.poses[p][2] for p in b.heading['poses']])
                 if variant.decisions['closeHiveReady']:

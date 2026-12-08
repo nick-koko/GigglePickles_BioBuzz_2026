@@ -274,6 +274,8 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         IntakeWithSensorsSubsystem2026.INSTANCE.stopAll();
         FlowerIntakeSubsystem2026.INSTANCE.moveUp();
         shotSequence.reset();
+        autonomousShots.prepareGateDuringInit();
+        logging.registerConfigurationClass(AutonomousShotCoordinator2026.class);
 
         PedroComponent.follower().setStartingPose(start);
         buildPaths();
@@ -530,6 +532,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
             @Override public void start() {
                 done = false;
                 autonStage = AutonStage.CHECK_CLOSE_HIVE_UP;
+                autonomousShots.setGatePreparationAllowed(true);
                 stageStartNanos = System.nanoTime();
                 LEDControlSubsystem2026.INSTANCE.signalStageChange();
                 shootLastBallsFromFar = true;
@@ -606,16 +609,6 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 new InstantCommand(() -> FlowerIntakeSubsystem2026.INSTANCE.moveUp())));
     }
 
-    private Command waitForTurretAim() {
-        return new SequentialGroup(
-                new InstantCommand(() -> turretAimWaitStartedNanos = System.nanoTime()),
-                new WaitUntil(() -> TurretSubsystem2026.INSTANCE.canShoot()
-                        && (TurretSubsystem2026.INSTANCE.isAimAligned()
-                        || (System.nanoTime() - turretAimWaitStartedNanos) / 1e9 >= TURRET_AIM_MAX_WAIT_SECONDS)),
-                new InstantCommand(() -> logging.event("AUTON_TURRET_AIM",
-                        TurretSubsystem2026.INSTANCE.isAimAligned() ? "ALIGNED" : "TIMEOUT_FEED_ANYWAY")));
-    }
-
     private void updateTurretAim(Pose pose) {
         // Map mode shares calibrated rows, but never inherits TeleOp's manual tuning override.
         double aimX, aimY;
@@ -644,11 +637,17 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
 
     // Each sequence call supplies seconds from feed start before the next path can begin.
     private Command shoot(double departureDelayFromFeedStartSeconds) {
-        return new SequentialGroup(waitForTurretAim(), autonomousShots.shoot(departureDelayFromFeedStartSeconds));
+        return shoot(departureDelayFromFeedStartSeconds, () -> {});
     }
 
     private Command shoot(double departureDelayFromFeedStartSeconds, Runnable afterFeed) {
-        return new SequentialGroup(waitForTurretAim(), autonomousShots.shoot(departureDelayFromFeedStartSeconds, afterFeed));
+        return autonomousShots.shoot(departureDelayFromFeedStartSeconds, afterFeed,
+                () -> TurretSubsystem2026.INSTANCE.canShoot()
+                        && (TurretSubsystem2026.INSTANCE.isAimAligned()
+                        || (System.nanoTime() - turretAimWaitStartedNanos) / 1e9 >= TURRET_AIM_MAX_WAIT_SECONDS),
+                () -> turretAimWaitStartedNanos = System.nanoTime(),
+                () -> logging.event("AUTON_TURRET_AIM",
+                        TurretSubsystem2026.INSTANCE.isAimAligned() ? "ALIGNED" : "TIMEOUT_FEED_ANYWAY"));
     }
 
     private void startShooter(double fixedRpm) {
@@ -659,6 +658,10 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         return new InstantCommand(() -> {
             // This indicates command progression, not verified physical arrival.
             autonStage = stage;
+            autonomousShots.setGatePreparationAllowed(stage == AutonStage.READY
+                    || stage == AutonStage.SPIN_UP
+                    || stage == AutonStage.SHOOT_PRELOADS
+                    || stage == AutonStage.SHOOT);
             stageStartNanos = System.nanoTime();
             LEDControlSubsystem2026.INSTANCE.signalStageChange();
         });
@@ -713,6 +716,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
 
     @Override
     public void onWaitForStart() {
+        autonomousShots.prepareGateDuringInit();
         updatePlanSelections(gamepad1.dpad_left, gamepad1.dpad_right, gamepad1.dpad_up, gamepad1.dpad_down);
         if (gamepad1.x) {
             GlobalRobotData.allianceSide = GlobalRobotData.COLOR.BLUE;
@@ -775,6 +779,10 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         ShooterSubsystem2026 shooter = ShooterSubsystem2026.INSTANCE;
         startupReady.update(System.nanoTime(), shooter.getControlSampleNanos(),
                 shooter.getMeasuredFlywheelRpm(), shooter.getTargetFlywheelRpm(), shooter.isEnabled());
+        autonomousShots.updateGatePreparation(
+                PedroComponent.follower().getVelocity().getXComponent(),
+                PedroComponent.follower().getVelocity().getYComponent(),
+                Math.toDegrees(PedroComponent.follower().getPoseTracker().getAngularVelocity()));
         shotSequence.update();
         autonomousShots.update();
         telemetry.addData("Opening shooter readiness", startupReady.getResult());
@@ -833,7 +841,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         logging.stop();
         autonomousShots.cancel();
         ShooterSubsystem2026.INSTANCE.stop();
-        IntakeWithSensorsSubsystem2026.INSTANCE.stopIntake();
+        IntakeWithSensorsSubsystem2026.INSTANCE.stopAll();
         LEDControlSubsystem2026.INSTANCE.clearStagePulse();
 
 

@@ -218,6 +218,7 @@ def parse_poses(text: str, constants: Dict[str, float]) -> Dict[str, Tuple[float
 def parse_interpolator(expr: str) -> dict:
     """Interpolator.linear(a, b) / constant(p) / tangent() -> pp piecewise segment parts."""
     expr = expr.strip()
+
     m = re.fullmatch(r"Interpolator\.linear\(\s*(\w+)\s*,\s*(\w+)\s*\)", expr)
     if m:
         return {"interpolationType": "linear", "poses": (m.group(1), m.group(2))}
@@ -381,6 +382,15 @@ def expand(expr: str, src: OpModeSource, in_parallel: bool = False, depth: int =
     if depth > 40:
         raise RecursionError("Command expansion too deep")
     expr = expr.strip()
+
+    # Gate preparation overlaps this existing pause; its duration still appears in review timing.
+    settling = re.match(r"(?:this\.)?settleBeforeShot\(", expr)
+    if settling:
+        open_idx = settling.end() - 1
+        args = split_top_level(expr[open_idx + 1:matching_paren(expr, open_idx)])
+        return [Variant([], [Event("wait", eval_number(args[0], src.constants),
+                                  "gate preparation overlaps settling")])]
+
 
     # Static visualizer exports show the nominal pickup route. Runtime capacity can
     # interrupt this wrapper anywhere on that route; it does not change the geometry.

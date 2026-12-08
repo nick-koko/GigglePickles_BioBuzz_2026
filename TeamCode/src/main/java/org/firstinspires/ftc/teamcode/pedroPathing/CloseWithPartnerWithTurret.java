@@ -316,6 +316,8 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
         IntakeWithSensorsSubsystem2026.INSTANCE.stopAll();
         FlowerIntakeSubsystem2026.INSTANCE.moveUp();
         shotSequence.reset();
+        autonomousShots.prepareGateDuringInit();
+        logging.registerConfigurationClass(AutonomousShotCoordinator2026.class);
 
         PedroComponent.follower().setStartingPose(start);
         buildPaths();
@@ -588,7 +590,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
                         new FollowPath(closeShoot3FromFlowerNearPath),
                         new SequentialGroup(new Delay(0.5),
                                 new InstantCommand(() -> FlowerIntakeSubsystem2026.INSTANCE.moveUp()))),
-                new Delay(4.75),
+                settleBeforeShot(4.75),
                 enterStage(AutonStage.SHOOT),
                 shoot(0.8),
                 parkFrom(parkingPath)
@@ -609,7 +611,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
                 new InstantCommand(() -> startShooter(TRUST_SHOT_2_CLOSE_RPM)),
                 new FollowPath(closeshoot2Path),
-                new Delay(0.75),
+                settleBeforeShot(0.75),
                 enterStage(AutonStage.WAIT_FOR_PARTNER)
         );
     }
@@ -673,7 +675,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
                                                         FlowerIntakeSubsystem2026.INSTANCE.moveUp())
                                         )
                                 ),
-                                new Delay(0.75),
+                                settleBeforeShot(0.75),
                                 enterStage(AutonStage.SHOOT),
                                 shoot(0.8),
                                 parkFrom(parkingPath)
@@ -728,23 +730,25 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
         });
     }
 
-    // Each sequence call supplies seconds from feed start before the next path can begin.
+    // Gate preparation runs alongside the existing post-arrival pause.
+    private Command settleBeforeShot(double seconds) {
+        return new ParallelGroup(
+                new InstantCommand(() -> autonomousShots.setGatePreparationAllowed(true)),
+                new Delay(seconds));
+    }
+
     private Command shoot(double departureDelayFromFeedStartSeconds) {
-        return new SequentialGroup(waitForTurretAim(), autonomousShots.shoot(departureDelayFromFeedStartSeconds));
+        return shoot(departureDelayFromFeedStartSeconds, () -> {});
     }
 
     private Command shoot(double departureDelayFromFeedStartSeconds, Runnable afterFeed) {
-        return new SequentialGroup(waitForTurretAim(), autonomousShots.shoot(departureDelayFromFeedStartSeconds, afterFeed));
-    }
-
-    private Command waitForTurretAim() {
-        return new SequentialGroup(
-                new InstantCommand(() -> turretAimWaitStartedNanos = System.nanoTime()),
-                new WaitUntil(() -> TurretSubsystem2026.INSTANCE.canShoot()
+        return autonomousShots.shoot(departureDelayFromFeedStartSeconds, afterFeed,
+                () -> TurretSubsystem2026.INSTANCE.canShoot()
                         && (TurretSubsystem2026.INSTANCE.isAimAligned()
-                        || (System.nanoTime() - turretAimWaitStartedNanos) / 1e9 >= TURRET_AIM_MAX_WAIT_SECONDS)),
-                new InstantCommand(() -> logging.event("AUTON_TURRET_AIM",
-                        TurretSubsystem2026.INSTANCE.isAimAligned() ? "ALIGNED" : "TIMEOUT_FEED_ANYWAY")));
+                        || (System.nanoTime() - turretAimWaitStartedNanos) / 1e9 >= TURRET_AIM_MAX_WAIT_SECONDS),
+                () -> turretAimWaitStartedNanos = System.nanoTime(),
+                () -> logging.event("AUTON_TURRET_AIM",
+                        TurretSubsystem2026.INSTANCE.isAimAligned() ? "ALIGNED" : "TIMEOUT_FEED_ANYWAY"));
     }
 
     private void updateTurretAim(Pose pose) {
@@ -798,6 +802,11 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
         return new InstantCommand(() -> {
             // This indicates command progression, not verified physical arrival.
             autonStage = stage;
+            autonomousShots.setGatePreparationAllowed(stage == AutonStage.READY
+                    || stage == AutonStage.SPIN_UP
+                    || stage == AutonStage.SHOOT_PRELOADS
+                    || stage == AutonStage.SHOOT
+                    || stage == AutonStage.WAIT_FOR_PARTNER);
             stageStartNanos = System.nanoTime();
             LEDControlSubsystem2026.INSTANCE.signalStageChange();
         });
@@ -835,6 +844,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
 
     @Override
     public void onWaitForStart() {
+        autonomousShots.prepareGateDuringInit();
         if (gamepad1.x) {
             GlobalRobotData.allianceSide = GlobalRobotData.COLOR.BLUE;
         } else if (gamepad1.b) {
@@ -916,6 +926,10 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
         ShooterSubsystem2026 shooter = ShooterSubsystem2026.INSTANCE;
         startupReady.update(System.nanoTime(), shooter.getControlSampleNanos(),
                 shooter.getMeasuredFlywheelRpm(), shooter.getTargetFlywheelRpm(), shooter.isEnabled());
+        autonomousShots.updateGatePreparation(
+                PedroComponent.follower().getVelocity().getXComponent(),
+                PedroComponent.follower().getVelocity().getYComponent(),
+                Math.toDegrees(PedroComponent.follower().getPoseTracker().getAngularVelocity()));
         shotSequence.update();
         autonomousShots.update();
         telemetry.addData("Opening shooter readiness", startupReady.getResult());
@@ -976,7 +990,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
         logging.stop();
         autonomousShots.cancel();
         ShooterSubsystem2026.INSTANCE.stop();
-        IntakeWithSensorsSubsystem2026.INSTANCE.stopIntake();
+        IntakeWithSensorsSubsystem2026.INSTANCE.stopAll();
         LEDControlSubsystem2026.INSTANCE.clearStagePulse();
 
 

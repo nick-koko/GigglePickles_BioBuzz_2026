@@ -19,7 +19,7 @@ public final class ShotPassLimit2026Test {
         counterNoise(); install();
         ShotSequenceController2026.FEED_SECONDS = 10;
         ShotSequenceController2026.GATE_OPEN_DELAY_SECONDS = 0;
-        countedCutoff(); timedSwitchAndFallback(); gatePreparation(); autonomousCompletion();
+        countedCutoff(); timedSwitchAndFallback(); gatePreparation(); autonomousCompletion(); autonomousPreopen();
         rejects("invalid beam debounce fails configuration", () -> {
             ShotSequenceController2026.SHOT_PASS_MIN_BLOCKED_SECONDS = Double.NaN;
             ShotSequenceController2026.validateConfiguration();
@@ -137,6 +137,25 @@ public final class ShotPassLimit2026Test {
 
     private static void sample(boolean value) throws Exception {
         blocked = value; sampleTime += 20_000_000L; outputs.invoke(intake, sampleTime);
+    }
+    private static void autonomousPreopen() throws Exception {
+        ShotSequenceController2026 shots = new ShotSequenceController2026(); shots.reset();
+        intake.intakeForward();
+        shots.prepareAutonomousGate(true); shots.update(); sample(false);
+        close("autonomous preopen commands actual open position", IntakeWithSensorsSubsystem2026.GATE_OPEN_POSITION, gate);
+        check("preopen stops every feed motor even if collection was selected",
+                velocity[0] == 0 && velocity[1] == 0 && velocity[2] == 0
+                && !intake.isFeedingToShooter() && !shots.isActive());
+        long firstCommand = intake.getShotGateCommandNanos();
+        shots.update(); sample(false);
+        check("idle updates preserve actual open timestamp", firstCommand != 0 && intake.getShotGateCommandNanos() == firstCommand);
+        shots.cancel(); sample(false);
+        close("cancel closes preopened gate", IntakeWithSensorsSubsystem2026.GATE_CLOSED_POSITION, gate);
+        intake.stopIntake();
+        ShotSequenceController2026.GATE_OPEN_DELAY_SECONDS = .1;
+        shots.reset(); shots.update(true); sample(false);
+        check("normal trigger still waits for its gate preparation", shots.isWaitingForGate());
+        shots.cancel();
     }
     private static void pulse() throws Exception { sample(true); sample(true); sample(false); sample(false); }
     private static void expire(ShotSequenceController2026 shots) throws Exception {

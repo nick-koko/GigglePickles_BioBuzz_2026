@@ -114,8 +114,12 @@ public final class PerShotRpm2026Test {
             walk((Command)get(command,condition.invoke()?"trueCommand":"falseCommand"));
         }else if(command instanceof CommandGroup){
             for(Command child:((CommandGroup)command).getCommands())walk(child);
-        }else if(command instanceof InstantCommand){
+        }else if(command instanceof InstantCommand || command instanceof AutonomousShotCoordinator2026.ShotCommand){
             int before=shots.getSequenceCount();command.start();
+            if(command instanceof AutonomousShotCoordinator2026.ShotCommand && shots.getSequenceCount()==before) {
+                // This route test skips readiness waits, just as it skips driving and camera waits.
+                set(command,"ready",(java.util.function.BooleanSupplier)()->true); command.update();
+            }
             if(shots.getSequenceCount()>before){
                 observed.add(ShooterSubsystem2026.INSTANCE.getTargetFlywheelRpm());
                 // Complete feeding independently of the path departure wait, as on the robot.

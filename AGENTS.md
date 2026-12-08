@@ -20,3 +20,5 @@
 - `CloseWithPartnerWithTurret.java`: BioBuzz autonomous/pathing. Read its [file guide](doc/file-guides/CloseWithPartnerWithTurret.md) before changing the turret partner routes or strategy timing.
 - `FarWithPartnerWithTurret.java`: BioBuzz autonomous/pathing. Read its [file guide](doc/file-guides/FarWithPartnerWithTurret.md) before changing flower departures, garden interruption, or the global parking deadline.
 - `HiveUpWait2026.java` and its `HiveVisionSubsystem2026` adapter: BioBuzz vision/autonomous. Read the [hive wait guide](doc/file-guides/HiveUpWait2026.md) before changing optional vision gating, timeout clocks, or result-driven branching.
+
+- `AutonomousShotCoordinator2026.java` and autonomous gate preparation in `ShotSequenceController2026.java`: BioBuzz shooting/autonomous. Read the [shot coordinator guide](doc/file-guides/AutonomousShotCoordinator2026.md) before changing gate preopening, readiness scheduling, feed-relative departure, or asynchronous completion.
