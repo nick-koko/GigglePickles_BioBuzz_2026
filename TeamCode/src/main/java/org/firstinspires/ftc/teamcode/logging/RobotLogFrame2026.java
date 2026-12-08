@@ -24,7 +24,18 @@ public final class RobotLogFrame2026 {
             + "build_id,sequence_phase,sequence_gate_open_command_t_ms,sequence_feed_start_t_ms,"
             + "sequence_gate_delay_s,sequence_gate_wait_elapsed_s,middle_high_edge_armed,"
             + "middle_high_clear_s,upper_beams_overlap_s,ball_count_recovery_decision,ball_count_recovery_reason,"
-            + "rpm_before_moving_compensation,moving_rpm_compensation,rpm_after_moving_compensation").split(",");
+            + "rpm_before_moving_compensation,moving_rpm_compensation,rpm_after_moving_compensation,"
+            + "turret_left_command,turret_right_command,turret_raw_quad_ticks,turret_raw_analog_phase_deg,"
+            + "turret_raw_analog_voltage,turret_feedback_trim_deg,turret_trim_limited,turret_encoder_disagreement_deg,"
+            + "turret_feedback_error_deg,turret_learned_servo_zero_deg,"
+            + "turret_integral_trim_deg,shot_rpm_ready,shooter_recovery_assist_power,"
+            + "shot_rpm_gate_reason,shot_permission_reason,turret_integral_state,"
+            + "turret_integral_reset_reason,turret_integral_reset_count,turret_calibration_summary,"
+            + "turret_encoder_signed_disagreement_deg,shooter_power_request,shooter_slew_limited,shooter_active_slew_up_per_s,"
+            + "shot_rpm_held,held_shot_rpm,shooter_feeding_load_support_power,"
+            + "automatic_map_rpm,automatic_map_target_x_in,shot_tuning_mode,"
+            + "selected_intake_power,selected_transfer_power,selected_feeder_power,"
+            + "applied_intake_power,applied_transfer_power,applied_feeder_power,intake_control_mode,turret_angle_assist_deg,turret_settled_assist_deg,turret_common_error_deg,turret_settled_assist_state,gate_preopened_full,full_gate_backoff_active,full_gate_backoff_state,full_gate_backoff_elapsed_s,full_gate_backoff_command_rpm").split(",");
 
     public String session = "", opmode = "", phase = "", profile = "", stage = "", plan = "";
     public double timeMs, periodMs, previousCaptureMs;
@@ -65,6 +76,34 @@ public final class RobotLogFrame2026 {
     public double middleHighClearSeconds, upperOverlapSeconds;
     public double rpmBeforeMovingCompensation = Double.NaN, movingRpmCompensation = Double.NaN;
     public double rpmAfterMovingCompensation = Double.NaN;
+    public double turretLeftCommand = Double.NaN, turretRightCommand = Double.NaN;
+    // NaN distinguishes an unavailable encoder from a real zero count.
+    public double turretRawQuadTicks = Double.NaN, turretAnalogPhase = Double.NaN, turretAnalogVoltage = Double.NaN;
+    public boolean gatePreopenedFull, fullGateBackoffActive;
+    public String fullGateBackoffState="";
+    public double fullGateBackoffElapsed, fullGateBackoffCommandRpm;
+    public double turretSettledAssist = Double.NaN, turretCommonError = Double.NaN;
+    public String turretSettledAssistState = "";
+    public double turretAngleAssist = Double.NaN;
+    public double turretFeedbackTrim = Double.NaN, turretEncoderDisagreement = Double.NaN;
+    public Boolean turretTrimLimited;
+    public double turretFeedbackError = Double.NaN, turretLearnedServoZero = Double.NaN;
+    public double turretIntegralTrim = Double.NaN, shooterRecoveryAssistPower = Double.NaN;
+    public Boolean shotRpmReady;
+    public String shotRpmGateReason = "", shotPermissionReason = "", turretIntegralState = "";
+    public String turretIntegralResetReason = "", turretCalibrationSummary = "";
+    public int turretIntegralResetCount;
+    public double turretSignedEncoderDisagreement = Double.NaN, shooterPowerRequest = Double.NaN;
+    public double shooterActiveSlewUp = Double.NaN;
+    public Boolean shooterSlewLimited;
+    public boolean shotRpmHeld;
+    public double heldShotRpm = Double.NaN, shooterFeedingLoadSupportPower = Double.NaN;
+
+    public double automaticMapRpm = Double.NaN, automaticMapAimX = Double.NaN;
+    public Boolean shotTuningMode;
+    public double selectedIntakePower = Double.NaN, selectedTransferPower = Double.NaN, selectedFeederPower = Double.NaN;
+    public double appliedIntakePower = Double.NaN, appliedTransferPower = Double.NaN, appliedFeederPower = Double.NaN;
+    public String intakeControlMode = "";
 
     public Object[] values(String event, String note) {
         boolean experiment=!testSuite.isEmpty();
@@ -86,6 +125,16 @@ public final class RobotLogFrame2026 {
                 experiment?testRampSeconds:null,experiment?testFeedDelaySeconds:null,experiment?testConfirmedLoad:null,testAbortReason,
                 experiment?testFeedEnabled:null,buildId,sequencePhase,gateOpenCommandMs,feedStartMs,
                 gateDelaySeconds,gateWaitSeconds,middleHighEdgeArmed,middleHighClearSeconds,upperOverlapSeconds,
-                recoveryDecision,recoveryReason,rpmBeforeMovingCompensation,movingRpmCompensation,rpmAfterMovingCompensation};
+                recoveryDecision,recoveryReason,rpmBeforeMovingCompensation,movingRpmCompensation,rpmAfterMovingCompensation,
+                turretLeftCommand,turretRightCommand,turretRawQuadTicks,turretAnalogPhase,turretAnalogVoltage,
+                turretFeedbackTrim,turretTrimLimited,turretEncoderDisagreement,turretFeedbackError,turretLearnedServoZero,
+                turretIntegralTrim,shotRpmReady,shooterRecoveryAssistPower,
+                shotRpmGateReason,shotPermissionReason,turretIntegralState,turretIntegralResetReason,
+                turretIntegralResetCount,turretCalibrationSummary,turretSignedEncoderDisagreement,
+                shooterPowerRequest,shooterSlewLimited,shooterActiveSlewUp,
+                shotRpmHeld,heldShotRpm,shooterFeedingLoadSupportPower,
+                automaticMapRpm,automaticMapAimX,shotTuningMode,
+                selectedIntakePower,selectedTransferPower,selectedFeederPower,
+                appliedIntakePower,appliedTransferPower,appliedFeederPower,intakeControlMode,turretAngleAssist,turretSettledAssist,turretCommonError,turretSettledAssistState,gatePreopenedFull,fullGateBackoffActive,fullGateBackoffState,fullGateBackoffElapsed,fullGateBackoffCommandRpm};
     }
 }

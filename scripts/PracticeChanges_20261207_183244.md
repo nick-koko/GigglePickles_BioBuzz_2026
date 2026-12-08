@@ -1,0 +1,7 @@
+# Practice follow-up changes
+
+December7 log29 final changes: all multi-ball mapped feed rows and normal shooting defaults use intake0.4/transfer0.4/feeder0.3 per final user correction; one-ball0.6 retained. Cycle2 adds33RPM and1.5 finalfieldX (result3025.317RPM/X62.556385), cycle6 adds40RPM (3032.317RPM/X60.389359). Values normalized through picture blend once, distance rows supersede older nearby rows within0.35in. This intentionally changes the older log28 nearly identical distance49.93 row. Tuning mode remainsOFF. First-ball settle opportunity: within3deg for0.03s, capped0.12s, existing8deg/range/motion/RPM start gates still apply. ExplicitX/reverse cancel; actual feeding bypasses settle gate and remains committed. FIRST_BALL_SETTLING reason logged. No shooterPID/boost increase.
+
+Counting guard verified against the fixed sensor log: starts4,4,3,4,1,4,4,4,4,3,4,4,4,3,3. Cycles3/10 false-four corrected. Cycle15 remains3 before feeding; do not infer an undetected fourth ball. Preserved original late missing-top stack recovery. Distinct entry evidence is logged for further physical validation.
+
+Verification:146 intake checks,14 bounded settling checks,201 shot/control checks including committed feed with new gate enabled,12 latest map checks,60 prior-map checks updated for the latest distance correction,32 tuning checks,171 logging checks,16LED checks,40handoff checks,18distance-bonus checks;7 visualizer/Java parity checks and11 position-builder checks. No robot deployment performed.

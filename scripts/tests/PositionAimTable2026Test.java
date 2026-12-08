@@ -10,6 +10,8 @@ import com.pedropathing.geometry.Pose;
 public final class PositionAimTable2026Test {
     private static int checks;
     public static void main(String[] args) throws Exception {
+        ShotTable.TUNING_MODE=false;ShotTable.TUNING_FOLLOW_CALCULATED=false;
+        org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.ENFORCE_VISUAL_INTERIOR = false;
         productionAnchors();
         localCorrection();
         invalidConfiguration();
@@ -66,6 +68,9 @@ public final class PositionAimTable2026Test {
     }
     private static void teleopRouting() throws Exception {
         PositionAimTable2026.ENABLED=true;
+        PositionAimTable2026.UPPER_RIGHT_AIM_ENABLED=false;
+        PositionAimTable2026.NEAR_CORNER_AIM_ENABLED=false;
+        PositionAimTable2026.ENFORCE_VISUAL_INTERIOR=false; // Isolate local map routing from optional continuous blend.
         PositionAimTable2026.POINTS=new Point[]{new Point(10,10,58)};
         ShotTable.ENABLED=true;ShotTable.TUNING_MODE=false;
         ShotTable.AIM_POINTS=new ShotTable.AimPoint[]{new ShotTable.AimPoint(0,60),new ShotTable.AimPoint(120,60)};
@@ -74,7 +79,7 @@ public final class PositionAimTable2026Test {
         calculate.setAccessible(true);
         Object near=calculate.invoke(null,new Pose(10,10,0));
         close("TeleOp position aim",58,number(near,"aimX"));
-        close("position does not change RPM",3000,number(near,"baseRpm"));
+        close("position does not change distance-derived RPM",ShotTable.lookupDistance(Math.hypot(60-10,60-10)).flywheelRpm,number(near,"baseRpm"));
         Object far=calculate.invoke(null,new Pose(10,134,0));
         close("TeleOp symmetry",58,number(far,"aimX"));
         Object outside=calculate.invoke(null,new Pose(10,30,0));

@@ -1,0 +1,17 @@
+{
+  "description": "User-authorized picture-based trial, not measured goal geometry or confirmed shooting calibration.",
+  "field_asset": "scripts/assets/pedro-biobuzz/biobuzz-dark.webp",
+  "lower_slice_y": 54.0,
+  "upper_slice_y": 92.0,
+  "interior_x_min": 52.0,
+  "interior_x_max": 63.0,
+  "extra_positions": [
+    [
+      112.0902,
+      129.8062
+    ]
+  ],
+  "session": "20261206_visual_goal_trial",
+  "priority": 6,
+  "target_x_blend": 0.5
+}

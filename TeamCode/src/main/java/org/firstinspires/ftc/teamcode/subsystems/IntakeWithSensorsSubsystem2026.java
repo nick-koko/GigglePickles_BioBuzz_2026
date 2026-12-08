@@ -60,21 +60,30 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
     public static double INTAKE_REVERSE_RPM = 3000.0;
     public static double TRANSFER_REVERSE_RPM = 700.0;
     public static double FEEDER_REVERSE_RPM = 700.0;
+    public static boolean ENABLE_FULL_GATE_BACKOFF = true;
+    public static double FULL_GATE_BACKOFF_RPM = 1750.0;
+    public static double FULL_GATE_BACKOFF_SECONDS = 0.100;
     public static double SHOOT_INTAKE_POWER = 0.4; //0.5
-    public static double SHOOT_TRANSFER_POWER = 0.5; //0.5
+    public static double SHOOT_TRANSFER_POWER = 0.4; //0.5
     public static double SHOOT_FEEDER_POWER = 0.3;
     // Captured on the first top-beam detection; applies only to collection, never shooting.
     public static double FEEDER_STOP_DELAY_MS = 0.0;
     // Direction is applied at Init. Stop and re-Init after changing it in Panels.
     public static DcMotorSimple.Direction FEEDER_DIRECTION = DcMotorSimple.Direction.REVERSE;
     public static boolean ENABLE_BALL_TRACKING = true;
+    public static boolean RECONCILE_COUNT_AFTER_REVERSE = true;
+    public static double POST_REVERSE_RESYNC_SECONDS = 0.10;
+    // Reject brief lower-beam flashes before they can latch ball 3 or 4. Zero restores raw edges.
+    public static double LOWER_COUNT_EDGE_CONFIRM_SECONDS = 0.04;
+    public static double FOURTH_BALL_CONFIRM_SECONDS = 0.10;
+    public static boolean ENABLE_ENTRY_EVIDENCE_GUARD = true;
     // After a feed or reset, balls that never moved produce no new beam edges.
     // Once the beams hold still this long, count the stack they show.
     public static double STATIONARY_RESYNC_SECONDS = 0.25;
     public static boolean ENABLE_SUSTAINED_BEAM_RECOVERY = true;
     public static double SUSTAINED_BEAM_CONFIRM_SECONDS = 0.10;
     // After the first ball arrives, reject brief holes in its middle-high blockage.
-    public static double MIDDLE_HIGH_CLEAR_CONFIRM_SECONDS = 0.05;
+    public static double MIDDLE_HIGH_CLEAR_CONFIRM_SECONDS = 0.10; // Reject longer first-ball holes before rearming a second-ball edge.
     // Recover rapid arrivals when both upper beams stay blocked together.
     public static double UPPER_STACK_CONFIRM_SECONDS = 0.20;
 
@@ -99,9 +108,18 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
     private final org.firstinspires.ftc.teamcode.util.ShotPassCounter2026 shotPassCounter =
             new org.firstinspires.ftc.teamcode.util.ShotPassCounter2026();
     private boolean preparingShotGate;
+    private boolean preopenGateWhenFull, gatePreopenedForFullInventory;
+    private boolean fullGateBackoffActive, fullGateBackoffDone;
+    private long fullGateBackoffStartNanos;
+    private double fullGateBackoffElapsedSeconds;
+    private String fullGateBackoffState = "DISABLED";
     private boolean waitingForShotPermission;
     private long shotGateCommandNanos;
     private boolean jamReversing;
+    private boolean intakeOnlyOuttake, previousReverseIntakeOnly;
+    private int incomingEvidenceCount;
+    private boolean entryHistory, entryClearObserved, entryPulseArmed=true, secondPositionConfirmed;
+    private long entryPulseSinceNanos, entryClearSinceNanos;
     private boolean intakeCapacityOverrideHeld;
     private boolean shooterPositionOccupied;
     private boolean middleHighPositionOccupied;
@@ -114,6 +132,8 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
     private boolean simulatedUpperStorageFull;
     private boolean previousFeedingToShooter;
     private boolean stationaryResyncPending;
+    private boolean previousTrackingReverse, reverseResyncPending;
+    private final long[] lowerEdgeSinceNanos = new long[4];
     private int previousBeamMask = -1;
     private long beamsStableSinceNanos;
     private final long[] blockedSinceNanos = new long[4];
@@ -203,6 +223,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
     }
 
     public void stopIntake() {
+        resetFullGateBackoff("STOPPED");
         intakeCapacityOverrideHeld = false;
         manualMotorTestMode = ManualMotorTestMode.NONE;
         feedingToShooter = false;
@@ -211,6 +232,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         shotPassCounter.reset(0, 0, 0);
         setPreparingShotGate(false);
         jamReversing = false;
+        intakeOnlyOuttake=false;
         intakeMode = IntakeMode.STOPPED;
     }
 
@@ -229,6 +251,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         if (startPressed || flowerDown) intakeForward();
         setIntakeCapacityOverrideHeld(controller2AHeld);
         setJamReversing(reverseHeld);
+        intakeOnlyOuttake=reverseHeld;
     }
 
     /**
@@ -238,6 +261,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
     public void setJamReversing(boolean reversing) {
         manualMotorTestMode = ManualMotorTestMode.NONE;
         jamReversing = reversing;
+        intakeOnlyOuttake=false; // Explicit subsystem jam recovery retains all-stage reverse.
         if (reversing) setPreparingShotGate(false);
     }
 
@@ -273,13 +297,22 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
 
     /** Open the blocker without feeding; all three motors are held at zero. */
     public void setPreparingShotGate(boolean preparing) {
-        if (preparing != preparingShotGate) shotGateCommandNanos = 0L;
         preparingShotGate = preparing;
         if (preparing) manualMotorTestMode = ManualMotorTestMode.NONE;
     }
 
+    /** TeleOp opt-in only; opening this gate never requests motor feeding. */
+    public void setPreopenGateWhenFull(boolean enabled) {
+        if(!enabled)resetFullGateBackoff("DISABLED");
+        preopenGateWhenFull=enabled;
+    }
+    public double getFullGateBackoffElapsedSeconds() { return fullGateBackoffElapsedSeconds; }
+    public double getFullGateBackoffCommandRpm() { return fullGateBackoffActive?-FULL_GATE_BACKOFF_RPM:0; }
+    public boolean isFullGateBackoffActive() { return fullGateBackoffActive; }
+    public String getFullGateBackoffState() { return fullGateBackoffState; }
+    public boolean isGatePreopenedForFullInventory() { return gatePreopenedForFullInventory; }
     public boolean isPreparingShotGate() { return preparingShotGate; }
-    /** Timestamp of the first actual open-position command in the pre-feed phase. */
+    /** Timestamp of the continuous actual open-position command, including idle pre-opening. */
     public long getShotGateCommandNanos() { return shotGateCommandNanos; }
 
     /**
@@ -335,7 +368,11 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
     }
 
     private void resetRuntimeState() {
+        resetFullGateBackoff("DISABLED");
+        preopenGateWhenFull=gatePreopenedForFullInventory=false;
         intakeCapacityOverrideHeld = false;
+        previousTrackingReverse = reverseResyncPending = false;
+        resetEntryEvidence(0);
         clearBeamConfirmation();
         shotGateCommandNanos = 0L;
         middleHighEdgeArmed = true;
@@ -349,6 +386,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         shotPassCounter.reset(0, 0, 0);
         setPreparingShotGate(false);
         jamReversing = false;
+        intakeOnlyOuttake=false;
         shooterPositionOccupied = false;
         middleHighPositionOccupied = false;
         middleLowPositionOccupied = false;
@@ -391,6 +429,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
 
         updateBallTracking(nowNanos);
         updateFeederSeat(nowNanos);
+        updateFullGateBackoff(nowNanos);
         if (feedingToShooter && !preparingShotGate && !isJamReversing()
                 && manualMotorTestMode == ManualMotorTestMode.NONE)
             shotPassCounter.sample((cachedBeamMask & 1) != 0, beamSampleNanos);
@@ -407,6 +446,11 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
                 ? 0.0 : positiveRpm(TRANSFER_FORWARD_RPM);
         double collectingFeederRpm = feederStoppedForBeam ? 0.0 : positiveRpm(FEEDER_FORWARD_RPM);
 
+        gatePreopenedForFullInventory = preopenGateWhenFull && getBallCount()>=4
+                && !fullGateBackoffActive && (!ENABLE_FULL_GATE_BACKOFF || (validFullGateBackoffSettings() && fullGateBackoffDone))
+                && intakeMode==IntakeMode.FORWARD && !intakeCapacityOverrideHeld
+                && !isJamReversing() && !feedingToShooter && !preparingShotGate
+                && manualMotorTestMode==ManualMotorTestMode.NONE;
         if (manualMotorTestMode != ManualMotorTestMode.NONE) {
             appliedControlMode = "VELOCITY";
             if (manualMotorTestMode == ManualMotorTestMode.INTAKE_FORWARD) {
@@ -423,15 +467,20 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
 
             setMotorVelocities(appliedIntakeRpm, appliedTransferRpm, appliedFeederRpm);
             shooterGate.setPosition(clippedGatePosition(GATE_CLOSED_POSITION));
+            shotGateCommandNanos=0L;
             return;
         }
 
         if (isJamReversing()) {
             appliedControlMode = "VELOCITY";
             appliedIntakeRpm = -positiveRpm(INTAKE_REVERSE_RPM);
-            appliedTransferRpm = -positiveRpm(TRANSFER_REVERSE_RPM);
-            appliedFeederRpm = -positiveRpm(FEEDER_REVERSE_RPM);
+            appliedTransferRpm = intakeOnlyOuttake?0:-positiveRpm(TRANSFER_REVERSE_RPM);
+            appliedFeederRpm = intakeOnlyOuttake?0:-positiveRpm(FEEDER_REVERSE_RPM);
             setMotorVelocities(appliedIntakeRpm, appliedTransferRpm, appliedFeederRpm);
+        } else if (fullGateBackoffActive) {
+            appliedControlMode = "VELOCITY";
+            appliedIntakeRpm=appliedTransferRpm=appliedFeederRpm=-FULL_GATE_BACKOFF_RPM;
+            setMotorVelocities(appliedIntakeRpm,appliedTransferRpm,appliedFeederRpm);
         } else if (waitingForShotPermission) {
             appliedControlMode = "VELOCITY";
             setMotorVelocities(0.0, 0.0, 0.0);
@@ -450,6 +499,9 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
             intakeMotor.setPower(appliedIntakePower);
             transferMotor.setPower(appliedTransferPower);
             feederMotor.setPower(appliedFeederPower);
+        } else if (gatePreopenedForFullInventory) {
+            appliedControlMode = "VELOCITY";
+            setMotorVelocities(0.0,0.0,0.0);
         } else if (intakeMode == IntakeMode.FORWARD) {
             appliedControlMode = "VELOCITY";
             appliedIntakeRpm = collectingIntakeRpm;
@@ -461,15 +513,40 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
             setMotorVelocities(0.0, 0.0, 0.0);
         }
 
-        shooterGate.setPosition(clippedGatePosition(
-                (preparingShotGate || feedingToShooter) && !isJamReversing() && !waitingForShotPermission
-                        && !(feedingToShooter && shotPassCounter.isLimitReached())
-                        ? GATE_OPEN_POSITION
-                        : GATE_CLOSED_POSITION
-        ));
-        if (preparingShotGate && !isJamReversing() && shotGateCommandNanos == 0L) {
-            shotGateCommandNanos = nowNanos;
+        boolean gateOpen=(preparingShotGate || feedingToShooter || gatePreopenedForFullInventory)
+                && !fullGateBackoffActive && !isJamReversing() && (!waitingForShotPermission || gatePreopenedForFullInventory)
+                && !(feedingToShooter && shotPassCounter.isLimitReached());
+        shooterGate.setPosition(clippedGatePosition(gateOpen?GATE_OPEN_POSITION:GATE_CLOSED_POSITION));
+        if(!gateOpen)shotGateCommandNanos=0L;
+        else if(shotGateCommandNanos==0L)shotGateCommandNanos=nowNanos;
+
+    }
+
+    private void resetFullGateBackoff(String state) {
+        fullGateBackoffActive=fullGateBackoffDone=false;
+        fullGateBackoffStartNanos=0L;fullGateBackoffElapsedSeconds=0;fullGateBackoffState=state;
+    }
+
+    private void updateFullGateBackoff(long nowNanos) {
+        if(!preopenGateWhenFull || !ENABLE_FULL_GATE_BACKOFF) { resetFullGateBackoff("DISABLED"); return; }
+        if(!validFullGateBackoffSettings()) { resetFullGateBackoff("INVALID_SETTINGS"); return; }
+        if(getBallCount()<4) { resetFullGateBackoff("WAITING_FOR_FOUR"); return; }
+        if(feedingToShooter || isJamReversing() || intakeMode!=IntakeMode.FORWARD
+                || intakeCapacityOverrideHeld || reverseResyncPending || manualMotorTestMode!=ManualMotorTestMode.NONE) {
+            resetFullGateBackoff("INTERRUPTED");return;
         }
+        if(fullGateBackoffDone) { fullGateBackoffState="COMPLETE";return; }
+        if(!fullGateBackoffActive) {
+            fullGateBackoffActive=true;fullGateBackoffStartNanos=nowNanos;fullGateBackoffState="BACKING_OFF";
+        }
+        fullGateBackoffElapsedSeconds=(nowNanos-fullGateBackoffStartNanos)/1e9;
+        if(fullGateBackoffElapsedSeconds>=FULL_GATE_BACKOFF_SECONDS) {
+            fullGateBackoffActive=false;fullGateBackoffDone=true;fullGateBackoffState="COMPLETE";
+        }
+    }
+    private static boolean validFullGateBackoffSettings() {
+        return Double.isFinite(FULL_GATE_BACKOFF_RPM) && FULL_GATE_BACKOFF_RPM>=0
+                && Double.isFinite(FULL_GATE_BACKOFF_SECONDS) && FULL_GATE_BACKOFF_SECONDS>=0;
     }
 
     private void setMotorVelocities(double intakeMotorRpm, double transferMotorRpm, double feederMotorRpm) {
@@ -516,6 +593,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         shotPassCounter.reset(0, 0, 0);
         setPreparingShotGate(false);
         jamReversing = false;
+        intakeOnlyOuttake=false;
         simulatedUpperStorageFull = false;
         manualMotorTestMode = mode;
     }
@@ -541,15 +619,43 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
             clearBeamConfirmation();
         }
         previousFeedingToShooter = feedingToShooter;
+        if (previousTrackingReverse && !isJamReversing() && RECONCILE_COUNT_AFTER_REVERSE) {
+            reverseResyncPending = true;
+            clearBeamConfirmation();
+            beamsStableSinceNanos = nowNanos;
+        }
+        previousTrackingReverse = isJamReversing();
+        if(previousTrackingReverse) previousReverseIntakeOnly=intakeOnlyOuttake;
+        if (!RECONCILE_COUNT_AFTER_REVERSE) reverseResyncPending = false;
 
         boolean mayLatchNewBalls =
                 ENABLE_BALL_TRACKING
                         && !feedingToShooter
                         && !preparingShotGate
                         && !isJamReversing()
+                        && !fullGateBackoffActive
                         && manualMotorTestMode == ManualMotorTestMode.NONE;
 
-        if (mayLatchNewBalls) {
+        if(mayLatchNewBalls && !reverseResyncPending) updateEntryEvidence(intakeEntryBroken,nowNanos);
+        else { entryPulseSinceNanos=entryClearSinceNanos=0;entryPulseArmed=true; }
+
+        if (mayLatchNewBalls && reverseResyncPending) {
+            recoveryDecision = "WAITING_POST_REVERSE_BEAMS";
+            if ((nowNanos-beamsStableSinceNanos)/1e9 >= POST_REVERSE_RESYNC_SECONDS) {
+                int previous=getBallCount();
+                int observed=previousReverseIntakeOnly?Math.min(previous,intakeEntryBroken?4:3)
+                        :stackedBeamCount(shooterBroken,middleHighBroken,middleLowBroken,intakeEntryBroken);
+                occupyTopPositions(observed);
+                resetEntryEvidence(observed);
+                middleHighEdgeArmed=true;
+                clearBeamConfirmation();
+                stationaryResyncPending=reverseResyncPending=false;
+                recoveryDecision="RECONCILED_POST_REVERSE";
+                lastRecoveryReason=previousReverseIntakeOnly?"POST_INTAKE_OUTTAKE_STABLE_BEAMS":"POST_REVERSE_STABLE_BEAMS";
+                lastRecoveryFrom=previous;lastRecoveryTo=observed;lastRecoveryBeamMask=cachedBeamMask;
+                ballCountRecoveryEvents++;
+            }
+        } else if (mayLatchNewBalls) {
             confirmedBeamStackCount = 0;
             for (int bit = 0; bit < 4; bit++) {
                 if ((cachedBeamMask & (1 << bit)) == 0) blockedSinceNanos[bit] = 0;
@@ -571,26 +677,34 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
                     && shooterBroken
                     && !previousShooterBeamBroken) {
                 shooterPositionOccupied = true;
+                // The first ball is directly observed here even if its entry pulse was missed.
+                // Do not credit it twice when that same entry pulse is still pending.
+                if(incomingEvidenceCount==0 && !entryHistory && entryPulseSinceNanos==0 && !intakeEntryBroken)
+                    incomingEvidenceCount=1;
                 middleHighEdgeArmed = false;
                 middleHighClearSinceNanos = 0;
             } else if (shooterPositionOccupied
                     && !middleHighPositionOccupied
+                    && canLatchPosition(2)
                     && middleHighEdgeArmed
                     && middleHighBroken
                     && !previousMiddleHighBeamBroken) {
                 middleHighPositionOccupied = true;
+                secondPositionConfirmed=true;
+                incomingEvidenceCount=Math.max(incomingEvidenceCount,2);
             } else if (shooterPositionOccupied
                     && middleHighPositionOccupied
                     && !middleLowPositionOccupied
-                    && middleLowBroken
-                    && !previousMiddleLowBeamBroken) {
+                    && canLatchPosition(3)
+                    && lowerEdgeConfirmed(2,middleLowBroken,previousMiddleLowBeamBroken,nowNanos)) {
                 middleLowPositionOccupied = true;
+                if(secondPositionConfirmed) incomingEvidenceCount=Math.max(incomingEvidenceCount,3);
             } else if (shooterPositionOccupied
                     && middleHighPositionOccupied
                     && middleLowPositionOccupied
                     && !intakeEntryPositionOccupied
-                    && intakeEntryBroken
-                    && !previousIntakeEntryBeamBroken) {
+                    && canLatchPosition(4)
+                    && lowerEdgeConfirmed(3,intakeEntryBroken,previousIntakeEntryBeamBroken,nowNanos)) {
                 intakeEntryPositionOccupied = true;
             }
 
@@ -604,7 +718,22 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
             }
 
             recoveryDecision = "RECOVERY_DISABLED";
-            if (ENABLE_SUSTAINED_BEAM_RECOVERY) recoverBlockedStack(confirmedBeamStackCount);
+            if (ENABLE_SUSTAINED_BEAM_RECOVERY) {
+                recoverBlockedStack(confirmedBeamStackCount);
+                // A seated top ball can clear its beam as the stack shifts. Keep its
+                // confirmed occupancy and require TWO sustained lower positions before recovery.
+                double confirm=Math.max(SUSTAINED_BEAM_CONFIRM_SECONDS,UPPER_STACK_CONFIRM_SECONDS);
+                if(shooterPositionOccupied && !shooterBroken
+                        && beamConfirmedFor(1,confirm) && beamConfirmedFor(2,confirm)) {
+                    int stack=beamConfirmedFor(3,Math.max(confirm,FOURTH_BALL_CONFIRM_SECONDS))?4:3;
+                    if(stack>getBallCount()) recordStackRecovery(stack,"LATCHED_TOP_LOWER_STACK");
+                }
+                // Count a distinct, sustained incoming ball even when it is still at the
+                // entry and the lower-position beam has cleared during stack compression.
+                if(ENABLE_ENTRY_EVIDENCE_GUARD && entryHistory && getBallCount()>=2
+                        && incomingEvidenceCount>getBallCount() && beamConfirmedFor(3,FOURTH_BALL_CONFIRM_SECONDS))
+                    recordStackRecovery(incomingEvidenceCount,"QUALIFIED_ENTRY_STACK");
+            }
 
             double stableSeconds = (beamSampleNanos - beamsStableSinceNanos) / 1e9;
             if (stationaryResyncPending
@@ -620,7 +749,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         } else {
             recoveryDecision = !ENABLE_BALL_TRACKING ? "TRACKING_DISABLED"
                     : feedingToShooter ? "FEEDING" : preparingShotGate ? "GATE_PREPARATION"
-                    : isJamReversing() ? "REVERSING" : "MANUAL_MOTOR_TEST";
+                    : isJamReversing() ? "REVERSING" : fullGateBackoffActive ? "FULL_GATE_BACKOFF" : "MANUAL_MOTOR_TEST";
             // Feeding/reversing/test time must not pre-qualify the next collection.
             clearBeamConfirmation();
             beamsStableSinceNanos = beamSampleNanos;
@@ -643,8 +772,10 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
      * Clears the latched occupancy model when a shooting feed begins.
      */
     public void clearTrackedBalls() {
+        reverseResyncPending=false;
         resetFeederSeat();
         clearBeamConfirmation();
+        resetEntryEvidence(0);
         middleHighEdgeArmed = true;
         shooterPositionOccupied = false;
         middleHighPositionOccupied = false;
@@ -661,10 +792,12 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
      * fill toward the intake entrance.
      */
     public void setBallCount(int count) {
+        reverseResyncPending=false;
         resetFeederSeat();
         clearBeamConfirmation();
         middleHighEdgeArmed = true;
         occupyTopPositions(count);
+        resetEntryEvidence(Math.max(0,Math.min(4,count)));
         simulatedUpperStorageFull = false;
         synchronizePreviousBeamStates();
     }
@@ -707,6 +840,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
 
     private void recoverBlockedStack(int count) {
         int previous = getBallCount();
+        if(ENABLE_ENTRY_EVIDENCE_GUARD && entryHistory) count=Math.min(count,entryEvidenceLimit());
         if (count <= previous) {
             recoveryDecision = "NO_ADDITIONAL_CONFIRMED_POSITIONS";
             return;
@@ -740,6 +874,57 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
             }
         }
 
+        recordStackRecovery(count,reason);
+    }
+
+    private int entryEvidenceLimit() {
+        // A fresh rearmed second-position edge establishes a real upper pair;
+        // a following lower position may arrive without a clean entry gap.
+        return secondPositionConfirmed?Math.max(incomingEvidenceCount,3):incomingEvidenceCount;
+    }
+
+    private boolean canLatchPosition(int count) {
+        return !ENABLE_ENTRY_EVIDENCE_GUARD || !entryHistory || incomingEvidenceCount>=count
+                || (count==2 && middleHighEdgeArmed)
+                || (count==3 && secondPositionConfirmed && incomingEvidenceCount>=2);
+    }
+    private void resetEntryEvidence(int count) {
+        incomingEvidenceCount=count;entryHistory=false;entryClearObserved=false;entryPulseArmed=true;
+        secondPositionConfirmed=count>=2;
+        entryPulseSinceNanos=entryClearSinceNanos=0;
+    }
+    private void updateEntryEvidence(boolean broken,long now) {
+        if(broken) {
+            // A newly observed blockage after at least20ms clear is a distinct arrival.
+            if(entryClearSinceNanos!=0 && (now-entryClearSinceNanos)/1e9>=.02) { entryPulseArmed=true;entryClearObserved=true; }
+            entryClearSinceNanos=0;
+            if(entryPulseSinceNanos==0)entryPulseSinceNanos=now;
+            if(entryPulseArmed && (now-entryPulseSinceNanos)/1e9>=.02) creditEntryArrival();
+        } else {
+            if(entryPulseArmed && entryPulseSinceNanos!=0 && (now-entryPulseSinceNanos)/1e9>=.02) creditEntryArrival();
+            entryPulseSinceNanos=0;
+            if(entryClearSinceNanos==0)entryClearSinceNanos=now;
+            if((now-entryClearSinceNanos)/1e9>=.02) { entryPulseArmed=true;entryClearObserved=true; }
+        }
+    }
+    private void creditEntryArrival() {
+        if(!entryHistory && getBallCount()>=2) incomingEvidenceCount=Math.max(incomingEvidenceCount,getBallCount());
+        incomingEvidenceCount=Math.min(4,incomingEvidenceCount+1);
+        entryHistory=entryHistory||entryClearObserved;entryPulseArmed=false;
+    }
+
+    private boolean beamConfirmedFor(int bit,double seconds) {
+        return blockedSinceNanos[bit]!=0 && (beamSampleNanos-blockedSinceNanos[bit])/1e9>=seconds;
+    }
+
+    private void recordStackRecovery(int count,String reason) {
+        int previous=getBallCount();
+        // The explicit missing-top stack path already requires two/three independent lower beams
+        // held for200ms. Preserve that recovery when arrivals merged at the entry sensor.
+        if(ENABLE_ENTRY_EVIDENCE_GUARD && entryHistory && !"LATCHED_TOP_LOWER_STACK".equals(reason))
+            count=Math.min(count,entryEvidenceLimit());
+        if(count>=4 && !beamConfirmedFor(3,FOURTH_BALL_CONFIRM_SECONDS)) count=3;
+        if(count<=previous) return;
         recoveryDecision = "RECOVERED";
         lastRecoveryReason = reason;
         lastRecoveryFrom = previous;
@@ -747,15 +932,34 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         lastRecoveryBeamMask = cachedBeamMask;
         ballCountRecoveryEvents++;
         occupyTopPositions(count);
+        if(!entryHistory || (secondPositionConfirmed&&count>=3)) incomingEvidenceCount=Math.max(incomingEvidenceCount,count); // Establish a sensor-recovered stationary baseline.
+    }
+
+    private boolean lowerEdgeConfirmed(int bit, boolean broken, boolean wasBroken, long nowNanos) {
+        if (!Double.isFinite(LOWER_COUNT_EDGE_CONFIRM_SECONDS) || LOWER_COUNT_EDGE_CONFIRM_SECONDS < 0
+                || !Double.isFinite(FOURTH_BALL_CONFIRM_SECONDS) || FOURTH_BALL_CONFIRM_SECONDS < 0) {
+            lowerEdgeSinceNanos[bit]=0;return false;
+        }
+        if (!broken) { lowerEdgeSinceNanos[bit]=0; return false; }
+        if (!wasBroken) lowerEdgeSinceNanos[bit]=nowNanos;
+        if(lowerEdgeSinceNanos[bit]==0 && ENABLE_ENTRY_EVIDENCE_GUARD && entryHistory && canLatchPosition(bit+1))
+            lowerEdgeSinceNanos[bit]=blockedSinceNanos[bit];
+        if (lowerEdgeSinceNanos[bit]==0) return false;
+        double confirm=bit==3?Math.max(LOWER_COUNT_EDGE_CONFIRM_SECONDS,FOURTH_BALL_CONFIRM_SECONDS):LOWER_COUNT_EDGE_CONFIRM_SECONDS;
+        if ((nowNanos-lowerEdgeSinceNanos[bit])/1e9 < confirm) return false;
+        lowerEdgeSinceNanos[bit]=0;
+        return true;
     }
 
     private void clearBeamConfirmation() {
+        for (int bit=0;bit<4;bit++) lowerEdgeSinceNanos[bit]=0;
         middleHighClearSinceNanos = 0;
         for (int bit = 0; bit < 4; bit++) blockedSinceNanos[bit] = 0;
         confirmedBeamStackCount = 0;
     }
 
     public static void validateConfiguration() {
+        if(!validFullGateBackoffSettings())throw new IllegalArgumentException("Full-gate backoff RPM/time must be finite and nonnegative");
         if (FEEDER_DIRECTION == null) throw new IllegalArgumentException("Feeder direction must be set before Init");
         if (!Double.isFinite(FEEDER_FORWARD_RPM) || FEEDER_FORWARD_RPM < 0
                 || !Double.isFinite(FEEDER_REVERSE_RPM) || FEEDER_REVERSE_RPM < 0
@@ -763,6 +967,10 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
                 || !Double.isFinite(FEEDER_STOP_DELAY_MS) || FEEDER_STOP_DELAY_MS < 0) {
             throw new IllegalArgumentException("Feeder RPM/delay must be finite and nonnegative; shooting power must be in [0,1]");
         }
+        if (!Double.isFinite(POST_REVERSE_RESYNC_SECONDS) || POST_REVERSE_RESYNC_SECONDS < 0
+                || !Double.isFinite(LOWER_COUNT_EDGE_CONFIRM_SECONDS) || LOWER_COUNT_EDGE_CONFIRM_SECONDS < 0
+                || !Double.isFinite(FOURTH_BALL_CONFIRM_SECONDS) || FOURTH_BALL_CONFIRM_SECONDS < 0)
+            throw new IllegalArgumentException("Reverse resync and lower count edge times must be finite and nonnegative");
         if (!Double.isFinite(STATIONARY_RESYNC_SECONDS) || STATIONARY_RESYNC_SECONDS < 0
                 || !Double.isFinite(SUSTAINED_BEAM_CONFIRM_SECONDS) || SUSTAINED_BEAM_CONFIRM_SECONDS < 0
                 || !Double.isFinite(MIDDLE_HIGH_CLEAR_CONFIRM_SECONDS) || MIDDLE_HIGH_CLEAR_CONFIRM_SECONDS < 0
@@ -876,6 +1084,8 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         }.named("Autonomous collect until full");
     }
 
+    public int getIncomingBallEvidenceCount() { return incomingEvidenceCount; }
+    public boolean hasEntryArrivalHistory() { return entryHistory; }
     public int getBallCount() {
         int count = 0;
         if (shooterPositionOccupied) {

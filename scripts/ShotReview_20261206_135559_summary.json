@@ -1,0 +1,1119 @@
+{
+  "file": "/Users/iansiple/Downloads/shot_detail (23).csv",
+  "session": "20261206_135559_906_Pickles2026Teleop_24ad81a8",
+  "duration": 166.798703885,
+  "steadyTurret": {
+    "n": 322,
+    "median": 0.8,
+    "p95": 2.98,
+    "min": 0.0,
+    "max": 32.62
+  },
+  "steadyFeedTurret": {
+    "n": 137,
+    "median": 0.34,
+    "p95": 3.11,
+    "min": 0.0,
+    "max": 3.41
+  },
+  "rawFeedTurret": {
+    "n": 189,
+    "median": 0.4,
+    "p95": 3.13,
+    "min": 0.0,
+    "max": 4.15
+  },
+  "rpmFeedError": {
+    "n": 189,
+    "median": -21.8,
+    "p95": 93.71,
+    "min": -219.39,
+    "max": 217.54
+  },
+  "battery": {
+    "n": 2121,
+    "median": 12.03,
+    "p95": 12.69,
+    "min": 9.46,
+    "max": 13.07
+  },
+  "loop": {
+    "n": 2120,
+    "median": 43.0,
+    "p95": 82.5,
+    "min": 22.32,
+    "max": 140.32
+  },
+  "volleys": [
+    {
+      "seq": 1,
+      "t": 7.1136369649999995,
+      "count": 4,
+      "target": 3055,
+      "actual": 3086,
+      "rpm": {
+        "n": 16,
+        "median": 3064.29,
+        "p95": 3214.29,
+        "min": 2871.43,
+        "max": 3214.29
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": 9.81,
+        "p95": 160.3,
+        "min": -182.82,
+        "max": 160.35
+      },
+      "turret": {
+        "n": 16,
+        "median": 0.34,
+        "p95": 0.79,
+        "min": 0.04,
+        "max": 0.96
+      },
+      "settledTurret": {
+        "n": 13,
+        "median": 0.34,
+        "p95": 0.46,
+        "min": 0.04,
+        "max": 0.5
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -0.27,
+        "p95": 0.79,
+        "min": -0.5,
+        "max": 0.96
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": 25.82,
+        "p95": 25.83,
+        "min": 25.8,
+        "max": 25.83
+      },
+      "maxTurretVelocity": 7.7,
+      "speedMax": 0.22,
+      "yawMax": 1.7,
+      "targetRange": {
+        "n": 16,
+        "median": 3054.17,
+        "p95": 3054.57,
+        "min": 3053.94,
+        "max": 3054.59
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        33.95,
+        132.17,
+        92.64
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 31.14,
+          "p95": 31.2,
+          "min": -182.82,
+          "max": 31.21
+        },
+        "middle": {
+          "n": 5,
+          "median": -97.08,
+          "p95": -28.59,
+          "min": -139.82,
+          "max": -11.5
+        },
+        "late": {
+          "n": 7,
+          "median": 117.47,
+          "p95": 160.33,
+          "min": -182.56,
+          "max": 160.35
+        }
+      },
+      "operatorObservation": "Unreviewed"
+    },
+    {
+      "seq": 2,
+      "t": 21.930824287,
+      "count": 4,
+      "target": 2975,
+      "actual": 3000,
+      "rpm": {
+        "n": 16,
+        "median": 2957.14,
+        "p95": 3042.86,
+        "min": 2785.71,
+        "max": 3042.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -22.06,
+        "p95": 63.71,
+        "min": -193.79,
+        "max": 63.77
+      },
+      "turret": {
+        "n": 16,
+        "median": 1.95,
+        "p95": 2.22,
+        "min": 1.27,
+        "max": 2.25
+      },
+      "settledTurret": {
+        "n": 12,
+        "median": 2.03,
+        "p95": 2.22,
+        "min": 1.7,
+        "max": 2.25
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": 1.95,
+        "p95": 2.22,
+        "min": 1.27,
+        "max": 2.25
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -18.76,
+        "p95": -18.75,
+        "min": -18.78,
+        "max": -18.75
+      },
+      "maxTurretVelocity": 7.2,
+      "speedMax": 0.75,
+      "yawMax": 1.36,
+      "targetRange": {
+        "n": 16,
+        "median": 2979.13,
+        "p95": 2979.6,
+        "min": 2975.15,
+        "max": 2979.78
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        72.33,
+        130.45,
+        91.31
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 1.52,
+          "p95": 57.74,
+          "min": -21.98,
+          "max": 63.55
+        },
+        "middle": {
+          "n": 5,
+          "median": -65.49,
+          "p95": -30.66,
+          "min": -193.79,
+          "max": -22.13
+        },
+        "late": {
+          "n": 7,
+          "median": -22.0,
+          "p95": 63.75,
+          "min": -107.74,
+          "max": 63.77
+        }
+      },
+      "operatorObservation": "4/4; third ball lower; suggests +33 RPM"
+    },
+    {
+      "seq": 3,
+      "t": 35.518961110999996,
+      "count": 4,
+      "target": 3002,
+      "actual": 3043,
+      "rpm": {
+        "n": 15,
+        "median": 2957.14,
+        "p95": 3098.57,
+        "min": 2785.71,
+        "max": 3128.57
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": -43.93,
+        "p95": 97.57,
+        "min": -216.12,
+        "max": 127.44
+      },
+      "turret": {
+        "n": 15,
+        "median": 3.22,
+        "p95": 3.39,
+        "min": 2.88,
+        "max": 3.41
+      },
+      "settledTurret": {
+        "n": 13,
+        "median": 3.22,
+        "p95": 3.38,
+        "min": 2.88,
+        "max": 3.41
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": 3.22,
+        "p95": 3.39,
+        "min": 2.88,
+        "max": 3.41
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": 7.02,
+        "p95": 7.03,
+        "min": 7.01,
+        "max": 7.03
+      },
+      "maxTurretVelocity": 7.1,
+      "speedMax": 0.13,
+      "yawMax": 0.99,
+      "targetRange": {
+        "n": 15,
+        "median": 3001.45,
+        "p95": 3001.98,
+        "min": 3000.95,
+        "max": 3002.06
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        50.87,
+        128.16,
+        95.39
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 40.87,
+          "p95": 41.1,
+          "min": -87.11,
+          "max": 41.13
+        },
+        "middle": {
+          "n": 4,
+          "median": -130.1,
+          "p95": 64.57,
+          "min": -216.12,
+          "max": 83.87
+        },
+        "late": {
+          "n": 7,
+          "median": -43.93,
+          "p95": 114.64,
+          "min": -172.85,
+          "max": 127.44
+        }
+      },
+      "operatorObservation": "2/4; first good, second low, third long, fourth good"
+    },
+    {
+      "seq": 4,
+      "t": 48.172498674,
+      "count": 4,
+      "target": 2922,
+      "actual": 2957,
+      "rpm": {
+        "n": 17,
+        "median": 2914.29,
+        "p95": 2965.71,
+        "min": 2742.86,
+        "max": 3000.0
+      },
+      "rpmErr": {
+        "n": 17,
+        "median": -6.43,
+        "p95": 43.88,
+        "min": -176.74,
+        "max": 79.53
+      },
+      "turret": {
+        "n": 17,
+        "median": 0.42,
+        "p95": 0.54,
+        "min": 0.37,
+        "max": 0.58
+      },
+      "settledTurret": {
+        "n": 4,
+        "median": 0.53,
+        "p95": 0.57,
+        "min": 0.4,
+        "max": 0.58
+      },
+      "signedTurret": {
+        "n": 17,
+        "median": -0.42,
+        "p95": -0.37,
+        "min": -0.58,
+        "max": -0.37
+      },
+      "targetAngle": {
+        "n": 17,
+        "median": -80.02,
+        "p95": -80.0,
+        "min": -80.03,
+        "max": -80.0
+      },
+      "maxTurretVelocity": 9.6,
+      "speedMax": 0.72,
+      "yawMax": 3.68,
+      "targetRange": {
+        "n": 17,
+        "median": 2922.46,
+        "p95": 2930.43,
+        "min": 2919.6,
+        "max": 2930.8
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        88.24,
+        18.05,
+        31.03
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 5,
+          "median": 29.67,
+          "p95": 33.91,
+          "min": -49.15,
+          "max": 34.69
+        },
+        "middle": {
+          "n": 5,
+          "median": -134.03,
+          "p95": -25.49,
+          "min": -176.74,
+          "max": -6.43
+        },
+        "late": {
+          "n": 7,
+          "median": 27.57,
+          "p95": 66.16,
+          "min": -136.43,
+          "max": 79.53
+        }
+      },
+      "operatorObservation": "1/4; similar good-looking paths; suggests +66 RPM"
+    },
+    {
+      "seq": 5,
+      "t": 64.603820533,
+      "count": 4,
+      "target": 2922,
+      "actual": 2957,
+      "rpm": {
+        "n": 16,
+        "median": 2892.86,
+        "p95": 3010.71,
+        "min": 2785.71,
+        "max": 3042.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -29.73,
+        "p95": 87.55,
+        "min": -142.17,
+        "max": 119.79
+      },
+      "turret": {
+        "n": 16,
+        "median": 0.11,
+        "p95": 0.26,
+        "min": 0.0,
+        "max": 0.34
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 0.11,
+        "p95": 0.26,
+        "min": 0.0,
+        "max": 0.34
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": -0.08,
+        "p95": 0.26,
+        "min": -0.2,
+        "max": 0.34
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -26.87,
+        "p95": -26.87,
+        "min": -26.87,
+        "max": -26.86
+      },
+      "maxTurretVelocity": 10.9,
+      "speedMax": 0.74,
+      "yawMax": 0.93,
+      "targetRange": {
+        "n": 16,
+        "median": 2923.1,
+        "p95": 2924.73,
+        "min": 2922.16,
+        "max": 2927.88
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        44.81,
+        12.1,
+        -80.83
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 34.62,
+          "p95": 70.5,
+          "min": 33.72,
+          "max": 76.77
+        },
+        "middle": {
+          "n": 5,
+          "median": -94.32,
+          "p95": -17.07,
+          "min": -137.42,
+          "max": -8.27
+        },
+        "late": {
+          "n": 7,
+          "median": -51.19,
+          "p95": 106.89,
+          "min": -142.17,
+          "max": 119.79
+        }
+      },
+      "operatorObservation": "3/4; first two good, last two lower, fourth too low"
+    },
+    {
+      "seq": 6,
+      "t": 80.28751052599999,
+      "count": 4,
+      "target": 3008,
+      "actual": 3043,
+      "rpm": {
+        "n": 15,
+        "median": 2957.14,
+        "p95": 3085.71,
+        "min": 2785.71,
+        "max": 3085.71
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": -45.92,
+        "p95": 83.7,
+        "min": -219.39,
+        "max": 84.51
+      },
+      "turret": {
+        "n": 15,
+        "median": 0.1,
+        "p95": 0.6,
+        "min": 0.01,
+        "max": 0.84
+      },
+      "settledTurret": {
+        "n": 6,
+        "median": 0.07,
+        "p95": 0.34,
+        "min": 0.03,
+        "max": 0.34
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": 0.1,
+        "p95": 0.6,
+        "min": -0.09,
+        "max": 0.84
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": -43.46,
+        "p95": -43.45,
+        "min": -43.51,
+        "max": -43.44
+      },
+      "maxTurretVelocity": 10.3,
+      "speedMax": 0.41,
+      "yawMax": 3.25,
+      "targetRange": {
+        "n": 15,
+        "median": 3003.38,
+        "p95": 3007.23,
+        "min": 3000.32,
+        "max": 3008.9
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        49.28,
+        16.25,
+        -61.37
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 3,
+          "median": 39.14,
+          "p95": 39.34,
+          "min": 33.95,
+          "max": 39.36
+        },
+        "middle": {
+          "n": 5,
+          "median": -171.74,
+          "p95": -45.98,
+          "min": -219.39,
+          "max": -45.92
+        },
+        "late": {
+          "n": 7,
+          "median": -44.72,
+          "p95": 84.16,
+          "min": -133.28,
+          "max": 84.51
+        }
+      },
+      "operatorObservation": "4/4; third slightly higher"
+    },
+    {
+      "seq": 7,
+      "t": 93.902825144,
+      "count": 4,
+      "target": 3007,
+      "actual": 3086,
+      "rpm": {
+        "n": 14,
+        "median": 2935.71,
+        "p95": 3057.86,
+        "min": 2828.57,
+        "max": 3085.71
+      },
+      "rpmErr": {
+        "n": 14,
+        "median": -25.69,
+        "p95": 58.57,
+        "min": -164.26,
+        "max": 80.24
+      },
+      "turret": {
+        "n": 14,
+        "median": 0.42,
+        "p95": 2.78,
+        "min": 0.1,
+        "max": 2.99
+      },
+      "settledTurret": {},
+      "signedTurret": {
+        "n": 14,
+        "median": -0.11,
+        "p95": 2.78,
+        "min": -0.46,
+        "max": 2.99
+      },
+      "targetAngle": {
+        "n": 14,
+        "median": 22.72,
+        "p95": 25.96,
+        "min": 22.04,
+        "max": 26.08
+      },
+      "maxTurretVelocity": 10.3,
+      "speedMax": 3.73,
+      "yawMax": 12.69,
+      "targetRange": {
+        "n": 14,
+        "median": 2966.07,
+        "p95": 3002.1,
+        "min": 2953.11,
+        "max": 3005.48
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        85.83,
+        130.51,
+        32.39
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 3,
+          "median": 46.9,
+          "p95": 76.9,
+          "min": -164.26,
+          "max": 80.24
+        },
+        "middle": {
+          "n": 5,
+          "median": -92.32,
+          "p95": -22.73,
+          "min": -146.98,
+          "max": -6.92
+        },
+        "late": {
+          "n": 6,
+          "median": 12.5,
+          "p95": 39.84,
+          "min": -124.54,
+          "max": 40.62
+        }
+      },
+      "operatorObservation": "2/4; first/third good, second/fourth short"
+    },
+    {
+      "seq": 8,
+      "t": 108.960251032,
+      "count": 4,
+      "target": 3163,
+      "actual": 3214,
+      "rpm": {
+        "n": 15,
+        "median": 3171.43,
+        "p95": 3257.14,
+        "min": 3000.0,
+        "max": 3257.14
+      },
+      "rpmErr": {
+        "n": 15,
+        "median": 7.55,
+        "p95": 93.47,
+        "min": -164.15,
+        "max": 94.04
+      },
+      "turret": {
+        "n": 15,
+        "median": 0.45,
+        "p95": 0.63,
+        "min": 0.06,
+        "max": 0.64
+      },
+      "settledTurret": {
+        "n": 15,
+        "median": 0.45,
+        "p95": 0.63,
+        "min": 0.06,
+        "max": 0.64
+      },
+      "signedTurret": {
+        "n": 15,
+        "median": -0.45,
+        "p95": 0.1,
+        "min": -0.64,
+        "max": 0.48
+      },
+      "targetAngle": {
+        "n": 15,
+        "median": 28.5,
+        "p95": 28.51,
+        "min": 28.49,
+        "max": 28.52
+      },
+      "maxTurretVelocity": 8.5,
+      "speedMax": 0.68,
+      "yawMax": 2.16,
+      "targetRange": {
+        "n": 15,
+        "median": 3163.73,
+        "p95": 3164.04,
+        "min": 3154.96,
+        "max": 3164.15
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        97.22,
+        130.27,
+        16.51
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 7.59,
+          "p95": 44.04,
+          "min": -164.15,
+          "max": 50.46
+        },
+        "middle": {
+          "n": 4,
+          "median": -116.18,
+          "p95": -41.23,
+          "min": -163.05,
+          "max": -34.85
+        },
+        "late": {
+          "n": 7,
+          "median": 50.52,
+          "p95": 93.79,
+          "min": -162.64,
+          "max": 94.04
+        }
+      },
+      "operatorObservation": "4/4; third path differed"
+    },
+    {
+      "seq": 9,
+      "t": 129.692100031,
+      "count": 4,
+      "target": 3058,
+      "actual": 3086,
+      "rpm": {
+        "n": 17,
+        "median": 3042.86,
+        "p95": 3085.71,
+        "min": 2871.43,
+        "max": 3085.71
+      },
+      "rpmErr": {
+        "n": 17,
+        "median": -15.04,
+        "p95": 28.04,
+        "min": -186.46,
+        "max": 28.14
+      },
+      "turret": {
+        "n": 17,
+        "median": 0.12,
+        "p95": 0.23,
+        "min": 0.11,
+        "max": 0.28
+      },
+      "settledTurret": {
+        "n": 15,
+        "median": 0.12,
+        "p95": 0.22,
+        "min": 0.11,
+        "max": 0.22
+      },
+      "signedTurret": {
+        "n": 17,
+        "median": -0.12,
+        "p95": -0.11,
+        "min": -0.28,
+        "max": -0.11
+      },
+      "targetAngle": {
+        "n": 17,
+        "median": 32.54,
+        "p95": 32.55,
+        "min": 32.53,
+        "max": 32.55
+      },
+      "maxTurretVelocity": 2.1,
+      "speedMax": 0.26,
+      "yawMax": 2.08,
+      "targetRange": {
+        "n": 17,
+        "median": 3057.9,
+        "p95": 3058.08,
+        "min": 3057.57,
+        "max": 3058.14
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        94.73,
+        127.93,
+        13.54
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 5,
+          "median": 27.65,
+          "p95": 27.91,
+          "min": -186.36,
+          "max": 27.93
+        },
+        "middle": {
+          "n": 4,
+          "median": -122.06,
+          "p95": -27.98,
+          "min": -186.46,
+          "max": -15.15
+        },
+        "late": {
+          "n": 8,
+          "median": 6.32,
+          "p95": 28.1,
+          "min": -100.81,
+          "max": 28.14
+        }
+      },
+      "operatorObservation": "3/3; third slightly short"
+    },
+    {
+      "seq": 10,
+      "t": 141.607678562,
+      "count": 4,
+      "target": 3057,
+      "actual": 3086,
+      "rpm": {
+        "n": 16,
+        "median": 3042.86,
+        "p95": 3128.57,
+        "min": 2871.43,
+        "max": 3128.57
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -14.65,
+        "p95": 70.66,
+        "min": -186.47,
+        "max": 71.07
+      },
+      "turret": {
+        "n": 16,
+        "median": 0.29,
+        "p95": 0.43,
+        "min": 0.09,
+        "max": 0.45
+      },
+      "settledTurret": {
+        "n": 13,
+        "median": 0.3,
+        "p95": 0.39,
+        "min": 0.09,
+        "max": 0.42
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": 0.25,
+        "p95": 0.39,
+        "min": -0.45,
+        "max": 0.42
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -21.99,
+        "p95": -21.98,
+        "min": -22.0,
+        "max": -21.98
+      },
+      "maxTurretVelocity": 7.2,
+      "speedMax": 0.86,
+      "yawMax": 1.49,
+      "targetRange": {
+        "n": 16,
+        "median": 3057.57,
+        "p95": 3058.1,
+        "min": 3056.47,
+        "max": 3058.15
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        28.99,
+        13.37,
+        -101.98
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 28.26,
+          "p95": 29.1,
+          "min": -14.78,
+          "max": 29.24
+        },
+        "middle": {
+          "n": 5,
+          "median": -143.28,
+          "p95": -31.69,
+          "min": -186.2,
+          "max": -14.51
+        },
+        "late": {
+          "n": 7,
+          "median": 70.43,
+          "p95": 70.9,
+          "min": -186.47,
+          "max": 71.07
+        }
+      },
+      "operatorObservation": "4/4; third slightly shorter"
+    },
+    {
+      "seq": 11,
+      "t": 152.30068830300002,
+      "count": 4,
+      "target": 3082,
+      "actual": 3129,
+      "rpm": {
+        "n": 16,
+        "median": 3042.86,
+        "p95": 3235.71,
+        "min": 2914.29,
+        "max": 3300.0
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -39.01,
+        "p95": 153.83,
+        "min": -168.01,
+        "max": 217.54
+      },
+      "turret": {
+        "n": 16,
+        "median": 0.18,
+        "p95": 3.38,
+        "min": 0.01,
+        "max": 4.15
+      },
+      "settledTurret": {
+        "n": 14,
+        "median": 0.17,
+        "p95": 0.76,
+        "min": 0.01,
+        "max": 0.98
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": 0.18,
+        "p95": 3.38,
+        "min": -0.16,
+        "max": 4.15
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -31.17,
+        "p95": -31.16,
+        "min": -31.18,
+        "max": -31.15
+      },
+      "maxTurretVelocity": 25.2,
+      "speedMax": 0.23,
+      "yawMax": 1.79,
+      "targetRange": {
+        "n": 16,
+        "median": 3082.01,
+        "p95": 3082.51,
+        "min": 3081.5,
+        "max": 3082.66
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        26.51,
+        13.43,
+        -95.35
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 25.31,
+          "p95": 46.61,
+          "min": -38.91,
+          "max": 46.64
+        },
+        "middle": {
+          "n": 5,
+          "median": -125.06,
+          "p95": -56.18,
+          "min": -168.01,
+          "max": -39.11
+        },
+        "late": {
+          "n": 7,
+          "median": 3.77,
+          "p95": 192.06,
+          "min": -167.94,
+          "max": 217.54
+        }
+      },
+      "operatorObservation": "3/4; second short"
+    },
+    {
+      "seq": 12,
+      "t": 160.55778909100002,
+      "count": 4,
+      "target": 2968,
+      "actual": 3000,
+      "rpm": {
+        "n": 16,
+        "median": 2935.71,
+        "p95": 3042.86,
+        "min": 2785.71,
+        "max": 3042.86
+      },
+      "rpmErr": {
+        "n": 16,
+        "median": -33.96,
+        "p95": 73.46,
+        "min": -183.49,
+        "max": 73.96
+      },
+      "turret": {
+        "n": 16,
+        "median": 1.96,
+        "p95": 2.32,
+        "min": 1.67,
+        "max": 2.39
+      },
+      "settledTurret": {
+        "n": 16,
+        "median": 1.96,
+        "p95": 2.32,
+        "min": 1.67,
+        "max": 2.39
+      },
+      "signedTurret": {
+        "n": 16,
+        "median": 1.96,
+        "p95": 2.32,
+        "min": 1.67,
+        "max": 2.39
+      },
+      "targetAngle": {
+        "n": 16,
+        "median": -29.01,
+        "p95": -29.0,
+        "min": -29.02,
+        "max": -29.0
+      },
+      "maxTurretVelocity": 5.8,
+      "speedMax": 0.8,
+      "yawMax": 1.98,
+      "targetRange": {
+        "n": 16,
+        "median": 2969.45,
+        "p95": 2973.08,
+        "min": 2968.17,
+        "max": 2979.52
+      },
+      "end": "FEED_TIMER_COMPLETE",
+      "pose": [
+        85.15,
+        13.7,
+        -25.85
+      ],
+      "rpmBuckets": {
+        "early": {
+          "n": 4,
+          "median": 52.06,
+          "p95": 73.71,
+          "min": 30.88,
+          "max": 73.96
+        },
+        "middle": {
+          "n": 4,
+          "median": -145.61,
+          "p95": -67.84,
+          "min": -183.49,
+          "max": -55.05
+        },
+        "late": {
+          "n": 8,
+          "median": -33.96,
+          "p95": 73.15,
+          "min": -140.74,
+          "max": 73.29
+        }
+      },
+      "operatorObservation": "4/4; second slightly shorter"
+    }
+  ],
+  "rpmAbsError": {
+    "n": 189,
+    "median": 72.46,
+    "p95": 185.07,
+    "min": 3.77,
+    "max": 219.39
+  },
+  "rpmWithin75": 0.5238095238095238
+}

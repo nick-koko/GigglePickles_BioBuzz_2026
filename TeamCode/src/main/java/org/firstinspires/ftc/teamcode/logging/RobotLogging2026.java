@@ -143,6 +143,11 @@ public final class RobotLogging2026 {
         captureError = lastMatchConfiguration = lastDetailConfiguration = "";
         contextSet = detailPreviously = false;
         experimentContext = null;
+        shotRpmReady = null;
+        shotRpmGateReason = shotPermissionReason = "";
+        heldShotRpm = Double.NaN;
+        automaticMapRpm = automaticMapAimX = Double.NaN;
+        shotTuningMode = null; selectedFeedPowers = null;
         rpmBeforeMovingCompensation = movingRpmCompensation = rpmAfterMovingCompensation = Double.NaN;
         started = true;
     }
@@ -154,6 +159,22 @@ public final class RobotLogging2026 {
         aimRequested = aim; fireRequested = requested; firePermitted = permitted;
     }
 
+    private Boolean shotRpmReady;
+    private String shotRpmGateReason = "", shotPermissionReason = "";
+    private double heldShotRpm = Double.NaN;
+    private double automaticMapRpm = Double.NaN, automaticMapAimX = Double.NaN;
+    private Boolean shotTuningMode;
+    private IntakeWithSensorsSubsystem2026.ShotFeedPowers selectedFeedPowers;
+    /** References are calculated before manual overrides; feed profile is the selected volley snapshot. */
+    public void setShotTuningContext(double rpm, double aimX, boolean tuning,
+            IntakeWithSensorsSubsystem2026.ShotFeedPowers powers) {
+        automaticMapRpm = rpm; automaticMapAimX = aimX; shotTuningMode = tuning; selectedFeedPowers = powers;
+    }
+    public void setHeldShotRpm(double rpm) { heldShotRpm = rpm; }
+    public void setShotGateDiagnostics(String rpmReason, String permissionReason) {
+        shotRpmGateReason = rpmReason; shotPermissionReason = permissionReason;
+    }
+    public void setShotRpmReady(boolean ready) { shotRpmReady = ready; }
     public void setExperimentContext(ShotExperimentLogContext2026 context) { experimentContext=context; }
     /** Records the actual values computed by TeleOp, rather than recalculating from later samples. */
     public void setMovingRpmContext(double before, double compensation, double after) {
@@ -300,6 +321,17 @@ public final class RobotLogging2026 {
         f.upperOverlapSeconds = i.getUpperOverlapSeconds();
         f.recoveryDecision = i.getRecoveryDecision();
         f.recoveryReason = i.getLastRecoveryReason();
+        f.automaticMapRpm = automaticMapRpm; f.automaticMapAimX = automaticMapAimX;
+        f.shotTuningMode = shotTuningMode;
+        if (selectedFeedPowers != null) {
+            f.selectedIntakePower = selectedFeedPowers.intake;
+            f.selectedTransferPower = selectedFeedPowers.transfer;
+            f.selectedFeederPower = selectedFeedPowers.feeder;
+        }
+        f.appliedIntakePower = i.getAppliedIntakePower();
+        f.appliedTransferPower = i.getAppliedTransferPower();
+        f.appliedFeederPower = i.getAppliedFeederPower();
+        f.intakeControlMode = i.getAppliedControlMode();
         f.rpmBeforeMovingCompensation = rpmBeforeMovingCompensation;
         f.movingRpmCompensation = movingRpmCompensation;
         f.rpmAfterMovingCompensation = rpmAfterMovingCompensation;
@@ -307,12 +339,27 @@ public final class RobotLogging2026 {
         f.endReason = sequence.getEndReason();
         if (!contextSet) f.fireRequested = f.sequenceActive;
         f.shooterEnabled = s.isEnabled(); f.targetRpm = s.getTargetFlywheelRpm();
+        f.shotRpmReady = shotRpmReady;
+        f.shotRpmGateReason = shotRpmGateReason;
+        f.shotPermissionReason = shotPermissionReason;
+        f.shooterRecoveryAssistPower = s.getRecoveryAssistPower();
+        f.shooterPowerRequest = s.getOutputBeforeSlew();
+        f.shooterSlewLimited = s.wasSlewLimited();
+        f.shooterActiveSlewUp = s.getActiveSlewUpPerSecond();
+        f.shotRpmHeld = Double.isFinite(heldShotRpm);
+        f.heldShotRpm = heldShotRpm;
+        f.shooterFeedingLoadSupportPower = s.getFeedingLoadSupportPower();
         f.shooterPowerProfile = s.getPowerProfileState();
         f.shooterStartupElapsed = s.getStartupElapsedSeconds();
         f.shooterStartupExitReason = s.getStartupExitReason();
         f.measuredRpm = s.getMeasuredFlywheelRpm(); f.rawV = s.getBatteryVoltageRaw();
         f.filteredV = s.getBatteryVoltageFiltered(); f.boostRequested = sequence.isBoostActive();
         f.boostApplied = s.isMinimumPowerOverrideActive(); f.appliedPower = s.getAppliedPower();
+        f.fullGateBackoffElapsed=i.getFullGateBackoffElapsedSeconds();
+        f.fullGateBackoffCommandRpm=i.getFullGateBackoffCommandRpm();
+        f.fullGateBackoffActive=i.isFullGateBackoffActive();
+        f.fullGateBackoffState=i.getFullGateBackoffState();
+        f.gatePreopenedFull=i.isGatePreopenedForFullInventory();
         f.intakeMode = i.getIntakeMode().name(); f.jamReverse = i.isJamReversing();
         if (robotAvailable) {
             f.flower = FlowerIntakeSubsystem2026.INSTANCE.getPosition().name();
@@ -333,6 +380,7 @@ public final class RobotLogging2026 {
                             / TurretSubsystem2026.ROBOT_FRONT_RELATIVE_SIGN;
                 }
                 f.turretReady = t.isAimReady(); f.turretReachable = t.isTargetReachable();
+                copyTurretDiagnostics(f, t);
             }
         }
         if (writer != null) {
@@ -340,6 +388,33 @@ public final class RobotLogging2026 {
             f.queueRows = writer.getQueueSize();
         }
         return f;
+    }
+
+    /** Copies cached controller observations; usable in basic and detailed logs without extra I/O. */
+    static void copyTurretDiagnostics(RobotLogFrame2026 f, TurretController2026 t) {
+        if (t.getMode() == TurretController2026.Mode.CHASSIS_ONLY) return;
+        f.turretLeftCommand = t.getLeftPosition();
+        f.turretRightCommand = t.getRightPosition();
+        f.turretSettledAssist = t.getSettledAssistDegrees();
+        f.turretCommonError = t.getSettledCommonErrorDegrees();
+        f.turretSettledAssistState = t.getSettledAssistState();
+        f.turretAngleAssist = t.getAngleAssistDegrees();
+        f.turretFeedbackTrim = t.getAppliedFeedbackTrimDegrees();
+        f.turretTrimLimited = t.isFeedbackTrimLimited();
+        f.turretFeedbackError = t.getFeedbackErrorDegrees();
+        f.turretLearnedServoZero = t.getServoOffset();
+        f.turretIntegralTrim = t.getIntegralTrimDegrees();
+        f.turretIntegralState = t.getIntegralState();
+        f.turretIntegralResetReason = t.getIntegralResetReason();
+        f.turretIntegralResetCount = t.getIntegralResetCount();
+        f.turretCalibrationSummary = t.getCalibrationSummary();
+        f.turretSignedEncoderDisagreement = t.getSignedEncoderDisagreementDegrees();
+        if (t.getMode() == TurretController2026.Mode.TRACKING) {
+            f.turretRawQuadTicks = t.getCachedEncoderTicks();
+            f.turretAnalogPhase = t.getRawDegrees();
+            f.turretAnalogVoltage = t.getRawVoltage();
+            f.turretEncoderDisagreement = t.getEncoderDisagreementDegrees();
+        }
     }
 
     private Object[] detailValues(long now) {
@@ -512,11 +587,34 @@ public final class RobotLogging2026 {
                     : shot.distanceInches + "," + shot.flywheelRpm + "," + shot.intakePower
                     + "," + shot.transferPower + "," + shot.feederPower);
         }
+        String[] sideNames={"LOWER_RPM_POINTS","UPPER_RPM_POINTS"};
+        ShotTable.RpmPoint[][] sideRows={ShotTable.LOWER_RPM_POINTS,ShotTable.UPPER_RPM_POINTS};
+        for(int side=0;side<sideRows.length;side++) {
+            ShotTable.RpmPoint[] points=sideRows[side];
+            values.put("ShotTable."+sideNames[side]+".length",points==null?"null":String.valueOf(points.length));
+            if(points!=null)for(int index=0;index<points.length;index++) {
+                ShotTable.RpmPoint point=points[index];
+                values.put("ShotTable."+sideNames[side]+"["+index+"]",point==null?"null":point.distanceInches+","+point.flywheelRpm);
+            }
+        }
+        ShotTable.PositionRpmTrim[] rpmTrims=ShotTable.POSITION_RPM_TRIMS;
+        values.put("ShotTable.POSITION_RPM_TRIMS.length",rpmTrims==null?"null":String.valueOf(rpmTrims.length));
+        if(rpmTrims!=null)for(int index=0;index<rpmTrims.length;index++) {
+            ShotTable.PositionRpmTrim trim=rpmTrims[index];
+            values.put("ShotTable.POSITION_RPM_TRIMS["+index+"]",trim==null?"null":trim.robotX+","+trim.robotY+","+trim.deltaRpm+","+trim.radius+","+trim.confidence);
+        }
         ShotTable.AimPoint[] aimPoints = ShotTable.AIM_POINTS;
         values.put("ShotTable.AIM_POINTS.length", aimPoints == null ? "null" : String.valueOf(aimPoints.length));
         if (aimPoints != null) for (int index = 0; index < aimPoints.length; index++) {
             ShotTable.AimPoint aim = aimPoints[index];
             values.put("ShotTable.AIM_POINTS[" + index + "]", aim == null ? "null" : aim.robotX + "," + aim.targetX);
+        }
+        org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.FieldAimTrim[] trims=
+                org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.FIELD_AIM_TRIMS;
+        values.put("PositionAimTable2026.FIELD_AIM_TRIMS.length",trims==null?"null":String.valueOf(trims.length));
+        if(trims!=null)for(int index=0;index<trims.length;index++) {
+            org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.FieldAimTrim trim=trims[index];
+            values.put("PositionAimTable2026.FIELD_AIM_TRIMS["+index+"]",trim==null?"null":trim.robotX+","+trim.robotY+","+trim.deltaX+","+trim.radius+","+trim.confidence);
         }
         StringBuilder result = new StringBuilder();
         for (Map.Entry<String, String> entry : values.entrySet())

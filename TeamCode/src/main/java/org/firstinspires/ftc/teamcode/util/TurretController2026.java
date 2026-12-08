@@ -45,6 +45,21 @@ public final class TurretController2026 {
         public int readyLoops = 3;
         public double rateLimit = 532.5;
         public double outerKp = 0.12;
+        public double outerKi = 0.0;
+        // TeleOp trial: extra feedback only in the negative-angle region with observed overshoot.
+        public boolean negativeAngleAssistEnabled = false;
+        public double negativeAngleAssistGain = 0.25;
+        public double negativeAngleAssistMax = 1.0;
+        public boolean settledAssistEnabled = false;
+        public double settledAssistGain = 0.35;
+        public double settledAssistMax = 1.0;
+        public double settledAssistDeadband = 0.75;
+        public double settledAssistDisagreement = 3.0;
+        public double settledAssistDwellSeconds = 0.10;
+        public double maxIntegralTrim = 4.0;
+        public double integralResetTargetDelta = 5.0;
+        public double integralPauseSeconds = 0.30;
+        public double integralEncoderDisagreementDegrees = 2.0;
         public double maxTrim = 8.0;
         public double fixedAngle = 0.0;
         public double autonomousAngle = 0.0;
@@ -68,15 +83,17 @@ public final class TurretController2026 {
         }
 
         private boolean isValid() {
-            double[] values = {encoderCpr, encoderRatio, quadSign, absoluteSign, absoluteMaxVoltage,
+            double[] values = {settledAssistGain, settledAssistMax, settledAssistDeadband, settledAssistDisagreement, settledAssistDwellSeconds, negativeAngleAssistGain, negativeAngleAssistMax, encoderCpr, encoderRatio, quadSign, absoluteSign, absoluteMaxVoltage,
                     absoluteOffset, minAngle, maxAngle, servoCenter, servoTravel, minServo, maxServo,
                     servoZeroOffset, differential, frontOffset, robotRelativeSign, centerAngle,
                     settleSeconds, timeoutSeconds, maxCenterError, handoffTolerance, readyTolerance,
-                    readySpeed, rateLimit, outerKp, maxTrim, fixedAngle, autonomousAngle,
+                    readySpeed, rateLimit, outerKp, outerKi, maxIntegralTrim, integralResetTargetDelta,
+                    integralPauseSeconds, integralEncoderDisagreementDegrees, maxTrim, fixedAngle, autonomousAngle,
                     encoderDisagreementDegrees, encoderDisagreementSeconds, unreachableSwitchHysteresis,
                     startupAnalogStableSeconds, startupAnalogTolerance, handoffConfirmSeconds};
             for (double value : values) if (!Double.isFinite(value)) return false;
-            return encoderCpr > 0 && encoderRatio > 0 && servoTravel > 0 && absoluteMaxVoltage > 0
+            return settledAssistGain >= 0 && settledAssistMax >= 0 && settledAssistDeadband >= 0
+                    && settledAssistDisagreement > 0 && settledAssistDwellSeconds >= 0 && negativeAngleAssistGain >= 0 && negativeAngleAssistMax >= 0 && encoderCpr > 0 && encoderRatio > 0 && servoTravel > 0 && absoluteMaxVoltage > 0
                     && Math.abs(quadSign) == 1 && Math.abs(absoluteSign) == 1
                     && Math.abs(robotRelativeSign) == 1 && minAngle < maxAngle
                     && minServo >= 0 && maxServo <= 1 && minServo < maxServo
@@ -84,7 +101,9 @@ public final class TurretController2026 {
                     && settleSeconds >= 0 && timeoutSeconds > settleSeconds && maxCenterError >= 0
                     && handoffTolerance >= 0 && readyTolerance >= 0 && readySpeed >= 0
                     && startupAnalogStableSeconds > 0 && startupAnalogTolerance > 0 && handoffConfirmSeconds > 0
-                    && readyLoops > 0 && rateLimit > 0 && maxTrim >= 0
+                    && readyLoops > 0 && rateLimit > 0 && maxTrim >= 0 && outerKi >= 0
+                    && maxIntegralTrim >= 0 && integralResetTargetDelta > 0 && integralPauseSeconds >= 0
+                    && integralEncoderDisagreementDegrees > 0
                     && encoderDisagreementDegrees > 0 && encoderDisagreementSeconds > 0
                     && unreachableSwitchHysteresis >= 0;
         }
@@ -124,6 +143,19 @@ public final class TurretController2026 {
     private double measured = Double.NaN, velocity, quadratureOffset, servoOffset;
     private double target, commanded, leftPosition = Double.NaN, rightPosition = Double.NaN;
     private double raw = Double.NaN, centerRawAverage = Double.NaN;
+    private double rawVoltage = Double.NaN;
+    private double appliedFeedbackTrim;
+    private boolean angleAssistAllowed;
+    private double settledAssist, settledCommonError = Double.NaN, settledAssistSince = Double.NaN;
+    private String settledAssistState = "DISABLED";
+    private double angleAssist, assistPreviousTarget = Double.NaN;
+    private double feedbackError = Double.NaN;
+    private boolean feedbackTrimLimited;
+    private double integralTrim, lastIntegralTrim, integralPreviousTarget = Double.NaN;
+    private boolean integralMotionAllowed;
+    private double integralPauseStarted = Double.NaN;
+    private String integralState = "NOT_READY", integralResetReason = "NONE", calibrationSummary = "";
+    private int integralResetCount;
     private double centerRawAnchor = Double.NaN, centerMinDelta, centerMaxDelta;
     private double centerStableSince = Double.NaN, centerLastSample = Double.NaN, centerStableElapsed;
     private int centerAnalogSamples;
@@ -162,6 +194,7 @@ public final class TurretController2026 {
 
     /** Queue a reference for passive verification. True means eligible, not yet confirmed. */
     public boolean restore(Snapshot snapshot) {
+        clearIntegral("REFERENCE_CHANGE");
         if (mode != Mode.TRACKING || state == State.FAULT || outputsAllowed || snapshot == null) return false;
         ticks = previousTicks = hardware.encoderTicks();
         raw = readRaw();
@@ -311,6 +344,9 @@ public final class TurretController2026 {
     public void update(double now) {
         double dt = Math.max(0.0, now - previousTime);
         previousTime = now;
+        if (state != State.READY || !outputsAllowed) {
+            clearIntegral(); clearSettledAssist("NOT_READY"); angleAssist = 0; assistPreviousTarget = Double.NaN; integralState = "NOT_READY";
+        }
         if (state == State.DISABLED) return;
         if (state == State.FAULT) {
             // Keep the alignment display live while the fault stays latched.
@@ -319,6 +355,18 @@ public final class TurretController2026 {
         }
         if (!Double.isFinite(config.rateLimit) || config.rateLimit <= 0
                 || !Double.isFinite(config.outerKp) || config.outerKp < 0
+                || !Double.isFinite(config.settledAssistGain) || config.settledAssistGain < 0
+                || !Double.isFinite(config.settledAssistMax) || config.settledAssistMax < 0
+                || !Double.isFinite(config.settledAssistDeadband) || config.settledAssistDeadband < 0
+                || !Double.isFinite(config.settledAssistDisagreement) || config.settledAssistDisagreement <= 0
+                || !Double.isFinite(config.settledAssistDwellSeconds) || config.settledAssistDwellSeconds < 0
+                || !Double.isFinite(config.negativeAngleAssistGain) || config.negativeAngleAssistGain < 0
+                || !Double.isFinite(config.negativeAngleAssistMax) || config.negativeAngleAssistMax < 0
+                || !Double.isFinite(config.outerKi) || config.outerKi < 0
+                || !Double.isFinite(config.maxIntegralTrim) || config.maxIntegralTrim < 0
+                || !Double.isFinite(config.integralResetTargetDelta) || config.integralResetTargetDelta <= 0
+                || !Double.isFinite(config.integralPauseSeconds) || config.integralPauseSeconds < 0
+                || !Double.isFinite(config.integralEncoderDisagreementDegrees) || config.integralEncoderDisagreementDegrees <= 0
                 || !Double.isFinite(config.maxTrim) || config.maxTrim < 0
                 || !Double.isFinite(config.fixedAngle)
                 || !Double.isFinite(config.unreachableSwitchHysteresis) || config.unreachableSwitchHysteresis < 0) {
@@ -371,6 +419,7 @@ public final class TurretController2026 {
                 // This learns servo zero ONLY after an intentional known-position command.
                 servoOffset = config.servoZeroOffset + resolved - config.centerAngle;
                 measured = target = commanded = resolved;
+                calibrationSummary = calibrationDetails("STARTUP_CENTER", centerRawAverage, resolved);
                 calibrated = true;
                 state = State.READY;
                 status = "Calibrated from center; using quadrature";
@@ -421,13 +470,109 @@ public final class TurretController2026 {
         double previousCommand = commanded;
         commanded += clip(target - commanded, -step, step);
         if (mode == Mode.FIXED && previousCommand != commanded) fixedStarted = now;
-        double trim = mode == Mode.TRACKING && !benchServoOnly && !servoOnlyFallback
-                ? clip(config.outerKp * (target - measured), -config.maxTrim, config.maxTrim) : 0;
-        apply(clip(commanded + trim, config.minAngle, config.maxAngle));
+        boolean feedbackEnabled = mode == Mode.TRACKING && !benchServoOnly && !servoOnlyFallback;
+        feedbackError = feedbackEnabled ? target - measured : Double.NaN;
+        double targetRate = Double.isFinite(integralPreviousTarget) && dt > 0
+                ? Math.abs(target - integralPreviousTarget) / dt : Double.POSITIVE_INFINITY;
+        integralPreviousTarget = target;
+        double assistTargetRate = Double.isFinite(assistPreviousTarget) && dt > 0
+                ? Math.abs(target - assistPreviousTarget) / dt : Double.POSITIVE_INFINITY;
+        assistPreviousTarget = target;
+        updateSettledAssist(now, dt, feedbackEnabled, assistTargetRate);
+        boolean assistTrusted = !config.settledAssistEnabled && feedbackEnabled && angleAssistAllowed && config.negativeAngleAssistEnabled
+                && targetReachable && integralMotionAllowed && dt > 0 && dt <= .15
+                && getEncoderDisagreementDegrees() <= config.integralEncoderDisagreementDegrees
+                && assistTargetRate <= 3 && Math.abs(target - commanded) <= .1 && Math.abs(velocity) <= 10;
+        // Fade in between -45 and -75 degrees. Unlike a fixed aim offset, this cannot
+        // push farther in the wrong direction when a new session has opposite error.
+        double assistWeight = clip((-target - 45) / 30, 0, 1);
+        double desiredAssist = assistTrusted ? assistWeight * clip(config.negativeAngleAssistGain
+                * Math.min(0, feedbackError + 1), -config.negativeAngleAssistMax, 0) : 0;
+        if (!assistTrusted) angleAssist = 0;
+        else angleAssist += clip(desiredAssist - angleAssist, -2 * dt, 2 * dt);
+        String reset = !feedbackEnabled ? "FEEDBACK_UNAVAILABLE" : config.outerKi <= 0 ? "DISABLED"
+                : !targetReachable ? "UNREACHABLE" : !(dt > 0 && dt <= .15) ? "CONTROL_SAMPLE_GAP"
+                : !(getEncoderDisagreementDegrees() <= config.integralEncoderDisagreementDegrees) ? "ENCODER_DISAGREEMENT" : "";
+        String pause = !integralMotionAllowed ? "CHASSIS_MOTION" : targetRate > 3 ? "TARGET_MOVING"
+                : Math.abs(target - commanded) > .1 ? "COMMAND_MOVING"
+                : Math.abs(velocity) > 10 ? "TURRET_MOVING" : "";
+        if (!reset.isEmpty()) {
+            clearIntegral(reset); integralState = "RESET_" + reset;
+        } else if (!pause.isEmpty()) {
+            if (!Double.isFinite(integralPauseStarted)) integralPauseStarted = now;
+            if (now - integralPauseStarted >= config.integralPauseSeconds) {
+                clearIntegral("SUSTAINED_" + pause);
+                integralState = "RESET_SUSTAINED_" + pause;
+            } else integralState = "PAUSED_" + pause;
+        } else {
+            integralPauseStarted = Double.NaN;
+            integralState = "ACCUMULATING";
+            double candidate = clip(integralTrim + config.outerKi * feedbackError * dt,
+                    -config.maxIntegralTrim, config.maxIntegralTrim);
+            double proposed = config.outerKp * feedbackError + candidate + angleAssist + settledAssist;
+            double bounded = clip(commanded + clip(proposed, -config.maxTrim, config.maxTrim),
+                    config.minAngle, config.maxAngle) - commanded;
+            // Accept unwinding, but do not integrate farther into a trim/travel limit.
+            if (Math.abs(proposed - bounded) <= 1e-9 || feedbackError * (proposed - bounded) <= 0)
+                integralTrim = candidate;
+            else integralState = "PAUSED_OUTPUT_LIMIT";
+        }
+        double requestedTrim = feedbackEnabled ? config.outerKp * feedbackError + integralTrim + angleAssist + settledAssist : 0;
+        lastIntegralTrim = feedbackEnabled ? integralTrim : 0;
+        double trim = clip(requestedTrim, -config.maxTrim, config.maxTrim);
+        double outputAngle = clip(commanded + trim, config.minAngle, config.maxAngle);
+        appliedFeedbackTrim = outputAngle - commanded;
+        feedbackTrimLimited = Math.abs(appliedFeedbackTrim - requestedTrim) > 1e-9;
+        apply(outputAngle);
         readyLoops = mode == Mode.TRACKING && targetReachable
                 && Math.abs(target - measured) <= config.readyTolerance
                 && Math.abs(velocity) <= config.readySpeed ? readyLoops + 1 : 0;
         cacheSnapshot();
+    }
+
+    /** Bounded proportional help only in the direction independently supported by both encoders. */
+    private void updateSettledAssist(double now, double dt, boolean feedbackEnabled, double targetRate) {
+        settledCommonError = Double.NaN;
+        String blocked = !config.settledAssistEnabled || !angleAssistAllowed ? "DISABLED"
+                : !feedbackEnabled ? "FEEDBACK_UNAVAILABLE" : !targetReachable ? "UNREACHABLE"
+                : !(dt > 0 && dt <= .15) ? "CONTROL_SAMPLE_GAP"
+                : !integralMotionAllowed ? "CHASSIS_MOTION"
+                : targetRate > 3 ? "TARGET_MOVING" : Math.abs(target-commanded) > .1 ? "COMMAND_MOVING"
+                : Math.abs(velocity) > 10 ? "TURRET_MOVING" : "";
+        if (!blocked.isEmpty()) { clearSettledAssist(blocked); return; }
+        double disagreement = getSignedEncoderDisagreementDegrees();
+        // This helper does not integrate or change the trusted reference. It may help
+        // across the 2deg integral cutoff only when both sensors still agree on direction.
+        if (!Double.isFinite(disagreement) || Math.abs(disagreement) > config.settledAssistDisagreement
+                || Math.abs(disagreement) > config.encoderDisagreementDegrees) {
+            clearSettledAssist("ENCODER_DISAGREEMENT"); return;
+        }
+        double analogError = feedbackError - disagreement;
+        if (!Double.isFinite(feedbackError) || !Double.isFinite(analogError)) {
+            clearSettledAssist("INVALID_ERROR"); return;
+        }
+        if (feedbackError * analogError <= 0) {
+            clearSettledAssist("ENCODER_DIRECTION_CONFLICT"); return;
+        }
+        settledCommonError = Math.copySign(Math.min(Math.abs(feedbackError),Math.abs(analogError)),feedbackError);
+        if (Math.abs(settledCommonError) <= config.settledAssistDeadband) {
+            // No accumulation or minimum correction inside the measured error band.
+            settledAssist += clip(-settledAssist,-2*dt,2*dt);
+            settledAssistSince = Double.NaN; settledAssistState = "WITHIN_BAND"; return;
+        }
+        if (!Double.isFinite(settledAssistSince)) settledAssistSince = now;
+        if (now-settledAssistSince < config.settledAssistDwellSeconds) {
+            settledAssistState = "SETTLING"; return;
+        }
+        double requested = clip(config.settledAssistGain * Math.copySign(
+                Math.abs(settledCommonError)-config.settledAssistDeadband,settledCommonError),
+                -config.settledAssistMax,config.settledAssistMax);
+        settledAssist += clip(requested-settledAssist,-2*dt,2*dt);
+        settledAssistState = "CORRECTING";
+    }
+
+    private void clearSettledAssist(String reason) {
+        settledAssist=0; settledAssistSince=Double.NaN; settledAssistState=reason;
     }
 
     private void clearCenterWindow() {
@@ -492,6 +637,7 @@ public final class TurretController2026 {
                 leftPosition = handoff.leftPosition;
                 rightPosition = handoff.rightPosition;
                 calibrated = restoredFromAutonomous = true;
+                calibrationSummary = calibrationDetails("AUTONOMOUS_HANDOFF", raw, measured);
                 handoffPending = false;
                 status = "Autonomous reference confirmed; outputs blocked until Play";
             }
@@ -522,6 +668,7 @@ public final class TurretController2026 {
     }
 
     private void useServoOnly(String reason) {
+        clearIntegral("ENCODER_FALLBACK");
         if (servoOnlyFallback) return;
         servoOnlyFallback = true;
         if (config.benchControlsEnabled) benchServoOnly = true;
@@ -544,6 +691,7 @@ public final class TurretController2026 {
 
     public void setTarget(double angle) {
         if (!Double.isFinite(angle)) return;
+        if (Math.abs(angle - target) >= config.integralResetTargetDelta) clearIntegral("TARGET_JUMP");
         target = clip(angle, config.minAngle, config.maxAngle);
         targetReachable = target == angle;
     }
@@ -625,8 +773,9 @@ public final class TurretController2026 {
                 servoOffset, raw, leftPosition, rightPosition);
     }
 
-    public void stop() { outputsAllowed = startRequested = false; readyLoops = 0; }
+    public void stop() { clearSettledAssist("STOP"); angleAssist = 0; angleAssistAllowed = false; outputsAllowed = startRequested = false; readyLoops = 0; integralMotionAllowed = false; clearIntegral("STOP"); }
     public void fail(String reason) {
+        integralMotionAllowed = false; clearIntegral("FAULT");
         state = State.FAULT;
         calibrated = outputsAllowed = startRequested = false;
         status = reason;
@@ -652,6 +801,7 @@ public final class TurretController2026 {
     }
     private double readRaw() {
         double voltage = hardware.absoluteVoltage();
+        rawVoltage = voltage;
         return !Double.isFinite(voltage) || voltage < 0 || voltage > config.absoluteMaxVoltage + 0.1
                 ? Double.NaN : wrap360(voltage / config.absoluteMaxVoltage * 360);
     }
@@ -686,6 +836,48 @@ public final class TurretController2026 {
     public double getVelocity() { return velocity; }
     public double getTarget() { return target; }
     public double getRawDegrees() { return raw; }
+    /** Cached samples/commands only: logging must not add hardware reads. */
+    public double getRawVoltage() { return rawVoltage; }
+    public void setAngleAssistAllowed(boolean allowed) {
+        angleAssistAllowed = allowed;
+        if (!allowed) { angleAssist = 0; clearSettledAssist("DISABLED"); }
+    }
+    public double getSettledAssistDegrees() { return settledAssist; }
+    public double getSettledCommonErrorDegrees() { return settledCommonError; }
+    public String getSettledAssistState() { return settledAssistState; }
+    /** Extra requested correction; total applied trim remains bounded by maxTrim/travel. */
+    public double getAngleAssistDegrees() { return angleAssist; }
+    public double getAppliedFeedbackTrimDegrees() { return appliedFeedbackTrim; }
+    /** Error used by the last control update, before a later OpMode target request. */
+    public double getFeedbackErrorDegrees() { return feedbackError; }
+    public double getIntegralTrimDegrees() { return lastIntegralTrim; }
+    public void setIntegralMotionAllowed(boolean allowed) {
+        integralMotionAllowed = allowed;
+    }
+    private void clearIntegral() { clearIntegral("CALIBRATION_OR_STATE"); }
+    private void clearIntegral(String reason) {
+        if (Math.abs(integralTrim) > 1e-9) { integralResetCount++; integralResetReason = reason; }
+        integralTrim = 0; integralPreviousTarget = Double.NaN; integralPauseStarted = Double.NaN;
+    }
+    public String getIntegralState() { return integralState; }
+    public String getIntegralResetReason() { return integralResetReason; }
+    public int getIntegralResetCount() { return integralResetCount; }
+    public String getCalibrationSummary() { return calibrationSummary; }
+    private String calibrationDetails(String source, double phase, double resolved) {
+        return "source=" + source + (source.equals("STARTUP_CENTER") ? " settled_analog_phase_deg=" : " analog_phase_deg=") + phase
+                + (source.equals("STARTUP_CENTER") ? " resolved_center_deg=" : " restored_angle_deg=") + resolved + " quad_ticks=" + ticks
+                + " quad_reference_deg=" + quadratureOffset + " learned_servo_zero_deg=" + servoOffset;
+    }
+    /** Includes the trim cap and the final travel-angle clamp. */
+    public boolean isFeedbackTrimLimited() { return feedbackTrimLimited; }
+    public double getEncoderDisagreementDegrees() {
+        return Math.abs(getSignedEncoderDisagreementDegrees());
+    }
+    /** Signed analog-minus-quadrature difference in turret degrees, from cached readings. */
+    public double getSignedEncoderDisagreementDegrees() {
+        return mode == Mode.TRACKING && calibrated && !servoOnlyFallback && Double.isFinite(measured)
+                ? config.absoluteSign * wrap180(raw - expectedRawPhase(measured)) / config.encoderRatio : Double.NaN;
+    }
     public double getExpectedCenterPhase() { return expectedRawPhase(config.centerAngle); }
     public double getServoOffset() { return servoOffset; }
     public double getStartupAnalogStableSeconds() { return centerStableElapsed; }

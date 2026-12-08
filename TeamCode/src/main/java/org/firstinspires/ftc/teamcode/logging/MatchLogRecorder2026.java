@@ -12,6 +12,16 @@ public final class MatchLogRecorder2026 {
     public MatchLogRecorder2026(AsyncCsvWriter2026.Sink sink) { this.sink = sink; }
 
     public void update(RobotLogFrame2026 frame, boolean enabled, double intervalMs) {
+        if (enabled && !frame.turretCalibrationSummary.isEmpty()
+                && (!enabledPreviously || previous == null
+                || !frame.turretCalibrationSummary.equals(previous.turretCalibrationSummary)))
+            event(frame, "TURRET_CALIBRATION", frame.turretCalibrationSummary);
+        if (enabled && previous != null && frame.turretIntegralResetCount != previous.turretIntegralResetCount)
+            event(frame, "TURRET_INTEGRAL_RESET", frame.turretIntegralResetReason);
+        if (enabled && frame.fireRequested && (previous == null
+                || !frame.shotPermissionReason.equals(previous.shotPermissionReason)
+                || !frame.shotRpmGateReason.equals(previous.shotRpmGateReason)))
+            event(frame, "SHOT_GATE_REASON", frame.shotPermissionReason + "; rpm=" + frame.shotRpmGateReason);
         if (enabled && !enabledPreviously) event(frame, "LOG_RESUME", "Basic stream enabled");
         if (enabled && previous == null && frame.sequenceId > 0)
             event(frame, "SHOT_START", "First observed shot request; feeding may wait for gate; not a verified launch");

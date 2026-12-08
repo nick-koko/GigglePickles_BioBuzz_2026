@@ -1,0 +1,10 @@
+{
+  "repository": "https://github.com/Pedro-Pathing/Visualizer",
+  "commit": "4115cae8fb39ce559dcb13322fb4f0d0dad73b8f",
+  "asset": "https://raw.githubusercontent.com/Pedro-Pathing/Visualizer/4115cae8fb39ce559dcb13322fb4f0d0dad73b8f/public/fields/biobuzz-dark.webp",
+  "fieldSizeInches": 141.5,
+  "imageTileSpanInches": 144,
+  "imageOverhangInches": 1.25,
+  "coordinateConvention": "Bottom-left origin; +X right; +Y up",
+  "license": "Apache-2.0"
+}

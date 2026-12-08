@@ -58,12 +58,14 @@ class WpiLog:
             self.put("/.schema/struct:" + name, "structschema", schema.encode(), 0)
 
 
-TEXT_FIELDS = set("session_id opmode phase profile event note stage plan rpm_source "
-                  "sequence_end_reason intake_mode flower_position turret_mode turret_state "
+TEXT_FIELDS = set("full_gate_backoff_state turret_settled_assist_state session_id opmode phase profile event note stage plan rpm_source "
+                  "sequence_end_reason intake_mode intake_control_mode flower_position turret_mode turret_state "
                   "intake_applied_control_mode manual_motor_test turret_status "
                   "shooter_power_profile shooter_startup_exit_reason test_suite test_run_label "
                   "test_battery_condition test_profile test_condition test_phase test_abort_reason "
-                  "build_id sequence_phase ball_count_recovery_decision ball_count_recovery_reason".split())
+                  "build_id sequence_phase ball_count_recovery_decision ball_count_recovery_reason "
+                  "shot_rpm_gate_reason shot_permission_reason turret_integral_state "
+                  "turret_integral_reset_reason turret_calibration_summary".split())
 
 
 def scalar(value: str, field: str) -> tuple[str, bytes] | None:

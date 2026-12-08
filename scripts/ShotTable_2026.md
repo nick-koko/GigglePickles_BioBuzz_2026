@@ -1,4 +1,20 @@
+> Current TeleOp RPM edits: use ShotTable.UPPER_RPM_POINTS or LOWER_RPM_POINTS. See SideRpmCurves_20261207.md. SHOTS remains shared feed/legacy-autonomous calibration.
+
 # Shared shot table and TeleOp tuning
+
+## Current tuning workflow (December 7, 2026)
+
+Tuning is currently OFF in Pickles2026Teleop after the successful December7 imports. To enter the workflow below, set ShotTable.TUNING_MODE=true. In Panels open **ShotTable**. Keep `TUNING_FOLLOW_CALCULATED=true`.
+
+1. Move to the test position. Until edited, `TUNING_FLYWHEEL_RPM`, `TUNING_TARGET_X`, `TUNING_TARGET_Y`, and the three `TUNING_*_POWER` fields follow the calculated TeleOp settings. X/Y include the current picture blend and regional corrections; RPM includes the distance bonus and driver trim. The single-ball feeder selection is included. Moving-RPM compensation stays disabled in calibration mode.
+2. Edit any of those fields and Save in Panels. Each edited field becomes an absolute override; unedited fields continue following automatically. The compact telemetry lists pinned fields. These are final targets: no extra picture/region correction or RPM bonus is added to an edited value.
+3. Shoot a stationary tuning volley and wait for feeding to finish. Automatic tuning inputs hold during the volley. An explicit aim/RPM edit during the volley invalidates that candidate; shoot again before keeping it.
+4. Increment `CAPTURE_REQUEST_ID` (1,2,3...) and Save, or press GP2 Y. A successfully accepted capture saves the last completed volley and **releases all overrides**. The next loop follows the live map at the current pose. A rejected, duplicate, unfinished, or cancelled capture keeps your edits.
+5. To discard edits without saving, increment `TUNING_RESET_REQUEST_ID` and Save. Init also resets pins. Disabling/re-enabling tuning restarts automatic following. For the old all-manual mode, explicitly choose `TUNING_FOLLOW_CALCULATED=false`.
+
+Accepted captures are queued for background export on the Control Hub under `FIRST/shot_tuning2026/<session>/samples.csv`, plus `ShotTableRows.txt`. Check **Points kept / exported**, export status and path before collecting the files. File-write failure is reported; acceptance alone is not proof of durable storage. Keep the session/export until retrieved. The file records pose, heading, nominal distance, final target X/Y, requested RPM, actual selected feed powers and request diagnostics. It is a tested request, not an automatically verified score.
+
+Per the selected workflow, capture does **not** alter the active map or laptop source. Send samples.csv for review/import and redeploy approved changes. Do not paste final RPM/aim rows blindly: distance bonuses, picture blending and regional offsets could be applied again. The exported CSV, including Y, is the authoritative capture.
 
 ## Two independent calibration inputs
 
@@ -13,7 +29,7 @@ Both field halves use the same rows. TeleOp still selects the appropriate near/f
 
 Between rows, values interpolate linearly. Outside the measured rows, each map holds its nearest endpoint and reports that in the focused telemetry; it does not extrapolate. Existing shooting-range limits still determine feed permission independently. A single row holds one constant setting; use at least two measured rows for a varying map.
 
-`ShotTable.ENABLED` controls TeleOp; `TUNING_MODE` is false by default. See the selected-calibration section below for provenance and exclusions. Disabled or empty maps retain the existing TeleOp regression/aim/feed behavior; one map can be populated before the other. The older optional `ShotCalibrationTable2026` remains as a fallback for existing callers. A populated new distance map takes precedence over it. Autonomous has its own opt-in described below. Stationary experiment profiles and normal collection speeds remain independent.
+`ShotTable.ENABLED` controls TeleOp; `TUNING_MODE` is currently false for normal practice. See the selected-calibration section below for provenance and exclusions. Disabled or empty maps retain the existing TeleOp regression/aim/feed behavior; one map can be populated before the other. The older optional `ShotCalibrationTable2026` remains as a fallback for existing callers. A populated new distance map takes precedence over it. Autonomous has its own opt-in described below. Stationary experiment profiles and normal collection speeds remain independent.
 
 ## Autonomous
 

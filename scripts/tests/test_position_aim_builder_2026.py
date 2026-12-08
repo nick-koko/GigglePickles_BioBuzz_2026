@@ -63,6 +63,28 @@ class PositionAimBuilderTest(unittest.TestCase):
         points, _=prepare([row(1),rejected])
         self.assertEqual(points[0]['target'],58)
 
+    def test_visual_trial_is_explicit_reversible_and_not_a_measurement(self):
+        visual=row(2,x=10.2,target=60,status='approved_adjustment',drift=None)
+        visual.update(evidenceType='visual_trial',note='User requested picture-only trial',priority=6)
+        data=dict(observations=[row(1),visual],cluster_radius_inches=1,
+                  conflict_target_spread_inches=.5,maximum_training_drift_inches=2,enable_visual_trials=True)
+        points,uses=builder.prepare(data)
+        self.assertEqual(points[0]['target'],60)
+        self.assertIn('unmeasured',uses['test',2])
+        data['enable_visual_trials']=False
+        points,uses=builder.prepare(data)
+        self.assertEqual(points[0]['target'],58)
+        self.assertEqual(uses['test',2],'visual trial disabled')
+
+    def test_visual_trial_cannot_claim_confirmed_without_shooting_evidence(self):
+        visual=row(1,drift=None)
+        visual.update(evidenceType='visual_trial',note='picture only')
+        with self.assertRaises(ValueError):prepare([visual])
+
+    def test_ordinary_missing_drift_remains_excluded(self):
+        points,_=prepare([row(1,drift=None)])
+        self.assertEqual(points,[])
+
 
 if __name__ == '__main__':
     unittest.main()

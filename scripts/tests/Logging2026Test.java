@@ -24,6 +24,8 @@ public final class Logging2026Test {
                     throw new AssertionError("Unexpected feeder access "+m.getName());
                 }));
         schemaAndDetail();
+        cachedTurretDiagnostics();
+        diagnosticReasonEvents();
         sequenceStartOccupancy();
         gateAndCompensationLogging();
         predictiveAimLogging();
@@ -37,6 +39,101 @@ public final class Logging2026Test {
         checkpointPolicy();
         writerAndErrors();
         System.out.println("Passed " + checks + " logging checks.");
+    }
+
+    private static void cachedTurretDiagnostics() throws Exception {
+        org.firstinspires.ftc.teamcode.util.TurretController2026.Config config =
+                new org.firstinspires.ftc.teamcode.util.TurretController2026.Config();
+        org.firstinspires.ftc.teamcode.util.TurretController2026 controller =
+                new org.firstinspires.ftc.teamcode.util.TurretController2026(
+                    org.firstinspires.ftc.teamcode.util.TurretController2026.Mode.TRACKING, config,
+                    new org.firstinspires.ftc.teamcode.util.TurretController2026.Hardware() {
+                        public int encoderTicks() { return 123; }
+                        public double absoluteVoltage() { return 1.2; }
+                        public void writeServos(double l, double r) { throw new AssertionError("logging wrote servo"); }
+                    }, 0);
+        Method copy = RobotLogging2026.class.getDeclaredMethod("copyTurretDiagnostics", RobotLogFrame2026.class,
+                org.firstinspires.ftc.teamcode.util.TurretController2026.class);
+        copy.setAccessible(true);
+        RobotLogFrame2026 frame = new RobotLogFrame2026();
+        copy.invoke(null, frame, controller);
+        Object[] values = frame.values("SAMPLE", "");
+        Map<String,Object> row = new HashMap<>();
+        for (int i=0;i<values.length;i++) row.put(RobotLogFrame2026.HEADER[i],values[i]);
+        check("basic CSV records cached raw quadrature", row.get("turret_raw_quad_ticks").equals(123.0));
+        check("basic CSV records raw analog voltage", row.get("turret_raw_analog_voltage").equals(1.2));
+        check("uncalibrated disagreement remains unknown", Double.isNaN((Double)row.get("turret_encoder_disagreement_deg")));
+        check("passive Init has no invented servo command", Double.isNaN((Double)row.get("turret_left_command")));
+        check("basic CSV contains trim-limit state", row.get("turret_trim_limited").equals(false));
+        check("unapplied feedback error remains unknown", Double.isNaN((Double)row.get("turret_feedback_error_deg")));
+        check("learned servo zero is present in basic CSV", row.get("turret_learned_servo_zero_deg").equals(config.servoZeroOffset));
+        check("settled correction logged",row.get("turret_settled_assist_deg").equals(0.0));
+        check("settled state logged",row.get("turret_settled_assist_state").equals("DISABLED"));
+        check("unavailable common error stays unknown",Double.isNaN((Double)row.get("turret_common_error_deg")));
+        check("basic CSV includes separate angle-assist contribution", row.get("turret_angle_assist_deg").equals(0.0));
+        check("basic CSV includes sampled integral contribution", row.get("turret_integral_trim_deg").equals(0.0));
+        check("absent turret retains unknown encoder", Double.isNaN(new RobotLogFrame2026().turretRawQuadTicks));
+        check("absent turret retains unknown trim limit", new RobotLogFrame2026().turretTrimLimited == null);
+        // Match the active Pickles2026Teleop caller: robotAvailable=true enables turret capture.
+        Field currentController = TurretSubsystem2026.class.getDeclaredField("controller");
+        currentController.setAccessible(true);
+        Object original = currentController.get(TurretSubsystem2026.INSTANCE);
+        RobotLogging2026 teleopLog = new RobotLogging2026();
+        teleopLog.start("Pickles2026Teleop", "TELEOP", new ShotSequenceController2026(), true);
+        teleopLog.setShotRpmReady(true);
+        teleopLog.setShotGateDiagnostics("PREPARATION_RETAINED","READY");
+        teleopLog.setHeldShotRpm(3150);
+        teleopLog.setShotTuningContext(2999, 53.5, true,
+                new IntakeWithSensorsSubsystem2026.ShotFeedPowers(.4,.4,.28));
+        Method capture = RobotLogging2026.class.getDeclaredMethod("capture",
+                com.pedropathing.geometry.Pose.class, com.pedropathing.follower.Follower.class,
+                String.class, String.class, String.class, long.class);
+        capture.setAccessible(true);
+        try {
+            currentController.set(TurretSubsystem2026.INSTANCE, controller);
+            RobotLogFrame2026 actual = (RobotLogFrame2026) capture.invoke(teleopLog,
+                    null, null, "TELEOP", "TURRET TARGET", "SHOT MAP", System.nanoTime());
+            check("Pickles2026Teleop capture includes raw turret ticks", actual.turretRawQuadTicks == 123);
+            check("Pickles2026Teleop capture includes analog sample", actual.turretAnalogVoltage == 1.2);
+            check("Pickles2026Teleop capture includes trim state", actual.turretTrimLimited != null);
+            check("Pickles2026Teleop capture includes RPM-ready status", actual.shotRpmReady.equals(true));
+            check("Pickles2026Teleop capture includes gate diagnostics",actual.shotRpmGateReason.equals("PREPARATION_RETAINED")
+                    && actual.shotPermissionReason.equals("READY"));
+            check("basic capture includes true requested power",actual.shooterPowerRequest == ShooterSubsystem2026.INSTANCE.getOutputBeforeSlew());
+            check("basic capture includes slew-limit flag",actual.shooterSlewLimited == ShooterSubsystem2026.INSTANCE.wasSlewLimited());
+            check("basic capture includes active upward rate",actual.shooterActiveSlewUp == ShooterSubsystem2026.INSTANCE.getActiveSlewUpPerSecond());
+            check("manual tuning logs independent automatic reference", actual.automaticMapRpm==2999 && actual.automaticMapAimX==53.5 && actual.shotTuningMode);
+            check("normal CSV logs selected feed profile", actual.selectedIntakePower==.4 && actual.selectedTransferPower==.4 && actual.selectedFeederPower==.28);
+            check("normal CSV copies cached applied feed output", actual.appliedFeederPower==IntakeWithSensorsSubsystem2026.INSTANCE.getAppliedFeederPower()
+                    && actual.intakeControlMode.equals(IntakeWithSensorsSubsystem2026.INSTANCE.getAppliedControlMode()));
+            check("normal TeleOp CSV includes actual held RPM",actual.shotRpmHeld && actual.heldShotRpm==3150);
+            check("normal TeleOp CSV includes load support",actual.shooterFeedingLoadSupportPower == ShooterSubsystem2026.INSTANCE.getFeedingLoadSupportPower());
+            check("Pickles2026Teleop capture includes recovery power", actual.shooterRecoveryAssistPower ==
+                    ShooterSubsystem2026.INSTANCE.getRecoveryAssistPower());
+        } finally {
+            currentController.set(TurretSubsystem2026.INSTANCE, original);
+            teleopLog.stop();
+        }
+    }
+
+    private static void diagnosticReasonEvents() {
+        List<Object[]> rows = new ArrayList<>();
+        MatchLogRecorder2026 recorder = new MatchLogRecorder2026((d,v)->{ rows.add(v); return true; });
+        RobotLogFrame2026 first = new RobotLogFrame2026();
+        first.turretCalibrationSummary = "source=STARTUP_CENTER settled_analog_phase_deg=200 resolved_center_deg=2 quad_reference_deg=20 learned_servo_zero_deg=-1";
+        recorder.update(first,true,50);
+        RobotLogFrame2026 next = new RobotLogFrame2026();next.timeMs=20;
+        next.turretCalibrationSummary=first.turretCalibrationSummary;
+        next.turretIntegralResetCount=1;next.turretIntegralResetReason="TARGET_JUMP";
+        next.fireRequested=true;next.shotRpmGateReason="PREPARATION_OUTSIDE_RPM_BAND";
+        next.shotPermissionReason=next.shotRpmGateReason;
+        recorder.update(next,true,50);
+        check("cached calibration emits once",count(rows,"TURRET_CALIBRATION")==1);
+        check("integral reset emits explicit reason",count(rows,"TURRET_INTEGRAL_RESET")==1);
+        check("held trigger gate reason emits event",count(rows,"SHOT_GATE_REASON")==1);
+        recorder.update(next,true,50);
+        check("unchanged diagnostic state does not spam events",count(rows,"TURRET_CALIBRATION")==1
+                &&count(rows,"TURRET_INTEGRAL_RESET")==1 &&count(rows,"SHOT_GATE_REASON")==1);
     }
 
     private static void schemaAndDetail() throws Exception {
@@ -159,8 +256,9 @@ public final class Logging2026Test {
         double tl=TurretSubsystem2026.TRANSLATION_LOOKAHEAD_SECONDS,rl=TurretSubsystem2026.ROTATION_LOOKAHEAD_SECONDS;
         try {
             configField.set(turret,c);controllerField.set(turret,controller);
+            // Place the target directly above the measured pivot to keep this travel-boundary fixture exact.
             int before=reads[0];TurretSubsystem2026.ENABLE_PREDICTIVE_AIM=false;
-            turret.aimAtPredictive(0,100,0,0,0,10,0,.1);
+            turret.aimAtPredictive(1.5,100,0,0,0,10,0,.1);
             check("disabled prediction logs instantaneous aim",turret.getInstantAimDegrees()==-90
                     && turret.getPredictedAimDegrees()==-90 && !turret.wasPredictiveAimApplied());
             TurretSubsystem2026.ENABLE_PREDICTIVE_AIM=true;
@@ -170,13 +268,18 @@ public final class Logging2026Test {
             Method sample=turret.getClass().getDeclaredMethod("aimAtPredictive",double.class,double.class,
                     double.class,double.class,double.class,double.class,double.class,double.class,double.class);
             sample.setAccessible(true);
-            sample.invoke(turret,0.,100.,0.,0.,0.,10.,0.,.1,1.);
-            sample.invoke(turret,0.,100.,0.,0.,0.,10.,0.,.1,1.02);
-            check("cached lead reflects gentle soft-deadband calculation",Math.abs(turret.getTranslationLeadX()-.48)<1e-9
-                    && turret.getTranslationLeadY()==0 && turret.getRotationLeadDegrees()==0);
+            sample.invoke(turret,1.5,100.,0.,0.,0.,10.,0.,.1,1.);
+            sample.invoke(turret,1.5,100.,0.,0.,0.,10.,0.,.1,1.02);
+            double pivotVx=10,pivotVy=.15; // omega .1rad/s crossed with a 1.5in forward pivot.
+            double pivotSpeed=Math.hypot(pivotVx,pivotVy);
+            double softScale=Math.max(0,pivotSpeed-TurretSubsystem2026.TRANSLATION_DEADBAND_IPS)/pivotSpeed;
+            check("cached lead includes pivot yaw velocity and gentle soft deadband",
+                    Math.abs(turret.getTranslationLeadX()-pivotVx*softScale*.06)<1e-9
+                    && Math.abs(turret.getTranslationLeadY()-pivotVy*softScale*.06)<1e-9
+                    && turret.getRotationLeadDegrees()==0);
             check("logged predictive target matches actual controller target",turret.wasPredictiveAimApplied()
                     && Math.abs(turret.getPredictedAimDegrees()-controller.getTarget())<1e-9);
-            sample.invoke(turret,0.,100.,0.,0.,0.,-10.,0.,.1,1.04);
+            sample.invoke(turret,1.5,100.,0.,0.,0.,-10.,0.,.1,1.04);
             check("lead cannot push ordinary reachable aim outside travel", !turret.wasPredictiveAimApplied()
                     && controller.isTargetReachable() && Math.abs(controller.getTarget()+90)<1e-9
                     && turret.getTranslationLeadX()==0);
@@ -184,7 +287,7 @@ public final class Logging2026Test {
             check("ordinary unreachable aim receives no prediction", !turret.wasPredictiveAimApplied()
                     && !controller.isTargetReachable() && turret.getTranslationLeadY()==0);
             TurretSubsystem2026.ENABLE_PREDICTIVE_AIM=false;
-            turret.aimAtPredictive(0,100,0,0,0,10,0,.1);
+            turret.aimAtPredictive(1.5,100,0,0,0,10,0,.1);
             check("disabled prediction clears stale lead",turret.getTranslationLeadX()==0 && turret.getRotationLeadDegrees()==0
                     && turret.getFilteredVelocityX()==0);
             check("aim diagnostics add no encoder reads",reads[0]==before);
@@ -381,7 +484,12 @@ public final class Logging2026Test {
             check("null table samples tolerated",text.contains("SAMPLES[1]=null"));
             check("startup defaults in config snapshot",text.contains("ShooterSubsystem2026.ENABLE_STARTUP_PROFILE=true"));
             check("boost defaults in config snapshot",text.contains("ShotSequenceController2026.ENABLE_RAMPED_BOOST=true"));
-            check("middle-high rearm setting retained",text.contains("IntakeWithSensorsSubsystem2026.MIDDLE_HIGH_CLEAR_CONFIRM_SECONDS=0.05"));
+            check("independent side curves recorded",text.contains("ShotTable.UPPER_RPM_POINTS.length=47")
+                    && text.contains("ShotTable.LOWER_RPM_POINTS.length=51")
+                    && text.contains("ShotTable.LOWER_RPM_POINTS[0]="));
+            check("positionRPM corrections retained",text.contains("ShotTable.POSITION_RPM_TRIMS.length=29")&&text.contains(",33.0,2.0"));
+            check("physical field trims retained",text.contains("PositionAimTable2026.FIELD_AIM_TRIMS.length=33")&&text.contains(",-2.0,2.0"));
+            check("middle-high rearm setting retained",text.contains("IntakeWithSensorsSubsystem2026.MIDDLE_HIGH_CLEAR_CONFIRM_SECONDS=0.1"));
             check("hive pipeline setting retained",text.contains("HiveVisionSubsystem2026.PIPELINE_INDEX=0"));
             check("hive frame timeout retained",text.contains("HiveVisionSubsystem2026.MAX_RESULT_STALENESS_MS=250"));
             check("hive clear-view assumption retained",text.contains("HiveVisionSubsystem2026.ASSUME_CLEAR_HIVE_VIEW=false"));

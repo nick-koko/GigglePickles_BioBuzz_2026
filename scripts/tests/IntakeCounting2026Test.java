@@ -42,6 +42,8 @@ public final class IntakeCounting2026Test {
                 && IntakeWithSensorsSubsystem2026.TRANSFER_FORWARD_RPM==1500
                 && IntakeWithSensorsSubsystem2026.INTAKE_REVERSE_RPM==3000
                 && IntakeWithSensorsSubsystem2026.TRANSFER_REVERSE_RPM==700);
+        phantomSecondLog29();
+        freshSecondNeedsArrivalEvidence();
         matchFourReplay(false);
         matchFourReplay(true);
         independentConfirmationAndHoles();
@@ -55,11 +57,42 @@ public final class IntakeCounting2026Test {
         longerConfirmationIsRespected();
         independentFeederControl();
         recoveryDiagnostics();
+        reverseReconciliation();
+        lowerEdgeQualification();
+        latchedTopLowerStack();
+        tuningVolley58Replay();
+        intakeOnlyTeleopOuttake();
         invalidConfiguration();
         System.out.println("Passed "+checks+" beam counting/controller-2 intake checks, including the Match 4 transition replay.");
     }
 
+    private static void freshSecondNeedsArrivalEvidence() throws Exception {
+        reset(0,0);intake.intakeForward();sample(0,0);sample(.1,8);sample(.15,0);sample(.3,3);
+        sample(.4,1);sample(.46,1);sample(.5,3);
+        check("short upper bounce cannot rearm another ball",intake.getBallCount()==1);
+        sample(.6,11);sample(.66,3);sample(.8,3);
+        check("separate arrival can qualify actual second",intake.getBallCount()==2);
+        reset(0,0);intake.intakeForward();sample(0,0);sample(.1,0);sample(.2,1);
+        check("direct first-ball observation seeds a missed entry",intake.getIncomingBallEvidenceCount()==1);
+        sample(.4,9);sample(.45,1);sample(.6,3);
+        check("missed first entry does not suppress genuine second",intake.getBallCount()==2);
+    }
+
+    private static void phantomSecondLog29() throws Exception {
+        reset(0,0);intake.intakeForward();
+        sample(15.0,0);sample(15.5,0);sample(16.080,8);sample(16.121,4);sample(16.170,0);sample(16.211,2);sample(16.355,3);sample(16.582,3);
+        check("first entry plus long upper overlap stays one",intake.getBallCount()==1);
+        sample(16.652,11);sample(16.697,7);sample(16.737,7);sample(16.778,3);
+        check("second arrival does not also become a third ball",intake.getBallCount()==2);
+        sample(23.50,11);sample(23.55,15);sample(23.70,15);sample(24,15);
+        check("three arrivals spanning four beams remain three",intake.getBallCount()==3);
+        check("qualified incoming evidence matches three",intake.getIncomingBallEvidenceCount()==3);
+        sample(24.1,7);sample(24.2,15);sample(24.35,15);
+        check("distinct fourth arrival fills stack",intake.getBallCount()==4);
+    }
+
     private static void matchFourReplay(boolean recovery) throws Exception {
+        IntakeWithSensorsSubsystem2026.ENABLE_ENTRY_EVIDENCE_GUARD=false; // Isolate legacy sustained-recovery comparison.
         reset(1,1);intake.intakeForward();
         IntakeWithSensorsSubsystem2026.ENABLE_SUSTAINED_BEAM_RECOVERY=recovery;
         sample(29.815862,1);sample(30.2,1); // Original one-shot post-reset resync has finished.
@@ -88,12 +121,14 @@ public final class IntakeCounting2026Test {
         check("feeding clears tracked occupancy despite still-blocked beams",intake.getBallCount()==0);
         sample(35.591976,15);sample(35.719387,10);sample(36.268067,0);
         check("no counting during commanded feed",intake.getBallCount()==0);
-        check("shoot feeding power unchanged",commands[0]==.5 && commands[1]==.5);
+        check("shoot feeding power unchanged",commands[0]==IntakeWithSensorsSubsystem2026.SHOOT_INTAKE_POWER && commands[1]==IntakeWithSensorsSubsystem2026.SHOOT_TRANSFER_POWER);
         intake.setFeedingToShooter(false);sample(36.780504,0);
         check("collection resumes after feed",commands[0]>0 && commands[1]>0);
+        IntakeWithSensorsSubsystem2026.ENABLE_ENTRY_EVIDENCE_GUARD=true;
     }
 
     private static void independentConfirmationAndHoles() throws Exception {
+        IntakeWithSensorsSubsystem2026.ENABLE_ENTRY_EVIDENCE_GUARD=false; // Isolate independent beam timers.
         reset(1,1);intake.intakeForward();sample(0,1);
         sample(.01,5);sample(.04,7);sample(.08,15);sample(.12,7);sample(.15,7);
         check("entry blips do not reset upper three confirmation",intake.getBallCount()==3);
@@ -102,6 +137,7 @@ public final class IntakeCounting2026Test {
         check("fourth position waits for its own continuous blockage",intake.getBallCount()==4 && commands[0]==0);
         sample(.40,0);sample(.60,0);
         check("holes cannot remove latched occupancy",intake.getBallCount()==4);
+        IntakeWithSensorsSubsystem2026.ENABLE_ENTRY_EVIDENCE_GUARD=true;
     }
 
     private static void firstBallOverlapCannotRecoverExtraBalls() throws Exception {
@@ -127,6 +163,7 @@ public final class IntakeCounting2026Test {
         check("fourth ball still stops intake after valid upper arrivals",intake.getBallCount()==4 && commands[0]==0);
     }
     private static void noInventedRepeatedCounts() throws Exception {
+        IntakeWithSensorsSubsystem2026.ENABLE_ENTRY_EVIDENCE_GUARD=false; // Stationary-stack bound, no arrival history in fixture.
         reset(0,0);intake.intakeForward();sample(0,0);sample(.01,8);sample(.5,8);
         check("isolated lower beam cannot invent top-down balls",intake.getBallCount()==0);
         sample(.6,1);sample(1,1);sample(10,1);
@@ -137,9 +174,17 @@ public final class IntakeCounting2026Test {
         int before=reads;
         intake.getCachedBeamMask();intake.getConfirmedBeamStackCount();intake.getBeamBlockedSeconds(3);
         check("logging diagnostics add no beam reads",reads==before);
+        IntakeWithSensorsSubsystem2026.ENABLE_ENTRY_EVIDENCE_GUARD=true;
     }
 
     private static void firstBallMiddleHighBlip() throws Exception {
+        // Isolate the historical upper-beam bug; lower-edge filtering has its own current tests.
+        double lowerDelay=IntakeWithSensorsSubsystem2026.LOWER_COUNT_EDGE_CONFIRM_SECONDS;
+        double fourthDelay=IntakeWithSensorsSubsystem2026.FOURTH_BALL_CONFIRM_SECONDS;
+        boolean entryGuard=IntakeWithSensorsSubsystem2026.ENABLE_ENTRY_EVIDENCE_GUARD;
+        IntakeWithSensorsSubsystem2026.ENABLE_ENTRY_EVIDENCE_GUARD=false; // Historical raw-edge comparison.
+        IntakeWithSensorsSubsystem2026.FOURTH_BALL_CONFIRM_SECONDS=0; // Historical raw-edge comparison only.
+        IntakeWithSensorsSubsystem2026.LOWER_COUNT_EDGE_CONFIRM_SECONDS=0;
         for (boolean guard : new boolean[]{false,true}) {
             reset(0,0);intake.intakeForward();
             IntakeWithSensorsSubsystem2026.MIDDLE_HIGH_CLEAR_CONFIRM_SECONDS=guard?.05:0;
@@ -157,6 +202,9 @@ public final class IntakeCounting2026Test {
                     intake.getBallCount()==(guard?1:4));
             check("intake stays enabled after rejecting phantom stack",(commands[0]>0)==guard);
         }
+        IntakeWithSensorsSubsystem2026.LOWER_COUNT_EDGE_CONFIRM_SECONDS=lowerDelay;
+        IntakeWithSensorsSubsystem2026.FOURTH_BALL_CONFIRM_SECONDS=fourthDelay;
+        IntakeWithSensorsSubsystem2026.ENABLE_ENTRY_EVIDENCE_GUARD=entryGuard;
     }
 
     private static void middleHighRearmRequiresContinuousClear() throws Exception {
@@ -169,7 +217,7 @@ public final class IntakeCounting2026Test {
         check("separate short gaps cannot accumulate rearm time",intake.getBallCount()==1);
         sample(.6,1);sample(.66,1);sample(.7,3);
         check("confirmed clear permits second ball",intake.getBallCount()==2 && commands[1]==0);
-        sample(.8,7);sample(.9,15);
+        sample(.8,7);sample(.85,7);sample(.9,15);sample(.95,15);sample(1.01,15);
         check("later normal edges still reach four",intake.getBallCount()==4 && commands[0]==0);
 
         reset(0,0);intake.intakeForward();
@@ -219,7 +267,7 @@ public final class IntakeCounting2026Test {
         check("post-feed stack needs fresh confirmation",intake.getBallCount()==0);
         sample(1.21,15);check("remaining stack recovers after feed",intake.getBallCount()==4);
         intake.updateTeleopCollectionInputs(false,true,false,true,false);sample(1.3,15);
-        check("B reverse wins over held A",commands[0]<0 && commands[1]<0 && !intake.isIntakeCapacityOverrideActive());
+        check("B intake-only outtake wins over held A",commands[0]<0 && commands[1]==0 && commands[2]==0 && !intake.isIntakeCapacityOverrideActive());
         check("reverse closes gate",gate==IntakeWithSensorsSubsystem2026.GATE_CLOSED_POSITION);
         intake.updateTeleopCollectionInputs(false,true,false,false,false);sample(1.4,15);
         check("B release returns to intake-only override",commands[0]>0 && commands[1]==0);
@@ -227,13 +275,51 @@ public final class IntakeCounting2026Test {
         check("diagnostic motion does not count balls",intake.getBallCount()==0);
     }
 
+    private static void reverseReconciliation() throws Exception {
+        reset(15,4);intake.intakeForward();sample(0,15);
+        intake.setJamReversing(true);sample(.01,15);sample(.2,0);
+        check("reverse does not infer exits from a single clear sample",intake.getBallCount()==4);
+        intake.setJamReversing(false);sample(.21,0);sample(.30,0);
+        check("release waits for fresh stable beams",intake.getBallCount()==4);
+        sample(.32,0);
+        check("ejected full load no longer remains phantom four",intake.getBallCount()==0);
+        check("reverse reconciliation is explicitly logged",intake.getLastRecoveryReason().equals("POST_REVERSE_STABLE_BEAMS"));
+        reset(15,4);intake.intakeForward();sample(0,15);
+        intake.setJamReversing(true);sample(.01,3);
+        intake.setJamReversing(false);sample(.1,3);sample(.21,3);
+        check("short jam reverse rebuilds retained upper load",intake.getBallCount()==2);
+        IntakeWithSensorsSubsystem2026.RECONCILE_COUNT_AFTER_REVERSE=false;
+        reset(15,4);intake.intakeForward();sample(0,15);
+        intake.setJamReversing(true);sample(.01,0);
+        intake.setJamReversing(false);sample(.1,0);sample(.3,0);
+        check("reverse rollback preserves legacy latching",intake.getBallCount()==4);
+        IntakeWithSensorsSubsystem2026.RECONCILE_COUNT_AFTER_REVERSE=true;
+    }
+
+    private static void lowerEdgeQualification() throws Exception {
+        reset(0,3);intake.intakeForward();sample(0,0);
+        sample(.01,8);sample(.03,0);sample(.1,0);
+        check("brief entry flash cannot invent fourth ball",intake.getBallCount()==3);
+        sample(.2,8);sample(.25,8);
+        check("fourth waits longer than the third-ball debounce",intake.getBallCount()==3);
+        sample(.31,8);
+        check("fresh sustained entry edge can count fourth",intake.getBallCount()==4);
+        reset(0,2);intake.intakeForward();sample(0,0);
+        sample(.01,4);sample(.03,0);sample(.1,0);
+        check("brief lower flash cannot invent third ball",intake.getBallCount()==2);
+        sample(.2,4);sample(.25,4);
+        check("fresh sustained lower edge can count third",intake.getBallCount()==3);
+    }
+
     private static void recoveryCanBeDisabled() throws Exception {
+        IntakeWithSensorsSubsystem2026.ENABLE_ENTRY_EVIDENCE_GUARD=false; // Isolate recovery enable/disable, not arrival evidence.
         reset(1,1);intake.intakeForward();sample(0,1);sample(.3,1);
         IntakeWithSensorsSubsystem2026.ENABLE_SUSTAINED_BEAM_RECOVERY=false;
         sample(1,5);sample(1.1,7);sample(1.2,15);sample(2,15);
         check("disabled recovery retains edge-only undercount",intake.getBallCount()==2);
         IntakeWithSensorsSubsystem2026.ENABLE_SUSTAINED_BEAM_RECOVERY=true;
         sample(2.1,15);check("enabling recovery reconciles already-held beams",intake.getBallCount()==4);
+        IntakeWithSensorsSubsystem2026.ENABLE_ENTRY_EVIDENCE_GUARD=true;
     }
 
     private static void invalidConfiguration() {
@@ -272,7 +358,7 @@ public final class IntakeCounting2026Test {
         sample(.20,3);
         check("middle-high position still independently stops transfer",commands[1]==0 && commands[2]==0 && commands[0]>0);
         intake.setFeedingToShooter(true);sample(.21,3);
-        check("shooting bypasses both beam stops",commands[0]==.5 && commands[1]==.5 && commands[2]==originalFeederPower);
+        check("shooting bypasses both beam stops",commands[0]==IntakeWithSensorsSubsystem2026.SHOOT_INTAKE_POWER && commands[1]==IntakeWithSensorsSubsystem2026.SHOOT_TRANSFER_POWER && commands[2]==originalFeederPower);
         check("shooting opens gate and resets seating latch",gate==IntakeWithSensorsSubsystem2026.GATE_OPEN_POSITION
                 && !intake.isFeederBeamLatched());
         intake.setFeedingToShooter(false);sample(.3,0);
@@ -312,7 +398,7 @@ public final class IntakeCounting2026Test {
         check("feeder collection speed is independently tunable",commands[2]==2000*28.0/60 && commands[1]==1500*28.0/60);
         IntakeWithSensorsSubsystem2026.SHOOT_FEEDER_POWER=.65;
         intake.setFeedingToShooter(true);sample(.01,15);
-        check("feeder shooting power is independently tunable",commands[2]==.65 && commands[1]==.5);
+        check("feeder shooting power is independently tunable",commands[2]==.65 && commands[1]==IntakeWithSensorsSubsystem2026.SHOOT_TRANSFER_POWER);
         IntakeWithSensorsSubsystem2026.FEEDER_FORWARD_RPM=originalFeederRpm;
         IntakeWithSensorsSubsystem2026.SHOOT_FEEDER_POWER=originalFeederPower;
         intake.runOnlyFeederForward();sample(.02,15);
@@ -349,6 +435,53 @@ public final class IntakeCounting2026Test {
         intake.setPreparingShotGate(true);sample(.32,3);
         check("gate preparation logs counting suspension",intake.getRecoveryDecision().equals("GATE_PREPARATION"));
         intake.setPreparingShotGate(false);
+    }
+
+    private static void intakeOnlyTeleopOuttake() throws Exception {
+        reset(15,4);intake.intakeForward();sample(0,15);
+        intake.updateTeleopCollectionInputs(false,false,false,true,false);sample(.01,15);
+        check("TeleOp B reverses only intake",commands[0]<0&&commands[1]==0&&commands[2]==0);
+        check("intake-only outtake keeps gate closed",gate==IntakeWithSensorsSubsystem2026.GATE_CLOSED_POSITION);
+        sample(.10,6);intake.updateTeleopCollectionInputs(false,false,false,false,false);
+        sample(.11,6);sample(.25,6);
+        check("intake-only release preserves upper stack and removes entry",intake.getBallCount()==3);
+        intake.updateTeleopCollectionInputs(false,false,false,true,false);sample(.3,6);
+        intake.updateTeleopCollectionInputs(false,false,true,true,false);sample(.31,6);
+        check("X overrides held outtake",commands[0]==0&&commands[1]==0&&commands[2]==0);
+    }
+
+    private static void tuningVolley58Replay() throws Exception {
+        // Dec7 log28: top beam cleared after the first arrival while lower three held blocked.
+        reset(0,0);intake.intakeForward();
+        sample(1136.031,8);sample(1136.134,4);sample(1136.165,0);sample(1136.195,2);
+        sample(1136.359,11);sample(1136.393,5);sample(1136.464,3);sample(1136.509,2);
+        sample(1136.628,0);sample(1136.662,2);sample(1137.126,6);sample(1137.4,6);
+        check("recorded lower pair repairs count despite missing top",intake.getBallCount()==3);
+        sample(1137.672,2);sample(1137.728,6);sample(1137.786,14);sample(1138.1,14);
+        sample(1138.680,6);sample(1138.713,14);sample(1138.780,6);sample(1138.822,14);sample(1139.1,14);
+        check("recorded late full stack recovers four before RT",intake.getBallCount()==4);
+        check("recorded stack capacity stops intake",commands[0]==0);
+    }
+
+    private static void latchedTopLowerStack() throws Exception {
+        reset(1,1);intake.intakeForward();put("middleHighEdgeArmed",false);
+        sample(0,1);sample(.03,14);sample(.15,14);
+        check("lower stack waits for sustained evidence",intake.getBallCount()==1);
+        sample(.25,14);
+        check("three lower beams plus latched top recover full stack",intake.getBallCount()==4);
+        check("latched-top recovery stops collection",commands[0]==0 && commands[1]==0);
+        check("recovery has distinct reason",intake.getLastRecoveryReason().equals("LATCHED_TOP_LOWER_STACK"));
+        reset(1,1);intake.intakeForward();put("middleHighEdgeArmed",false);sample(0,1);sample(.03,2);sample(.50,2);
+        check("isolated overlapping middle-high cannot invent a stack",intake.getBallCount()==1);
+        sample(.55,6);sample(.80,6);
+        check("latched top and two sustained lower positions recover three",intake.getBallCount()==3);
+        sample(.85,14);sample(.91,6);sample(1,6);
+        check("brief fourth-position flash does not latch four",intake.getBallCount()==3);
+        sample(1.1,14);sample(1.22,14);
+        check("sustained new fourth position qualifies",intake.getBallCount()==4);
+        intake.setFeedingToShooter(true);sample(1.3,14);sample(1.7,14);
+        check("stack recovery cannot count during feeding",intake.getBallCount()==0);
+        intake.setFeedingToShooter(false);
     }
 
     private static void reset(int beams,int count) {

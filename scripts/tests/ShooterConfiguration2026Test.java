@@ -26,9 +26,14 @@ public final class ShooterConfiguration2026Test {
                 });
         put("shooterMotor", motor);
         defaults();
+        check("recovery assist selected for user practice trial", ShooterSubsystem2026.ENABLE_RPM_RECOVERY_ASSIST);
+        recoveryAssist();
+        ShooterSubsystem2026.ENABLE_RPM_RECOVERY_ASSIST = false;
         legacyOutputParity();
         check("recorded hardware command matches cached output", power[0] == shooter.getAppliedPower());
         asymmetricSlew();
+        feedingPowerRise();
+        postBoostPowerReduction();
         startupHandoffAndReenable();
         shapedBoost();
         sequenceSnapshotAndFlatDefault();
@@ -39,9 +44,9 @@ public final class ShooterConfiguration2026Test {
     private static void defaults() {
         check("tested startup and asymmetric defaults enabled", ShooterSubsystem2026.ENABLE_STARTUP_PROFILE
                 && ShooterSubsystem2026.ENABLE_ASYMMETRIC_SLEW);
-        check("running slew is 1.5 and startup slew is 6", ShooterSubsystem2026.SLEW_PER_SECOND==1.5
-                && ShooterSubsystem2026.RUNNING_SLEW_UP_PER_SECOND==1.5
-                && ShooterSubsystem2026.RUNNING_SLEW_DOWN_PER_SECOND==1.5
+        check("running slew is 3 up / 3 down and startup slew is 6", ShooterSubsystem2026.SLEW_PER_SECOND==1.5
+                && ShooterSubsystem2026.RUNNING_SLEW_UP_PER_SECOND==3.0
+                && ShooterSubsystem2026.RUNNING_SLEW_DOWN_PER_SECOND==3.0
                 && ShooterSubsystem2026.STARTUP_SLEW_UP_PER_SECOND==6
                 && ShooterSubsystem2026.STARTUP_SLEW_DOWN_PER_SECOND==6);
         check("tested compensation defaults", ShooterSubsystem2026.VOLTAGE_COMP_MIN_GAIN==.90
@@ -49,12 +54,12 @@ public final class ShooterConfiguration2026Test {
         check("candidate boost shaping enabled", ShotSequenceController2026.ENABLE_RAMPED_BOOST
                 && ShotSequenceController2026.ENABLE_BOOST_VOLTAGE_SCALING
                 && ShotSequenceController2026.BOOST_START_POWER==.80
-                && ShotSequenceController2026.BOOST_END_POWER==.82
+                && ShotSequenceController2026.BOOST_END_POWER==.78
                 && ShotSequenceController2026.BOOST_NOMINAL_V==12.5
                 && ShotSequenceController2026.BOOST_OVERSPEED_TAPER_RPM==100);
         check("candidate feed/boost timing", ShotSequenceController2026.FEED_SECONDS==1.0
                 && ShotSequenceController2026.BOOST_DELAY_SECONDS==.04
-                && ShotSequenceController2026.BOOST_DURATION_SECONDS==.5
+                && ShotSequenceController2026.BOOST_DURATION_SECONDS==.65
                 && ShotSequenceController2026.BOOST_MINIMUM_POWER==.75
                 && ShotSequenceController2026.BOOST_BYPASSES_SLEW);
     }
@@ -102,8 +107,48 @@ public final class ShooterConfiguration2026Test {
         near("asymmetric down",shooter.getAppliedPower(),.5,1e-12);
         near("asymmetric no boost uses same limits",shooter.getOutputWithoutBoostThisLoop(),.5,1e-12);
         ShooterSubsystem2026.ENABLE_ASYMMETRIC_SLEW=false;
-        ShooterSubsystem2026.RUNNING_SLEW_UP_PER_SECOND=1.5;
-        ShooterSubsystem2026.RUNNING_SLEW_DOWN_PER_SECOND=1.5;
+        ShooterSubsystem2026.RUNNING_SLEW_UP_PER_SECOND=3.0;
+        ShooterSubsystem2026.RUNNING_SLEW_DOWN_PER_SECOND=3.0;
+    }
+
+    private static void postBoostPowerReduction() throws Exception {
+        boolean asymmetric = ShooterSubsystem2026.ENABLE_ASYMMETRIC_SLEW;
+        ShooterSubsystem2026.ENABLE_ASYMMETRIC_SLEW = true;
+        shooter.stop(); shooter.spinUp(3000);
+        shooter.setMinimumPowerOverride(.8, true);
+        sample(3000, 12.5, .05);
+        near("boost can supply the existing floor", shooter.getAppliedPower(), .8, 1e-12);
+        shooter.clearMinimumPowerOverride();
+        sample(3300, 12.5, .05);
+        near("post-boost overspeed removes 0.15 power in 50 ms", shooter.getAppliedPower(), .65, 1e-12);
+        check("post-boost reduction still respects slew", shooter.wasSlewLimited());
+        shooter.stop();
+        ShooterSubsystem2026.ENABLE_ASYMMETRIC_SLEW = asymmetric;
+    }
+
+    private static void feedingPowerRise() throws Exception {
+        boolean assist = ShooterSubsystem2026.ENABLE_RPM_RECOVERY_ASSIST;
+        boolean asymmetric = ShooterSubsystem2026.ENABLE_ASYMMETRIC_SLEW;
+        ShooterSubsystem2026.ENABLE_RPM_RECOVERY_ASSIST = true;
+        ShooterSubsystem2026.ENABLE_ASYMMETRIC_SLEW = true;
+        shooter.stop(); shooter.spinUp(3000);shooter.setRecoveryAssistAllowed(true);shooter.setShotFeeding(true);
+        put("lastAppliedPower",.4);
+        sample(2800,12.5,.05);
+        near("feeding recovery selects faster up slew",shooter.getActiveSlewUpPerSecond(),6,1e-12);
+        near("feeding can add 0.30 power in 50ms",shooter.getAppliedPower(),.7,1e-12);
+        sample(3300,12.5,.05);
+        near("feeding overspeed retains controlled reduction",shooter.getAppliedPower(),.55,1e-12);
+        near("feeding down slew unchanged",shooter.getActiveSlewDownPerSecond(),3,1e-12);
+        shooter.setShotFeeding(false);sample(2800,12.5,.05);
+        near("idle running retains original up slew",shooter.getActiveSlewUpPerSecond(),3,1e-12);
+        shooter.setShotFeeding(true);shooter.setRecoveryAssistAllowed(false);sample(2800,12.5,.05);
+        near("autonomous without opt-in retains original up slew",shooter.getActiveSlewUpPerSecond(),3,1e-12);
+        shooter.setRecoveryAssistAllowed(true);ShooterSubsystem2026.ENABLE_FEEDING_FAST_SLEW=false;
+        sample(2800,12.5,.05);
+        near("live rollback restores original up slew",shooter.getActiveSlewUpPerSecond(),3,1e-12);
+        ShooterSubsystem2026.ENABLE_FEEDING_FAST_SLEW=true;
+        shooter.stop();ShooterSubsystem2026.ENABLE_RPM_RECOVERY_ASSIST=assist;
+        ShooterSubsystem2026.ENABLE_ASYMMETRIC_SLEW=asymmetric;
     }
 
     private static void startupHandoffAndReenable() throws Exception {
@@ -157,10 +202,43 @@ public final class ShooterConfiguration2026Test {
         check("clear removes cached boost floor",shooter.getSampleOverrideFloor()==0 && !shooter.didBoostBypassSlew());
     }
 
+    private static void recoveryAssist() throws Exception {
+        shooter.stop(); shooter.spinUp(3000); shooter.setShotFeeding(true);
+        shooter.setRecoveryAssistAllowed(true);
+        shooter.setMinimumPowerOverride(.95, true);
+        sample(2900,12.5,.05);
+        near("combined assist respects power rise limit", shooter.getRecoveryAssistPower(), .20, 1e-12);
+        sample(2900,12.5,.05);
+        near("assist includes feeding-load support after ramp", shooter.getRecoveryAssistPower(), .2325, 1e-12);
+        check("assist replaces the timed floor", !shooter.isMinimumPowerOverrideActive() && shooter.getAppliedPower() < .95);
+        sample(3000,12.5,.05);
+        near("feeding load support anticipates a dip at target",shooter.getRecoveryAssistPower(),.12,1e-12);
+        sample(3025,12.5,.05);
+        near("feeding support tapers above target",shooter.getFeedingLoadSupportPower(),.06,1e-12);
+        sample(3050,12.5,.05);
+        near("feeding support removed at taper limit",shooter.getRecoveryAssistPower(),0,1e-12);
+        sample(2500,12.5,.1);
+        near("assist power is capped", shooter.getRecoveryAssistPower(), .25, 1e-12);
+        sample(3200,12.5,.05);
+        near("overspeed withdraws assist at configured rate", shooter.getRecoveryAssistPower(), .05, 1e-12);
+        sample(3200,12.5,.05);
+        near("overspeed withdraws assist", shooter.getRecoveryAssistPower(), 0, 1e-12);
+        shooter.setShotFeeding(false); sample(2700,12.5,.05);
+        near("assist cannot run outside feeding", shooter.getRecoveryAssistPower(), 0, 1e-12);
+        shooter.stop();
+        check("Stop clears the TeleOp-only opt-in", !shooter.isRecoveryAssistSelected());
+        shooter.spinUp(3000);shooter.setShotFeeding(true);shooter.setMinimumPowerOverride(.8,true);
+        sample(3000,12.5,.05);
+        near("other OpModes retain timed boost without opt-in",shooter.getAppliedPower(),.8,1e-12);
+        shooter.stop();
+    }
+
     private static void sequenceSnapshotAndFlatDefault() throws Exception {
         // Explicit legacy settings exercise flat-floor support after candidate adoption.
         // Gate timing is exercised separately with actual pre-feed state transitions.
         double gateDelay=ShotSequenceController2026.GATE_OPEN_DELAY_SECONDS;
+        double boostDuration=ShotSequenceController2026.BOOST_DURATION_SECONDS;
+        ShotSequenceController2026.BOOST_DURATION_SECONDS=.5;
         ShotSequenceController2026.GATE_OPEN_DELAY_SECONDS=0;
         ShotSequenceController2026.ENABLE_RAMPED_BOOST=false;
         ShotSequenceController2026.ENABLE_BOOST_VOLTAGE_SCALING=false;
@@ -186,6 +264,7 @@ public final class ShooterConfiguration2026Test {
         seq.reset(); seq.start(); setElapsed(seq,2); seq.update();
         check("feed timer remains independent of RPM",!seq.isActive() && seq.getEndReason().equals("FEED_TIMER_COMPLETE"));
         ShotSequenceController2026.GATE_OPEN_DELAY_SECONDS=gateDelay;
+        ShotSequenceController2026.BOOST_DURATION_SECONDS=boostDuration;
     }
 
     private static void invalidConfiguration() {
