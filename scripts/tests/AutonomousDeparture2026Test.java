@@ -1,4 +1,6 @@
 import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
+import com.qualcomm.robotcore.hardware.*;
 import com.pedropathing.geometry.Pose;
 import dev.nextftc.core.commands.Command;
 import org.firstinspires.ftc.teamcode.logging.RobotLogging2026;
@@ -14,6 +16,7 @@ public final class AutonomousDeparture2026Test {
     private static final ShooterSubsystem2026 shooter = ShooterSubsystem2026.INSTANCE;
 
     public static void main(String[] args) throws Exception {
+        installIntakeHardware();
         shots.reset();
         rpm.reset(3100, true);
         rpm.start(3100, false, null, true);
@@ -135,6 +138,7 @@ public final class AutonomousDeparture2026Test {
         check("stationary arrival preopens", IntakeWithSensorsSubsystem2026.INSTANCE.isPreparingShotGate());
         gate.setLong(IntakeWithSensorsSubsystem2026.INSTANCE, preopened);
         coordinator.updateGatePreparation(3, 0, 0); shots.update();
+        IntakeWithSensorsSubsystem2026.INSTANCE.periodic(); // Actual close command invalidates the continuous-open timestamp.
         check("moving closes gate and invalidates earlier timestamp", !IntakeWithSensorsSubsystem2026.INSTANCE.isPreparingShotGate()
                 && gate.getLong(IntakeWithSensorsSubsystem2026.INSTANCE) == 0);
         coordinator.updateGatePreparation(0, 0, 11);
@@ -154,8 +158,28 @@ public final class AutonomousDeparture2026Test {
         coordinator.cancel(); shots.reset();
     }
 
+    private static void installIntakeHardware() throws Exception {
+        IntakeWithSensorsSubsystem2026 intake=IntakeWithSensorsSubsystem2026.INSTANCE;
+        for(String n:new String[]{"intakeMotor","transferMotor","feederMotor"}) {
+            Field f=IntakeWithSensorsSubsystem2026.class.getDeclaredField(n);f.setAccessible(true);
+            f.set(intake,Proxy.newProxyInstance(DcMotorEx.class.getClassLoader(),new Class<?>[]{DcMotorEx.class},(p,m,a)->{
+                if(m.getName().equals("setPower")||m.getName().equals("setVelocity"))return null;
+                throw new AssertionError(m.getName());}));
+        }
+        for(String n:new String[]{"ballAtShooterBeam","ballInMiddleHighBeam","ballInMiddleLowBeam","ballAtIntakeEntryBeam"}) {
+            Field f=IntakeWithSensorsSubsystem2026.class.getDeclaredField(n);f.setAccessible(true);
+            f.set(intake,Proxy.newProxyInstance(DigitalChannel.class.getClassLoader(),new Class<?>[]{DigitalChannel.class},(p,m,a)->{
+                if(m.getName().equals("getState"))return true;throw new AssertionError(m.getName());}));
+        }
+        Field gate=IntakeWithSensorsSubsystem2026.class.getDeclaredField("shooterGate");gate.setAccessible(true);
+        final double[] position={0};gate.set(intake,Proxy.newProxyInstance(Servo.class.getClassLoader(),new Class<?>[]{Servo.class},(p,m,a)->{
+            if(m.getName().equals("setPosition")){position[0]=(Double)a[0];return null;}
+            if(m.getName().equals("getPosition"))return position[0];throw new AssertionError(m.getName());}));
+    }
+
     private static void pump(Command command) {
         for (int i=0; i<12 && !command.isDone(); i++) {
+            IntakeWithSensorsSubsystem2026.INSTANCE.periodic(); // Match the real subsystem output cycle.
             shots.update();
             coordinator.update();
             command.update();

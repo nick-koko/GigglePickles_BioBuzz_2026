@@ -242,12 +242,9 @@ public final class ShotSequenceController2026 {
 
     private void startSequence(IntakeWithSensorsSubsystem2026.ShotFeedPowers feedPowers, double gateOpenDelaySeconds) {
         validateConfiguration();
-<<<<<<< Updated upstream
         autonomousGatePrepared = false; // Keep the intake's existing open-command timestamp.
-=======
         if (!Double.isFinite(gateOpenDelaySeconds) || gateOpenDelaySeconds < 0)
             throw new IllegalArgumentException("Shot gate delay must be finite and nonnegative");
->>>>>>> Stashed changes
         activeFeedPowers = feedPowers;
         activeShotPassLimitEnabled = USE_SHOT_PASS_LIMIT;
         detectedShotPasses = 0;

@@ -16,8 +16,9 @@ public final class AutonomousShotMap2026Test {
     public static void main(String[] args) throws Exception {
         Shot[] originalShots = ShotTable.SHOTS;
         AimPoint[] originalAim = ShotTable.AIM_POINTS;
-        boolean enabled = ShotTable.ENABLED, tuning = ShotTable.TUNING_MODE;
+        boolean enabled = ShotTable.ENABLED, tuning = ShotTable.TUNING_MODE, sideRpm = ShotTable.ENABLE_SIDE_RPM_CURVES;
         double trim = Pickles2026Teleop.SHOOTER_RPM_TRIM;
+        double distanceBonus=ShotTable.DISTANCE_RPM_BONUS, additionalBonus=ShotTable.ADDITIONAL_RPM_BONUS;
         try {
             selectionAndSharedData();
             firstVolleyAndSourceSwitches();
@@ -28,8 +29,10 @@ public final class AutonomousShotMap2026Test {
             ShotTable.SHOTS = originalShots;
             ShotTable.AIM_POINTS = originalAim;
             ShotTable.ENABLED = enabled;
+            ShotTable.ENABLE_SIDE_RPM_CURVES = sideRpm;
             ShotTable.TUNING_MODE = tuning;
             Pickles2026Teleop.SHOOTER_RPM_TRIM = trim;
+            ShotTable.DISTANCE_RPM_BONUS=distanceBonus;ShotTable.ADDITIONAL_RPM_BONUS=additionalBonus;
             shooter.stop();
         }
         System.out.println("Passed " + checks + " autonomous shot-map checks.");
@@ -39,6 +42,8 @@ public final class AutonomousShotMap2026Test {
         ShotTable.SHOTS = new Shot[]{new Shot(40, 3000, .3, .4, .5), new Shot(60, 3400, .5, .6, .7)};
         ShotTable.AIM_POINTS = new AimPoint[]{new AimPoint(20, 61), new AimPoint(60, 58)};
         ShotTable.ENABLED = true;
+        ShotTable.DISTANCE_RPM_BONUS=ShotTable.ADDITIONAL_RPM_BONUS=0; // Isolate synthetic base interpolation.
+        ShotTable.ENABLE_SIDE_RPM_CURVES = false; // Synthetic shared-map fixture; side selection is verified separately.
         ShotTable.TUNING_MODE = false;
         Pickles2026Teleop.SHOOTER_RPM_TRIM = 0;
     }
@@ -71,7 +76,7 @@ public final class AutonomousShotMap2026Test {
         teleop.setAccessible(true);
         Object shot = teleop.invoke(null, atDistance(50));
         Field baseRpm = shot.getClass().getDeclaredField("baseRpm");baseRpm.setAccessible(true);
-        close("TeleOp and autonomous select same map RPM", baseRpm.getDouble(shot), shooter.getTargetFlywheelRpm());
+        close("TeleOp shared-map mode and autonomous select same RPM", baseRpm.getDouble(shot), shooter.getTargetFlywheelRpm());
         close("same aim-X map", 58, AutonomousShooterRpm2026.shotMapAimX(atDistance(50)));
         Pose far = new Pose(Pickles2026Teleop.FLOWER_CENTER_X,
                 Pickles2026Teleop.RPM_REFERENCE_Y_ABOVE + 50, 0);
