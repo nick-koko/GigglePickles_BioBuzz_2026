@@ -43,7 +43,8 @@ SHOT_CONTROLLER = (
     / "subsystems" / "ShotSequenceController2026.java"
 )
 DEFAULT_OPMODES = ["CloseShootingAlone.java", "CloseWithPartner.java", "FarWithPartner.java",
-                   "CloseShootingAloneWithTurret.java", "CloseWithPartnerWithTurret.java", "FarWithPartnerWithTurret.java"]
+                   "CloseShootingAloneWithTurret.java", "CloseWithPartnerWithTurret.java", "FarWithPartnerWithTurret.java",
+                   "CloseWithPartnerShootingOnlyOnceWithTurret.java"]
 
 # Readable names for branch conditions: key -> (name when true, name when false).
 BRANCH_LABELS = {
@@ -53,6 +54,9 @@ BRANCH_LABELS = {
     "useVisionPlan": ("AutoVision", "Manual"),
     "partnerConfirmedUp": ("PartnerReadyClose", "HelpFarAtDeadline"),
     "closeHiveReady": ("CloseHiveUp", "FarFallbackSkipGarden"),
+    "thirdTipHiveReady": ("CloseThirdTip", "FarFallbackSkipFlower"),
+    "weAreShootOncePartner": ("WeShootOnceFar", "PartnerShootsOnceClose"),
+    "waitUntil20ToPark": ("ParkAt20Seconds", "ParkImmediately"),
     "helpShootFar": ("HelpFar", "TrustPartner"),
     "partnerOnlyShootsPreloads": ("PartnerPreloadsOnly", "TwoFarShotsPark"),
     "hasTimeForFinalCloseShot": ("FinalCloseShot", "SkipFinalShot"),
@@ -644,6 +648,8 @@ def main():
                 variant.labels = [label for label in variant.labels if label != "Manual"]
             if src.name == "FarWithPartnerWithTurret":
                 variant.labels = [label for label in variant.labels if label != "CloseHiveUp"]
+            if src.name == "CloseWithPartnerShootingOnlyOnceWithTurret":
+                variant.labels = [label for label in variant.labels if label != "PartnerShootsOnceClose"]
             suffix = "_".join(variant.labels) if variant.labels else "Default"
             pp = build_pp(src, variant, robot, shot_seconds)
             out_path = outdir / f"{src.name}__{suffix}.pp"

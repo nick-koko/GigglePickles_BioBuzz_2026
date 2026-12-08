@@ -29,3 +29,7 @@ Init validates all local fixed targets as finite positive values and shows them 
 The shot-location test tools still initialize their existing Opening / Close Shot / Far Shot presets from Close Alone With Turret: `SHOT_1_PRELOAD_RPM`, `SHOT_4_CLOSE_RPM`, and `SHOT_2_FAR_RPM`, respectively. A later Far volley tuned differently does not silently change the first Far test preset.
 
 `PerShotRpm2026Test` walks actual production command trees with unique sentinel values for every local field and verifies the selected shooter RPM for all strategies, final-shot choices, and optional-shot skips. It skips driving/readiness waits using a stationary test follower; the other autonomous tests cover those behaviors. `AutonomousStartup2026Test`, `AutonomousShotMap2026Test`, and `AutonomousDeparture2026Test` cover startup readiness, selection/hold priority, and independent feed/departure timing.
+
+`CloseWithPartnerShootingOnlyOnceWithTurret` owns `SHOT_1_PRELOAD_RPM`, `SHOT_2_FAR_RPM`, `SHOT_3_CLOSE_RPM`, `SHOT_3_FAR_FALLBACK_RPM`, and `SHOT_4_CLOSE_RPM`. The third-volley fallback shoots FAR and parks, skipping the fourth volley. Its values do not follow later changes to Close Alone defaults.
+
+Its selectable FAR shoot-once role owns the additional `FAR_PARTNER_PRELOAD_RPM=2945`, separate from its Close-start preload RPM. Changing roles during Init resets the initial fixed override for that role; both use the same map/regression priority.
