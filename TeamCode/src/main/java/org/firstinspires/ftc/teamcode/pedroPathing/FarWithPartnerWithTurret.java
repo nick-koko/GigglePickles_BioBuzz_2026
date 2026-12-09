@@ -9,6 +9,7 @@ import com.pedropathing.paths.Path;
 import com.pedropathing.paths.PathChain;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
+import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.GlobalRobotData;
 import org.firstinspires.ftc.teamcode.subsystems.shot.ShotTable;
 import org.firstinspires.ftc.teamcode.util.AutonomousHandoff2026;
@@ -96,9 +97,9 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     public static double MAX_FIRST_SHOT_DELAY_SECONDS = 25.0;
     // Opening FAR-face wait at the stationary Start pose; timer fallback is measured from Play.
     public static boolean USE_HIVE_VISION_WAIT = true;
-    public static double HIVE_UP_SETTLE_SECONDS = 0.30;
+    public static double HIVE_UP_SETTLE_SECONDS = 0.10;
     public static double CLOSE_HIVE_MAX_WAIT_SECONDS = 0.5;
-    public static double CLOSE_HIVE_UP_SETTLE_SECONDS = 0.30;
+    public static double CLOSE_HIVE_UP_SETTLE_SECONDS = 0.10;
 
     // After the final garden pickup, the last close shot is only attempted if
     // fewer than this many seconds have passed since Start. Otherwise park.
@@ -346,6 +347,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
         stageStartNanos = 0L;
         LEDControlSubsystem2026.INSTANCE.clearStagePulse();
         GlobalRobotData.allianceSide = GlobalRobotData.COLOR.RED;
+        telemetry.setDisplayFormat(Telemetry.DisplayFormat.HTML);
 
         // Clear any handoff left from an earlier run. This autonomous publishes
         // a fresh final pose only after Play has actually been pressed.
@@ -360,6 +362,8 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
 
         PedroComponent.follower().setStartingPose(start);
         buildPaths();
+        logging.registerConfigurationClass(LEDControlSubsystem2026.class);
+        LEDControlSubsystem2026.INSTANCE.beginAutonomousInit(GlobalRobotData.allianceSide);
     }
 
     private void buildPaths() {
@@ -712,7 +716,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
                 autonomousShots.setGatePreparationAllowed(true);
                 stageStartNanos = System.nanoTime();
                 LEDControlSubsystem2026.INSTANCE.signalStageChange();
-                closeHiveWait.startSnapshotCheck(stageStartNanos, CLOSE_HIVE_MAX_WAIT_SECONDS, CLOSE_HIVE_UP_SETTLE_SECONDS);
+                closeHiveWait.startSnapshotCheckWithUpGrace(stageStartNanos, CLOSE_HIVE_MAX_WAIT_SECONDS, CLOSE_HIVE_UP_SETTLE_SECONDS);
                 logging.event("CLOSE_FLOWER_HIVE_CHECK_START", closeHiveWait.describe());
                 update();
             }
@@ -824,7 +828,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
 
     /** Optional opening FAR-face wait; its fallback deadline is measured from Play. */
     private Command waitForHiveUpOrPartnerTimeout() {
-        return HiveVisionSubsystem2026.INSTANCE.waitForUpOrTimeout(
+        return HiveVisionSubsystem2026.INSTANCE.waitForUpOrTimeoutWithUpGrace(
                 "FAR_PARTNER_TIP_2", farHiveWait, Face.FAR,
                 () -> startPressedNanos, () -> firstShotDelaySeconds,
                 () -> HIVE_UP_SETTLE_SECONDS, () -> USE_HIVE_VISION_WAIT,
@@ -1104,26 +1108,6 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
         telemetry.addData("Stage LED pulse", LEDControlSubsystem2026.INSTANCE.isStagePulseActive());
     }
 
-    private void addPlanTelemetry() {
-        telemetry.addData(
-                "Plan",
-                partnerOnlyShootsPreloads
-                        ? "PARTNER PRELOADS ONLY (dpad up): start shot -> far flower + shot -> close flower -> CLOSE check -> garden + CLOSE or FAR fallback -> park"
-                        : "DEFAULT (dpad down): start shot -> far flower + shot -> park"
-        );
-        telemetry.addData(
-                "First shot delay (dpad L/R)",
-                "%.0f sec after Start",
-                firstShotDelaySeconds
-        );
-        if (partnerOnlyShootsPreloads) {
-            telemetry.addData(
-                    "Final close shot",
-                    "only if garden done before %.1f sec",
-                    LATEST_FINAL_CLOSE_SHOT_START_SECONDS
-            );
-        }
-    }
 
     private void logHiveStateChange() {
         HiveVisionSubsystem2026 hive = HiveVisionSubsystem2026.INSTANCE;
@@ -1140,8 +1124,6 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
         } else if (gamepad1.b) {
             GlobalRobotData.allianceSide = GlobalRobotData.COLOR.RED;
         }
-        telemetry.addData("Alliance (X = BLUE, B = RED)", GlobalRobotData.allianceSide);
-        HiveVisionSubsystem2026.INSTANCE.addTelemetry(telemetry);
 
         if (gamepad1.dpad_up) {
             partnerOnlyShootsPreloads = true;
@@ -1163,10 +1145,34 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
         previousDpadLeft = dpadLeft;
         previousDpadRight = dpadRight;
 
+        LEDControlSubsystem2026.INSTANCE.updateAutonomousInit(GlobalRobotData.allianceSide,
+                HiveVisionSubsystem2026.INSTANCE.isCameraCommunicating());
+        telemetry.clearAll();
+        telemetry.addData("Partner (dpad UP / DOWN)", partnerOnlyShootsPreloads
+                ? "PRELOADS ONLY (UP)" : "SHOOTS TWICE (DOWN)");
+        telemetry.addData("First shot delay (dpad L/R)", "%.0f sec after Start", firstShotDelaySeconds);
+        telemetry.addLine("");
+        telemetry.addData("<b>Alliance (X = BLUE, B = RED)</b>", GlobalRobotData.allianceSide);
+        telemetry.addLine("");
+        telemetry.addLine("<i>Hello Pickle of the robot</i>");
+        telemetry.addLine("<i>This is an Mr. Todone Speaking,</i>");
+        telemetry.addLine("----------------------------------------------");
+        telemetry.addLine(GlobalRobotData.allianceSide == GlobalRobotData.COLOR.BLUE
+                ? "<b><font color='blue'>Favorite fruit: Blueberries!!! (Blue)</font></b>"
+                : "<b><font color='red'>Favorite fruit: Raspberries!!! (Red)</font></b>");
+        telemetry.addLine("");
+        telemetry.addData(
+                "Plan",
+                partnerOnlyShootsPreloads
+                        ? "PARTNER PRELOADS ONLY (dpad up): start shot -> far flower + shot -> close flower -> CLOSE check -> garden + CLOSE or FAR fallback -> park"
+                        : "DEFAULT (dpad down): start shot -> far flower + shot -> park"
+        );
+        telemetry.addLine("");
+
+        HiveVisionSubsystem2026.INSTANCE.addTelemetry(telemetry);
         TurretSubsystem2026.INSTANCE.addTelemetry(telemetry);
         Pose pose = PedroComponent.follower().getPose();
         shooterRpm.addTelemetry(telemetry, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose);
-        addPlanTelemetry();
         addStageTelemetry();
         if (closeHiveWait.getResult() != HiveUpWait2026.Result.IDLE)
             telemetry.addData("CLOSE flower hive check", closeHiveWait.describe());
@@ -1190,6 +1196,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
 
     @Override
     public void onStartButtonPressed() {
+        LEDControlSubsystem2026.INSTANCE.endAutonomousInit();
         logging.start(getClass().getSimpleName(), "AUTO", shotSequence, true);
         autonStarted = true;
         loggedHiveStateChanges = -1;
@@ -1205,6 +1212,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
 
     @Override
     public void onUpdate() {
+        telemetry.clearAll();
         TurretSubsystem2026.INSTANCE.addTelemetry(telemetry);
         // The shared controller owns feed timing and the timed shooter boost.
         Pose pose = PedroComponent.follower().getPose();
@@ -1231,7 +1239,6 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
         shooterRpm.addTelemetry(telemetry, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose);
         HiveVisionSubsystem2026.INSTANCE.addTelemetry(telemetry);
 
-        addPlanTelemetry();
         addStageTelemetry();
         if (closeHiveWait.getResult() != HiveUpWait2026.Result.IDLE)
             telemetry.addData("CLOSE flower hive check", closeHiveWait.describe());
@@ -1267,6 +1274,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
 
     @Override
     public void onStop() {
+        LEDControlSubsystem2026.INSTANCE.endAutonomousInit();
         if (runningAutonomous != null) runningAutonomous.cancel();
         if (closeHiveWait.isWaiting()) {
             closeHiveWait.cancel(System.nanoTime());

@@ -138,6 +138,7 @@ class PedroExportTest(unittest.TestCase):
         source=load_opmode(PEDRO_DIR/'CloseShootingAloneWithTurret.java',
                            parse_constants(strip_comments(SHOT_CONTROLLER.read_text(encoding='utf-8'))))
         variants=expand(source.commands['autonomousSequence'][1],source)
+        variants=[v for v in variants if not v.decisions.get('threeTipAlone',False)]
         self.assertEqual(len(variants),8)
         for v in variants:
             shots=[e for e in v.events if e.kind=='shoot']

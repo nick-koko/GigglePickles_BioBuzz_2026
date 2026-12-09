@@ -157,6 +157,7 @@ public final class AloneTurretLastShot2026Test {
                 set(a,"farBallsFed",0);
                 Command c=(Command)invoke(a,"waitForCloseHiveUpOrTimeout");c.start();c.update();
                 HiveUpWait2026 wait=(HiveUpWait2026)get(a,"lastShotCloseHiveWait");
+                check("actual Alone adapter opts into bounded UP grace",wait.describe().contains("up_grace=true"));
                 if(kind.equals("PENDING")) {
                     c.stop(true);c.update();check("interrupt freezes the result",wait.getResult()==HiveUpWait2026.Result.CANCELLED&&c.isDone());
                     check("interruption retains conservative FAR default",(boolean)get(a,"shootLastBallsFromFar"));continue;

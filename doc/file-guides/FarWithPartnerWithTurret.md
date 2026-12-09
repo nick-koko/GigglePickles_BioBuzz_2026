@@ -5,11 +5,13 @@ Owner: BioBuzz autonomous/pathing.
 Source: `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/pedroPathing/FarWithPartnerWithTurret.java`.
 Driver Station: **Start Far With Partner With Turret**, Autonomous / Comp.
 
+Setup telemetry is written directly in `onWaitForStart()`: selected D-pad Up/Down partner option and Left/Right first-shot delay, then alliance, the team's HTML greeting/color, and Plan, with blank lines between groups. Diagnostics follow these driver rows. Running telemetry shows diagnostics without repeating the setup greeting/options. Controls, timing and logging are unchanged.
+
 Separate turret version of `FarWithPartner`; the original opmode is unchanged. Requires turret TRACKING at Init. Alliance selection is X=Blue/B=Red. Shared hardware mapping, shooting, logging, startup readiness, turret alignment and validated handoff follow the other turret autos. Current defaults are fixed RPMs (`USE_SHOT_MAP=false`, `USE_DISTANCE_BASED_RPM=false`, first fixed override=true).
 
 ## Sequence and controls
 
-- Start `(62.5,132,90 degrees)`. Shoot the opening volley here without following a chassis path. `waitForHiveUpOrPartnerTimeout()` retains the FAR-face check, 0.30-second UP settling and the selected timer fallback measured from Play. D-pad left/right changes that delay (default 10 seconds). Shooter startup and turret readiness still apply.
+- Start `(62.5,132,90 degrees)`. Shoot the opening volley here without following a chassis path. `waitForHiveUpOrPartnerTimeout()` retains the FAR-face check, 0.10-second UP confirmation and the selected timer fallback measured from Play. D-pad left/right changes that delay (default 10 seconds). Shooter startup and turret readiness still apply.
 - D-pad down (default): opening shot, far-flower pickup and shot at `(46.22,128.8,90 degrees)`, park at `(13,119,0 degrees)`.
 - D-pad up (Partner Preloads Only): same two FAR volleys, then the CLOSE flower before the garden. Return to CLOSE `(42.924,14.3419,250 degrees)` and perform the local positive-UP check described below.
 - CLOSE UP: shoot the close-flower load, collect from the garden, shoot at CLOSE again, park. No second Limelight check before the garden volley. `LATEST_FINAL_CLOSE_SHOT_START_SECONDS=28.0` is the current testing cutoff for finishing collection and choosing that shot. The separate 27-second forced-parking deadline still takes priority, so this does not permit shooting past 27 seconds.
@@ -19,7 +21,7 @@ The opening location has changed; its existing `SHOT_1_PRELOAD_RPM=2945` is reta
 
 ## CLOSE hive decision
 
-`waitForCloseHiveUpOrTimeout()` checks `Face.NEAR` after arriving at CLOSE. `CLOSE_HIVE_MAX_WAIT_SECONDS=0.5` is a hard local deadline; `CLOSE_HIVE_UP_SETTLE_SECONDS=0.30` requires continuous fresh UP. Fresh settled approach evidence can release immediately. DOWN, UNKNOWN, stale frames, wrong face/alliance, or UP that settles too late select FAR. Historical face state cannot authorize shooting. This check is independent of `USE_HIVE_VISION_WAIT`, which controls only the opening wait. It logs `CLOSE_FLOWER_HIVE_CHECK_START`, `CLOSE_FLOWER_SHOT_ROUTE` and cancellation. See [the shared hive wait guide](HiveUpWait2026.md).
+`waitForCloseHiveUpOrTimeout()` checks `Face.NEAR` after arriving at CLOSE. `CLOSE_HIVE_MAX_WAIT_SECONDS=0.5` is the local search window; `CLOSE_HIVE_UP_SETTLE_SECONDS=0.10` requires continuous fresh UP. Fresh settled approach evidence can release immediately. DOWN, UNKNOWN, stale frames, wrong face/alliance, or UP that cannot complete its permitted confirmation streak select FAR. Historical face state cannot authorize shooting. This check is independent of `USE_HIVE_VISION_WAIT`, which controls only the opening wait. It logs `CLOSE_FLOWER_HIVE_CHECK_START`, `CLOSE_FLOWER_SHOT_ROUTE` and cancellation. See [the shared hive wait guide](HiveUpWait2026.md).
 
 ## Collection and delayed flower raise
 
@@ -58,3 +60,5 @@ The gate opens during autonomous Init, with all three feed motors stopped. At la
 Turret ready tolerance is an angle, not a fixed time: `TurretSubsystem2026.READY_TOLERANCE_DEGREES`, speed <=15 deg/s, and three consecutive ready loops. The existing per-opmode 0.75-second aim timeout remains. TeleOp instead uses its own 8-degree starting-shot error limit plus chassis motion checks. Consult current source for live/default tolerance changes.
 
 The garden-return pause is currently `settleBeforeShot(0.25)`; gate opening overlaps that pause. Its prior 0.75-second duration is not restored.
+
+All vision waits now use 100ms UP confirmation and same-streak bounded grace. The opening helper uses `waitForUpOrTimeoutWithUpGrace` with the original Play reference and selected timer fallback. The local CLOSE check uses `startSnapshotCheckWithUpGrace` with its 0.5-second search window. At most the remaining 100ms is granted to UP already confirmed by the deadline; lost/stale/wrong-face confirmation or a changed streak timestamp ends grace immediately. No-UP and timer-only waits keep their existing timeouts; global forced parking still takes priority.

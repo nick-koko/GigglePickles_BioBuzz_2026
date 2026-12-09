@@ -44,10 +44,13 @@ SHOT_CONTROLLER = (
 )
 DEFAULT_OPMODES = ["CloseShootingAlone.java", "CloseWithPartner.java", "FarWithPartner.java",
                    "CloseShootingAloneWithTurret.java", "CloseWithPartnerWithTurret.java", "FarWithPartnerWithTurret.java",
-                   "CloseWithPartnerShootingOnlyOnceWithTurret.java"]
+                   "CloseWithPartnerShootingOnlyOnceWithTurret.java", "FastTippingWithPartnerTryFor4.java"]
 
 # Readable names for branch conditions: key -> (name when true, name when false).
 BRANCH_LABELS = {
+    "startOnFarSide": ("FarStart", "CloseStart"),
+    "openingHiveReady": ("OpeningUp", "OpeningTimeoutPark"),
+    "threeTipAlone": ("ThreeTipAlone", "Standard"),
     "shootGardenBallsFromFar": ("GardenShotFar", "GardenShotClose"),
     "shootLastBallsFromFar": ("LastShotFar", "LastShotClose"),
     "useLimelight": ("Vision", "Manual"),
@@ -348,7 +351,8 @@ class Variant:
 
 
 def with_decision(v: Variant, key: str, value: bool, label: str) -> Variant:
-    return Variant([label] + v.labels, v.events, {key: value, **v.decisions})
+    return Variant([label] + [existing for existing in v.labels if existing != label],
+                   v.events, {key: value, **v.decisions})
 
 
 def branch_key(condition: str) -> str:
@@ -425,9 +429,11 @@ def expand(expr: str, src: OpModeSource, in_parallel: bool = False, depth: int =
         key = branch_key(cond)
         true_name, false_name = branch_names(cond)
         out = [with_decision(v, key, True, true_name)
-               for v in expand(when_true, src, in_parallel, depth + 1)]
+               for v in expand(when_true, src, in_parallel, depth + 1)
+               if v.decisions.get(key, True)]
         out += [with_decision(v, key, False, false_name)
-                for v in expand(when_false, src, in_parallel, depth + 1)]
+                for v in expand(when_false, src, in_parallel, depth + 1)
+                if not v.decisions.get(key, False)]
         return out
 
     m = re.match(r"new\s+(\w+)\s*\(", expr)
@@ -442,10 +448,12 @@ def expand(expr: str, src: OpModeSource, in_parallel: bool = False, depth: int =
             key = branch_key(args[0])
             true_name, false_name = branch_names(args[0])
             out = [with_decision(v, key, True, true_name)
-                   for v in expand(args[1], src, in_parallel, depth + 1)]
+                   for v in expand(args[1], src, in_parallel, depth + 1)
+                   if v.decisions.get(key, True)]
             if len(args) > 2:
                 out += [with_decision(v, key, False, false_name)
-                        for v in expand(args[2], src, in_parallel, depth + 1)]
+                        for v in expand(args[2], src, in_parallel, depth + 1)
+                        if not v.decisions.get(key, False)]
             else:
                 out.append(Variant([false_name], [], {key: False}))
             return out
@@ -644,12 +652,17 @@ def main():
                 if not variant.decisions["useLimelight"]:
                     continue
                 variant.labels = [label for label in variant.labels if label != "Vision"]
+            if src.name == "CloseShootingAloneWithTurret":
+                variant.labels = [label for label in variant.labels if label != "Standard"]
             if src.name == "CloseWithPartnerWithTurret" and not variant.decisions.get("useVisionPlan", True):
                 variant.labels = [label for label in variant.labels if label != "Manual"]
             if src.name == "FarWithPartnerWithTurret":
                 variant.labels = [label for label in variant.labels if label != "CloseHiveUp"]
             if src.name == "CloseWithPartnerShootingOnlyOnceWithTurret":
                 variant.labels = [label for label in variant.labels if label != "PartnerShootsOnceClose"]
+            if src.name == "FastTippingWithPartnerTryFor4":
+                variant.labels = ["CloseHiveNotUp" if label == "FarFallbackSkipGarden" else label
+                                  for label in variant.labels]
             suffix = "_".join(variant.labels) if variant.labels else "Default"
             pp = build_pp(src, variant, robot, shot_seconds)
             out_path = outdir / f"{src.name}__{suffix}.pp"

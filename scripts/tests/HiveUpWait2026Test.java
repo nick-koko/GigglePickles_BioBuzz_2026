@@ -21,17 +21,29 @@ public final class HiveUpWait2026Test {
     private static int checks;
     private static long at(double seconds) { return T+(long)(seconds*1e9); }
     public static void main(String[] args) throws Exception {
+        confirmationDefaults();
         settlingAndReset();
         referenceClocks();
         timeoutGrace();
         snapshotDeadline();
+        snapshotUpGrace();
+        referencedUpGrace();
         absoluteHelpDeadline();
         disableCancelAndValidation();
         adapterAndFreshness();
         optionalHook();
         automaticPartnerHelp();
         farCloseFlowerRouting();
+        farOpeningAdapters();
         System.out.println("Passed "+checks+" optional hive-wait checks.");
+    }
+
+    private static void confirmationDefaults() {
+        close("Alone confirms UP for 100ms",org.firstinspires.ftc.teamcode.pedroPathing.CloseShootingAloneWithTurret.LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS,.1);
+        close("Close Partner confirms UP for 100ms",CloseWithPartnerWithTurret.HIVE_UP_SETTLE_SECONDS,.1);
+        close("Far Partner opening confirms UP for 100ms",FarWithPartnerWithTurret.HIVE_UP_SETTLE_SECONDS,.1);
+        close("Far Partner Close check confirms UP for 100ms",FarWithPartnerWithTurret.CLOSE_HIVE_UP_SETTLE_SECONDS,.1);
+        close("Shoot-once Far opening confirms UP for 100ms",org.firstinspires.ftc.teamcode.pedroPathing.CloseWithPartnerShootingOnlyOnceWithTurret.FAR_PARTNER_HIVE_UP_SETTLE_SECONDS,.1);
     }
 
     private static void settlingAndReset() {
@@ -117,6 +129,66 @@ public final class HiveUpWait2026Test {
         w.startSnapshotCheck(T,.5,.3);w.update(at(.1),Observation.UP,at(.1));w.update(at(.2),Observation.UNKNOWN,0);
         w.update(at(.3),Observation.UP,at(.3));w.update(at(.5),Observation.UP,at(.3));
         check("snapshot flicker cannot extend deadline",w.getResult()==Result.TIMED_OUT);
+    }
+
+    private static void snapshotUpGrace() {
+        HiveUpWait2026 w=new HiveUpWait2026();
+        w.startSnapshotCheckWithUpGrace(T,.5,.1);w.update(T,Observation.UP,at(-1));
+        check("grace mode accepts settled approach evidence immediately",w.getResult()==Result.VISION_UP_SETTLED);
+        w.startSnapshotCheckWithUpGrace(T,.5,.1);w.update(at(.05),Observation.UP,at(.05));
+        w.update(at(.151),Observation.UP,at(.05));
+        check("100ms confirmation releases without waiting for timeout",w.getResult()==Result.VISION_UP_SETTLED);
+
+        // Dec 8 18:56 decision: UP had been continuous for 266.7ms, but old 300ms rule failed.
+        w.startSnapshotCheck(T,.5,.3);w.update(at(.518877968),Observation.UP,at(.252170067));
+        check("old policy reproduces logged false fallback",w.getResult()==Result.TIMED_OUT);
+        w.startSnapshotCheckWithUpGrace(T,.5,.1);w.update(at(.518877968),Observation.UP,at(.252170067));
+        check("new policy accepts the logged continuous UP interval",w.getResult()==Result.VISION_UP_SETTLED);
+
+        w.startSnapshotCheckWithUpGrace(T,.5,.1);w.update(at(.49),Observation.UP,at(.49));
+        w.update(at(.51),Observation.UP,at(.49));check("confirmed late UP earns remaining grace",w.isWaiting());
+        w.update(at(.589),Observation.UP,at(.49));check("grace still requires full confirmation",w.isWaiting());
+        w.update(at(.591),Observation.UP,at(.49));check("same streak completes within grace",w.getResult()==Result.VISION_UP_SETTLED);
+        w.startSnapshotCheckWithUpGrace(T,.5,.1);w.update(at(.5),Observation.UP,at(.5));
+        w.update(at(.601),Observation.UP,at(.5));
+        check("UP confirmed at deadline gets at most 100ms",w.getResult()==Result.VISION_UP_SETTLED);
+        for(Observation lost:new Observation[]{Observation.UNKNOWN,Observation.DOWN}) {
+            w.startSnapshotCheckWithUpGrace(T,.5,.1);w.update(at(.5),Observation.UP,at(.49));
+            w.update(at(.52),lost,0);
+            check("lost/stale confirmation immediately ends grace "+lost,w.getResult()==Result.TIMED_OUT);
+            w.update(at(.7),Observation.UP,at(.53));
+            check("reacquisition cannot revive a fallback "+lost,w.getResult()==Result.TIMED_OUT);
+        }
+        w.startSnapshotCheckWithUpGrace(T,.5,.1);w.update(at(.5),Observation.UP,at(.49));
+        w.update(at(.53),Observation.UP,at(.51));
+        check("streak restart between command polls cannot renew grace",w.getResult()==Result.TIMED_OUT);
+        w.startSnapshotCheckWithUpGrace(T,.5,.1);w.update(at(.51),Observation.UP,at(.505));
+        check("first UP confirmation after deadline cannot earn grace",w.getResult()==Result.TIMED_OUT);
+        w.startSnapshotCheckWithUpGrace(T,.5,.1);w.update(at(.5),Observation.UP,0);
+        check("UP without confirmed-frame timestamp cannot earn grace",w.getResult()==Result.TIMED_OUT);
+        w.startSnapshotCheckWithUpGrace(T,.5,.1);w.update(at(.5),Observation.UNKNOWN,0);
+        check("no UP still falls back at 500ms",w.getResult()==Result.TIMED_OUT);
+        w.startSnapshotCheckWithUpGrace(T,.5,.1);w.update(at(.5),Observation.UP,at(.49));w.cancel(at(.52));
+        w.update(at(.7),Observation.UP,at(.49));check("cancel freezes grace wait",w.getResult()==Result.CANCELLED);
+        w.startSnapshotCheckWithUpGrace(T,.5,.1);w.startSnapshotCheck(T,.5,.1);
+        w.update(at(.5),Observation.UP,at(.49));check("ordinary snapshot remains hard after restart",w.getResult()==Result.TIMED_OUT);
+        w.startSnapshotCheckWithUpGrace(T,.5,.1);
+        check("logging identifies optional UP grace",w.describe().contains("up_grace=true"));
+    }
+
+    private static void referencedUpGrace() {
+        HiveUpWait2026 w=new HiveUpWait2026();
+        w.startDeadlineCheckWithUpGrace(at(20),T,24,.1,true);
+        w.update(at(23.98),Observation.UP,at(23.98));w.update(at(24.01),Observation.UP,at(23.98));
+        check("Play-reference deadline grants only pending UP confirmation",w.isWaiting());
+        close("reference remains Play, not command arrival",24.01,w.getReferenceElapsedSeconds());
+        w.update(at(24.081),Observation.UP,at(23.98));
+        check("same confirmed UP finishes short Play-reference grace",w.getResult()==Result.VISION_UP_SETTLED);
+        w.startDeadlineCheckWithUpGrace(at(8),T,10,.1,false);
+        w.update(at(9),Observation.UP,at(1));check("disabled vision cannot release clocked grace wait early",w.isWaiting());
+        w.update(at(10),Observation.UP,at(1));check("disabled vision has no grace or vision authorization",w.getResult()==Result.TIMED_OUT);
+        w.startDeadlineCheckWithUpGrace(at(12),T,10,.1,true);w.update(at(12),Observation.UP,at(12));
+        check("late-arriving first confirmation cannot extend existing deadline",w.getResult()==Result.TIMED_OUT);
     }
 
     private static void absoluteHelpDeadline() {
@@ -222,6 +294,7 @@ public final class HiveUpWait2026Test {
         try {
             GlobalRobotData.allianceSide=GlobalRobotData.COLOR.RED;
             CloseWithPartnerWithTurret a=new CloseWithPartnerWithTurret();
+            double deadline=CloseWithPartnerWithTurret.PARTNER_HELP_DEADLINE_SECONDS;
             var transit=a.closeToFarShooting();var park=a.parkingFromFar();
             close("automatic transit begins at CLOSE X",transit.getPoint(0).getX(),a.closeShoot2().getPoint(1).getX());
             close("automatic transit begins at CLOSE Y",transit.getPoint(0).getY(),a.closeShoot2().getPoint(1).getY());
@@ -247,18 +320,23 @@ public final class HiveUpWait2026Test {
             Method helper=a.getClass().getDeclaredMethod("waitForPartnerUpOrHelpDeadline");helper.setAccessible(true);
             Method decision=a.getClass().getDeclaredMethod("partnerConfirmedUp");decision.setAccessible(true);
             Fixture f=new Fixture(true);set(f.vision,"lastAcceptedFrameNanos",System.nanoTime()-1_000_000_000L);
-            set(a,"startPressedNanos",System.nanoTime()-20_000_000_000L);set(a,"firstVolleyDoneNanos",System.nanoTime()-2_000_000_000L);
+            set(a,"startPressedNanos",System.nanoTime()-(long)((deadline-4)*1e9));set(a,"firstVolleyDoneNanos",System.nanoTime()-2_000_000_000L);
             Command c=(Command)helper.invoke(a);c.start();
             HiveUpWait2026 wait=(HiveUpWait2026)get(a,"partnerHiveWait");
-            check("production helper clocks from Play rather than preload completion",wait.isWaiting()&&wait.getReferenceElapsedSeconds()>=20&&wait.getReferenceElapsedSeconds()<20.5);
+            check("production helper clocks from Play rather than preload completion",wait.isWaiting()&&wait.getReferenceElapsedSeconds()>=deadline-4&&wait.getReferenceElapsedSeconds()<deadline-3.5);
             c.stop(true);
-            set(a,"startPressedNanos",System.nanoTime()-24_100_000_000L);c=(Command)helper.invoke(a);c.start();
-            check("stale camera at 24 selects help",c.isDone()&&wait.getResult()==Result.TIMED_OUT&&!(boolean)decision.invoke(a));c.stop(false);
-            f=new Fixture(true);set(a,"startPressedNanos",System.nanoTime()-20_000_000_000L);c=(Command)helper.invoke(a);c.start();
-            check("fresh settled UP before 24 selects CLOSE",c.isDone()&&(boolean)decision.invoke(a));c.stop(false);
-            f=new Fixture(true);set(f.vision,"confirmedUpSinceNanos",System.nanoTime()-100_000_000L);
-            set(a,"startPressedNanos",System.nanoTime()-24_010_000_000L);c=(Command)helper.invoke(a);c.start();
-            check("production helper gives no late-UP grace",c.isDone()&&wait.getResult()==Result.TIMED_OUT);c.stop(false);
+            set(a,"startPressedNanos",System.nanoTime()-(long)((deadline+.1)*1e9));c=(Command)helper.invoke(a);c.start();
+            check("stale camera at configured deadline selects help",c.isDone()&&wait.getResult()==Result.TIMED_OUT&&!(boolean)decision.invoke(a));c.stop(false);
+            f=new Fixture(true);set(a,"startPressedNanos",System.nanoTime()-(long)((deadline-4)*1e9));c=(Command)helper.invoke(a);c.start();
+            check("fresh settled UP before configured deadline selects CLOSE",c.isDone()&&(boolean)decision.invoke(a));c.stop(false);
+            f=new Fixture(true);set(f.vision,"confirmedUpSinceNanos",System.nanoTime()-20_000_000L);
+            set(a,"startPressedNanos",System.nanoTime()-(long)((deadline+.01)*1e9));c=(Command)helper.invoke(a);c.start();
+            check("production helper permits pending same-streak UP grace",!c.isDone()&&wait.describe().contains("up_grace=true"));
+            f.tracker.update(System.nanoTime(),true,0,4,false,false);c.update();
+            check("production helper loses grace immediately on tag loss",c.isDone()&&wait.getResult()==Result.TIMED_OUT);c.stop(false);
+            f=new Fixture(true);set(f.vision,"confirmedUpSinceNanos",System.nanoTime()-1_000_000L);
+            set(a,"startPressedNanos",System.nanoTime()-(long)((deadline+.01)*1e9));c=(Command)helper.invoke(a);c.start();
+            check("production helper rejects first confirmation after deadline",c.isDone()&&wait.getResult()==Result.TIMED_OUT);c.stop(false);
         } finally {GlobalRobotData.allianceSide=original;}
     }
     private static void farCloseFlowerRouting() throws Exception {
@@ -286,6 +364,7 @@ public final class HiveUpWait2026Test {
                 Method decision=a.getClass().getDeclaredMethod("closeHiveReady");decision.setAccessible(true);
                 Command c=(Command)helper.invoke(a);c.start();
                 HiveUpWait2026 wait=(HiveUpWait2026)get(a,"closeHiveWait");
+                check("actual Far Close adapter opts into bounded UP grace",wait.describe().contains("up_grace=true"));
                 if(kind.equals("PENDING")) {
                     check("Far auto local check waits only its configured interval",!c.isDone());
                     c.stop(true);c.update();
@@ -302,6 +381,33 @@ public final class HiveUpWait2026Test {
             FarWithPartnerWithTurret.CLOSE_HIVE_MAX_WAIT_SECONDS=timeout;
         }
     }
+    private static void farOpeningAdapters() throws Exception {
+        GlobalRobotData.COLOR original=GlobalRobotData.allianceSide;
+        try {
+            GlobalRobotData.allianceSide=GlobalRobotData.COLOR.RED;
+            for(Object auto:new Object[]{new FarWithPartnerWithTurret(),
+                    new org.firstinspires.ftc.teamcode.pedroPathing.CloseWithPartnerShootingOnlyOnceWithTurret()}) {
+                boolean far=auto instanceof FarWithPartnerWithTurret;
+                Field enabled=auto.getClass().getField(far?"USE_HIVE_VISION_WAIT":"FAR_PARTNER_USE_HIVE_VISION_WAIT");
+                boolean saved=enabled.getBoolean(null);
+                try {
+                    enabled.setBoolean(null,true);
+                    double timeout=far?10:auto.getClass().getField("FAR_PARTNER_FIRST_SHOT_DELAY_SECONDS").getDouble(null);
+                    if(far)set(auto,"firstShotDelaySeconds",timeout);
+                    Fixture f=new Fixture(true);set(f.vision,"currentFace",Face.FAR);
+                    set(f.vision,"confirmedUpSinceNanos",System.nanoTime()-20_000_000L);
+                    set(auto,"startPressedNanos",System.nanoTime()-(long)((timeout+.01)*1e9));
+                    Method m=auto.getClass().getDeclaredMethod(far?"waitForHiveUpOrPartnerTimeout":"waitForFarHiveUpOrTimeout");m.setAccessible(true);
+                    Command c=(Command)m.invoke(auto);c.start();
+                    HiveUpWait2026 wait=(HiveUpWait2026)get(auto,far?"farHiveWait":"farPartnerHiveWait");
+                    check("Far opening adapter enables same-streak grace "+auto.getClass().getSimpleName(),!c.isDone()&&wait.describe().contains("up_grace=true"));
+                    set(f.vision,"currentFace",Face.NEAR);c.update();
+                    check("Far opening grace rejects lost/wrong-face confirmation",c.isDone()&&wait.getResult()==Result.TIMED_OUT);c.stop(false);
+                } finally {enabled.setBoolean(null,saved);}
+            }
+        } finally {GlobalRobotData.allianceSide=original;}
+    }
+
     private static Object get(Object target,String name)throws Exception {
         Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(target);
     }

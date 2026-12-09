@@ -1,5 +1,7 @@
 # Intake controls and driver LEDs
 
+Autonomous Init alliance animations and the disconnected-Limelight warning are configured in the **AUTON INIT ONLY** block of `LEDControlSubsystem2026.java`. See the [settings table](../doc/file-guides/LEDControlSubsystem2026.md). At Play, the normal displays below resume.
+
 Automatic jam recovery has been removed. Hold B to reverse both intake motors
 manually; release B to return to the selected intake mode. X stops the intake.
 

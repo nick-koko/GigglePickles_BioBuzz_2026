@@ -9,6 +9,7 @@ import com.pedropathing.paths.Path;
 import com.pedropathing.paths.PathChain;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
+import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.GlobalRobotData;
 import org.firstinspires.ftc.teamcode.subsystems.shot.ShotTable;
 import org.firstinspires.ftc.teamcode.util.AutonomousHandoff2026;
@@ -88,7 +89,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
     // Vision mode chooses CLOSE vs helping FAR during the run; manual mode uses the Init strategy.
     public static double PARTNER_HELP_DEADLINE_SECONDS = 23.0;
     public static boolean USE_HIVE_VISION_WAIT = true;
-    public static double HIVE_UP_SETTLE_SECONDS = 0.30;
+    public static double HIVE_UP_SETTLE_SECONDS = 0.10;
 
     // After the near flower pickup (trust partner), the final close shot is
     // only attempted if fewer than this many seconds have passed since Start.
@@ -307,6 +308,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
         stageStartNanos = 0L;
         LEDControlSubsystem2026.INSTANCE.clearStagePulse();
         GlobalRobotData.allianceSide = GlobalRobotData.COLOR.RED;
+        telemetry.setDisplayFormat(Telemetry.DisplayFormat.HTML);
 
         // Clear any handoff left from an earlier run. This autonomous publishes
         // a fresh final pose only after Play has actually been pressed.
@@ -321,6 +323,8 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
 
         PedroComponent.follower().setStartingPose(start);
         buildPaths();
+        logging.registerConfigurationClass(LEDControlSubsystem2026.class);
+        LEDControlSubsystem2026.INSTANCE.beginAutonomousInit(GlobalRobotData.allianceSide);
     }
 
     private void buildPaths() {
@@ -776,12 +780,12 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
                 () -> HIVE_UP_SETTLE_SECONDS, () -> false, logging::event);
     }
 
-    /** Camera positive-UP evidence wins only when settled by the absolute deadline since Play. */
+    /** Use the Play-relative help deadline with only a pending UP streak allowed to finish. */
     private Command waitForPartnerUpOrHelpDeadline() {
-        return HiveVisionSubsystem2026.INSTANCE.waitForUpOrDeadline(
+        return HiveVisionSubsystem2026.INSTANCE.waitForUpOrTimeoutWithUpGrace(
                 "CLOSE_PARTNER_AUTO_HELP", partnerHiveWait, Face.NEAR,
                 () -> startPressedNanos, () -> PARTNER_HELP_DEADLINE_SECONDS,
-                () -> HIVE_UP_SETTLE_SECONDS, logging::event);
+                () -> HIVE_UP_SETTLE_SECONDS, () -> true, logging::event);
     }
 
     private double secondsSinceFirstVolley() {
@@ -821,19 +825,6 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
         telemetry.addData("Stage LED pulse", LEDControlSubsystem2026.INSTANCE.isStagePulseActive());
     }
 
-    private void addPlanTelemetry() {
-        boolean vision = autonStarted ? useVisionPlan : USE_HIVE_VISION_WAIT;
-        if (vision) {
-            telemetry.addData("Plan", "AUTO: CLOSE UP -> shoot CLOSE; deadline -> help FAR then park");
-            telemetry.addData("Help FAR deadline", "%.1f sec after Play", PARTNER_HELP_DEADLINE_SECONDS);
-            telemetry.addData("UP confirmation settle", "%.2f sec", HIVE_UP_SETTLE_SECONDS);
-        } else {
-            telemetry.addData("Plan", helpShootFar
-                    ? "MANUAL HELP FAR (dpad up)" : "MANUAL TRUST PARTNER (dpad down)");
-            telemetry.addData("Partner delay (dpad L/R)", "%.0f sec after preloads", partnerDelaySeconds);
-        }
-        telemetry.addData("Final close shot cutoff", "%.1f sec after Play", LATEST_FINAL_CLOSE_SHOT_START_SECONDS);
-    }
 
     private void logHiveStateChange() {
         HiveVisionSubsystem2026 hive = HiveVisionSubsystem2026.INSTANCE;
@@ -850,8 +841,6 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
         } else if (gamepad1.b) {
             GlobalRobotData.allianceSide = GlobalRobotData.COLOR.RED;
         }
-        telemetry.addData("Alliance (X = BLUE, B = RED)", GlobalRobotData.allianceSide);
-        HiveVisionSubsystem2026.INSTANCE.addTelemetry(telemetry);
 
         if (!USE_HIVE_VISION_WAIT) {
             if (gamepad1.dpad_up) {
@@ -875,11 +864,34 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
         previousDpadLeft = dpadLeft;
         previousDpadRight = dpadRight;
 
+        LEDControlSubsystem2026.INSTANCE.updateAutonomousInit(GlobalRobotData.allianceSide,
+                HiveVisionSubsystem2026.INSTANCE.isCameraCommunicating());
+        telemetry.clearAll();
+        telemetry.addData("<b>Alliance (X = BLUE, B = RED)</b>", GlobalRobotData.allianceSide);
+        telemetry.addLine("");
+        telemetry.addLine("<i>Hello Pickle of the robot</i>");
+        telemetry.addLine("<i>This is an Mr. Todone Speaking,</i>");
+        telemetry.addLine("----------------------------------------------");
+        telemetry.addLine(GlobalRobotData.allianceSide == GlobalRobotData.COLOR.BLUE
+                ? "<b><font color='blue'>Favorite fruit: Blueberries!!! (Blue)</font></b>"
+                : "<b><font color='red'>Favorite fruit: Raspberries!!! (Red)</font></b>");
+        telemetry.addLine("");
+        boolean vision = autonStarted ? useVisionPlan : USE_HIVE_VISION_WAIT;
+        if (vision) {
+            telemetry.addData("Plan", "AUTO: CLOSE UP -> shoot CLOSE; deadline -> help FAR then park");
+            telemetry.addData("Help FAR deadline", "%.1f sec after Play", PARTNER_HELP_DEADLINE_SECONDS);
+        } else {
+            telemetry.addData("Plan", helpShootFar
+                    ? "HELP FAR (dpad UP; DOWN = Trust Partner)" : "TRUST PARTNER (dpad DOWN; UP = Help Far)");
+            telemetry.addData("Partner delay (dpad L/R)", "%.0f sec after preloads", partnerDelaySeconds);
+        }
+        telemetry.addLine("");
+
+        HiveVisionSubsystem2026.INSTANCE.addTelemetry(telemetry);
         TurretSubsystem2026.INSTANCE.addTelemetry(telemetry);
         Pose pose = PedroComponent.follower().getPose();
         updateTurretAim(pose);
         shooterRpm.addTelemetry(telemetry, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose);
-        addPlanTelemetry();
         addStageTelemetry();
         telemetry.addData("Minimum spin-up wait", "%.2f sec", SHOOTER_SPINUP_SECONDS);
         telemetry.addData("Fixed preload RPM", "%.0f", SHOT_1_PRELOAD_RPM);
@@ -903,6 +915,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
 
     @Override
     public void onStartButtonPressed() {
+        LEDControlSubsystem2026.INSTANCE.endAutonomousInit();
         logging.start(getClass().getSimpleName(), "AUTO", shotSequence, true);
         useVisionPlan = USE_HIVE_VISION_WAIT;
         autonStarted = true;
@@ -916,6 +929,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
 
     @Override
     public void onUpdate() {
+        telemetry.clearAll();
         TurretSubsystem2026.INSTANCE.addTelemetry(telemetry);
         // The shared controller owns feed timing and the timed shooter boost.
         Pose pose = PedroComponent.follower().getPose();
@@ -942,7 +956,6 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
         shooterRpm.addTelemetry(telemetry, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose);
         HiveVisionSubsystem2026.INSTANCE.addTelemetry(telemetry);
 
-        addPlanTelemetry();
         addStageTelemetry();
         telemetry.addData("Time since Start", "%.1f sec", secondsSinceStart());
         if (partnerHiveWait.getResult() != HiveUpWait2026.Result.IDLE) {
@@ -979,6 +992,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
 
     @Override
     public void onStop() {
+        LEDControlSubsystem2026.INSTANCE.endAutonomousInit();
         if (partnerHiveWait.isWaiting()) {
             partnerHiveWait.cancel(System.nanoTime());
             logging.event("HIVE_WAIT_CANCELLED", partnerHiveWait.describe());

@@ -78,6 +78,9 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
     private int ignoredTagCount;
     private long acceptedFrameCount;
     private long lastAcceptedFrameNanos, confirmedUpSinceNanos;
+    // Independent of alliance, viewing face, pipeline and tag detections: cable/stream health only.
+    private long lastCommunicationFrameNanos;
+    private double lastCommunicationTimestamp = Double.NaN;
     private double captureLatencyMs = Double.NaN, targetingLatencyMs = Double.NaN;
 
     /** Cached results from one usable camera image; areas use Limelight's reported units. */
@@ -133,6 +136,8 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
         resultAgeMs = transportAgeMs = -1;
         acceptedFrameCount = 0;
         lastAcceptedFrameNanos = confirmedUpSinceNanos = 0L;
+        lastCommunicationFrameNanos = 0L;
+        lastCommunicationTimestamp = Double.NaN;
         captureLatencyMs = targetingLatencyMs = Double.NaN;
         clearTag();
     }
@@ -175,6 +180,7 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
         LLResultTypes.FiducialResult best = transportFresh && actualPipeline == tracker.getExpectedPipeline()
                 && result.isValid() ? largestAllianceTag(result, alliance) : null;
         long now = System.nanoTime();
+        cacheCameraCommunication(now, transportFresh, result == null ? Double.NaN : result.getTimestamp());
         boolean newFrame = tracker.update(now, transportFresh, actualPipeline,
                 result == null ? Double.NaN : result.getTimestamp(), best != null,
                 isClearHiveView());
@@ -256,6 +262,20 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
     public long getAcceptedFrameCount() { return acceptedFrameCount; }
     public double getCameraFrameAgeMs() { return tracker.getFrameAgeMs(); }
     public long getResultAgeMs() { return resultAgeMs; }
+    /** A fresh advancing stream is healthy even when no tags are visible or the hive is UNKNOWN. */
+    public boolean isCameraCommunicating() {
+        long age = System.nanoTime() - lastCommunicationFrameNanos;
+        return lastCommunicationFrameNanos != 0L && age >= 0
+                && age / 1e6 <= MAX_RESULT_STALENESS_MS;
+    }
+
+    private void cacheCameraCommunication(long now, boolean transportFresh, double timestamp) {
+        if (transportFresh && Double.isFinite(timestamp) && timestamp >= 0
+                && (!Double.isFinite(lastCommunicationTimestamp) || timestamp != lastCommunicationTimestamp)) {
+            lastCommunicationTimestamp = timestamp;
+            lastCommunicationFrameNanos = now;
+        }
+    }
     public int getActualPipeline() { return actualPipeline; }
     public int getExpectedPipeline() { return tracker.getExpectedPipeline(); }
     public double getCaptureLatencyMs() { return captureLatencyMs; }
@@ -315,20 +335,29 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
                                      DoubleSupplier settleSeconds, BooleanSupplier useVision,
                                      BiConsumer<String, String> log) {
         return waitForUpOrTimeout(label, wait, expectedFace, timeoutReference, timeoutSeconds,
-                settleSeconds, useVision, log, false);
+                settleSeconds, useVision, log, false, false);
     }
 
     public Command waitForUpOrDeadline(String label, HiveUpWait2026 wait, Face expectedFace,
                                       LongSupplier deadlineReference, DoubleSupplier deadlineSeconds,
                                       DoubleSupplier settleSeconds, BiConsumer<String, String> log) {
         return waitForUpOrTimeout(label, wait, expectedFace, deadlineReference, deadlineSeconds,
-                settleSeconds, () -> true, log, true);
+                settleSeconds, () -> true, log, true, false);
+    }
+
+    /** Preserve the supplied clock, allowing only the UP streak present at timeout to finish. */
+    public Command waitForUpOrTimeoutWithUpGrace(String label, HiveUpWait2026 wait, Face expectedFace,
+                                                LongSupplier timeoutReference, DoubleSupplier timeoutSeconds,
+                                                DoubleSupplier settleSeconds, BooleanSupplier useVision,
+                                                BiConsumer<String, String> log) {
+        return waitForUpOrTimeout(label, wait, expectedFace, timeoutReference, timeoutSeconds,
+                settleSeconds, useVision, log, false, true);
     }
 
     private Command waitForUpOrTimeout(String label, HiveUpWait2026 wait, Face expectedFace,
                                       LongSupplier timeoutReference, DoubleSupplier timeoutSeconds,
                                       DoubleSupplier settleSeconds, BooleanSupplier useVision,
-                                      BiConsumer<String, String> log, boolean hardDeadline) {
+                                      BiConsumer<String, String> log, boolean hardDeadline, boolean upGrace) {
         Objects.requireNonNull(wait, "Hive wait instance is required");
         Objects.requireNonNull(expectedFace, "Expected hive face is required");
         if (expectedFace == Face.UNKNOWN) throw new IllegalArgumentException("Hive wait needs NEAR or FAR face");
@@ -337,7 +366,9 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
             @Override public void start() {
                 long reference = timeoutReference.getAsLong();
                 if (reference == 0L) throw new IllegalStateException("Hive wait reference event has not occurred: " + label);
-                if (hardDeadline) wait.startDeadlineCheck(System.nanoTime(), reference,
+                if (upGrace) wait.startDeadlineCheckWithUpGrace(System.nanoTime(), reference,
+                        timeoutSeconds.getAsDouble(), settleSeconds.getAsDouble(), useVision.getAsBoolean());
+                else if (hardDeadline) wait.startDeadlineCheck(System.nanoTime(), reference,
                         timeoutSeconds.getAsDouble(), settleSeconds.getAsDouble());
                 else wait.start(System.nanoTime(), reference, timeoutSeconds.getAsDouble(),
                         settleSeconds.getAsDouble(), useVision.getAsBoolean());
@@ -402,10 +433,13 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
 
     public void stop() {
         lastAcceptedFrameNanos = confirmedUpSinceNanos = 0L;
+        lastCommunicationFrameNanos = 0L;
+        lastCommunicationTimestamp = Double.NaN;
         limelight.stop();
     }
 
     public void addTelemetry(Telemetry telemetry) {
+        telemetry.addData("Limelight communication", isCameraCommunicating() ? "Receiving frames" : "No fresh frames");
         boolean red = trackedAlliance == GlobalRobotData.COLOR.RED;
         telemetry.addData("Hive current observation", "%s  [%s tags %d-%d]", state, trackedAlliance,
                 red ? RED_HIVE_FIRST_TAG_ID : BLUE_HIVE_FIRST_TAG_ID,

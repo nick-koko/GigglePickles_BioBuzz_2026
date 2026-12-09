@@ -15,6 +15,8 @@ public final class HiveUpWait2026 {
     private double graceDeadlineSeconds = Double.NaN;
     private boolean visionEnabled, sawConfirmedUp;
     private boolean snapshotCheck;
+    private boolean snapshotUpGrace;
+    private long graceUpSinceNanos;
 
     public static void validateSettings(double timeoutSeconds, double settleSeconds) {
         if (!Double.isFinite(timeoutSeconds) || timeoutSeconds < 0
@@ -31,6 +33,8 @@ public final class HiveUpWait2026 {
         graceDeadlineSeconds = Double.NaN;
         visionEnabled = sawConfirmedUp = false;
         snapshotCheck = false;
+        snapshotUpGrace = false;
+        graceUpSinceNanos = 0L;
     }
 
     /** The reference can precede command entry: Play, a completed feed, or another chosen event. */
@@ -49,6 +53,18 @@ public final class HiveUpWait2026 {
     /** Local positive-UP check with a hard timeout; fresh continuous approach evidence can qualify. */
     public void startSnapshotCheck(long now, double timeout, double settle) {
         startDeadlineCheck(now, now, timeout, settle);
+    }
+
+    /** Local check: finish the UP streak present at timeout, but never restart grace after a loss. */
+    public void startSnapshotCheckWithUpGrace(long now, double timeout, double settle) {
+        startDeadlineCheckWithUpGrace(now, now, timeout, settle, true);
+    }
+
+    /** Same bounded UP grace with an existing clock anchor; disabled vision remains timer-only. */
+    public void startDeadlineCheckWithUpGrace(long now, long reference, double timeout, double settle,
+                                             boolean useVision) {
+        start(now, reference, timeout, settle, useVision);
+        snapshotCheck = snapshotUpGrace = true;
     }
 
     /** Hard deadline measured from Play or another existing anchor, without late-UP grace. */
@@ -73,6 +89,10 @@ public final class HiveUpWait2026 {
         sawConfirmedUp |= confirmedUp;
 
         if (snapshotCheck) {
+            if (snapshotUpGrace) {
+                updateSnapshotWithUpGrace(confirmedUp, upSince);
+                return;
+            }
             // A late loop cannot extend the window for UP that settled only after its deadline.
             double settledAt = confirmedUp ? (upSince - referenceNanos) / 1e9 + settleSeconds
                     : Double.POSITIVE_INFINITY;
@@ -99,6 +119,38 @@ public final class HiveUpWait2026 {
         if (getReferenceElapsedSeconds() >= timeoutSeconds) result = Result.TIMED_OUT;
     }
 
+    private void updateSnapshotWithUpGrace(boolean confirmedUp, long upSince) {
+        if (!visionEnabled) {
+            if (getReferenceElapsedSeconds() >= timeoutSeconds) result = Result.TIMED_OUT;
+            return;
+        }
+        double upStartedAt = confirmedUp ? (upSince - referenceNanos) / 1e9
+                : Double.POSITIVE_INFINITY;
+        double settledAt = upStartedAt + settleSeconds;
+        if (Double.isFinite(graceDeadlineSeconds)) {
+            // Timestamp identity catches a lost/reacquired streak even between command updates.
+            if (!confirmedUp || upSince != graceUpSinceNanos) result = Result.TIMED_OUT;
+            else if (continuousUpSeconds >= settleSeconds && settledAt <= graceDeadlineSeconds)
+                result = Result.VISION_UP_SETTLED;
+            else if (getReferenceElapsedSeconds() >= graceDeadlineSeconds) result = Result.TIMED_OUT;
+            return;
+        }
+        if (confirmedUp && continuousUpSeconds >= settleSeconds && settledAt <= timeoutSeconds) {
+            result = Result.VISION_UP_SETTLED;
+        } else if (getReferenceElapsedSeconds() >= timeoutSeconds) {
+            // Only already-confirmed UP may earn grace; first confirmation after timeout cannot.
+            if (!confirmedUp || upStartedAt > timeoutSeconds) {
+                result = Result.TIMED_OUT;
+                return;
+            }
+            graceUpSinceNanos = upSince;
+            graceDeadlineSeconds = Math.min(timeoutSeconds + settleSeconds, settledAt);
+            if (continuousUpSeconds >= settleSeconds && settledAt <= graceDeadlineSeconds)
+                result = Result.VISION_UP_SETTLED;
+            else if (getReferenceElapsedSeconds() >= graceDeadlineSeconds) result = Result.TIMED_OUT;
+        }
+    }
+
     public void cancel(long now) {
         if (result != Result.WAITING) return;
         lastNow = Math.max(lastNow, now);
@@ -118,6 +170,7 @@ public final class HiveUpWait2026 {
                 + " reference_elapsed_s=" + getReferenceElapsedSeconds() + " wait_elapsed_s=" + getWaitElapsedSeconds()
                 + " timeout_s=" + timeoutSeconds + " settle_s=" + settleSeconds
                 + " confirmed_up_s=" + continuousUpSeconds + " saw_confirmed_up=" + sawConfirmedUp
-                + " hard_deadline=" + snapshotCheck;
+                + " hard_deadline=" + (snapshotCheck && !snapshotUpGrace)
+                + " up_grace=" + snapshotUpGrace + " grace_deadline_s=" + graceDeadlineSeconds;
     }
 }

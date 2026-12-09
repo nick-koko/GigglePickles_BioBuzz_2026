@@ -1,64 +1,51 @@
-# Optional hive-UP wait
+# Hive-UP waits
 
 Owner: BioBuzz vision/autonomous.
 
-Sources: `util/HiveUpWait2026.java` (pure timer/result logic) and `subsystems/HiveVisionSubsystem2026.java` (`waitForUpOrTimeout` adapter and fresh camera evidence). Paths are under `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/`.
+Sources: `util/HiveUpWait2026.java` (pure clock/result policy) and `subsystems/HiveVisionSubsystem2026.java` (cached-camera command adapter). All active competition turret autos use 100ms continuous UP confirmation with bounded same-streak grace.
 
-## Close partner automatic help
+`HiveVisionSubsystem2026.isCameraCommunicating()` separately tracks cached stream health for the autonomous Init LEDs, independently of tag/pipeline/alliance/face decisions. Hive observations and wait policies are unchanged. See [the LED guide](LEDControlSubsystem2026.md) for startup grace, warning timing and priority.
 
-`CloseWithPartnerWithTurret` now uses `USE_HIVE_VISION_WAIT=true` to choose the strategy during autonomous. After the garden and arrival at CLOSE, `waitForPartnerUpOrHelpDeadline()` uses `waitForUpOrDeadline` with `Face.NEAR`, `startPressedNanos`, `PARTNER_HELP_DEADLINE_SECONDS=24.0`, and `HIVE_UP_SETTLE_SECONDS=0.30`.
+## Active wait points
 
-Fresh settled UP by the Play-relative deadline selects the normal CLOSE sequence. Otherwise the opmode crosses to FAR, shoots, and parks. UNKNOWN is a conservative help fallback, not evidence of DOWN. There is no late-UP grace in this deadline mode. Approach evidence can qualify if still continuously fresh, on the selected alliance and expected face.
-
-With vision disabled, manual Help/Trust choices remain. The manual Trust helper uses only its selected preload-relative timer (`DEFAULT_PARTNER_DELAY_SECONDS=17.0`), never vision. Those timer settings do not shorten or extend the automatic 24-second deadline. See [the close partner guide](CloseWithPartnerWithTurret.md).
-
-## Regular optional UP waits
-
-The original `start(...)` / `waitForUpOrTimeout(...)` API retains its behavior for existing callers, including the optional Far partner helper: evidence is clipped to the supplied reference, and an UP observation just beginning at timeout receives a bounded remainder of its settling interval. A stale/lost observation at the deadline releases by timeout. The helper returns evidence; the caller decides whether timeout means shoot, help, or another action.
-
-## Reuse for another tip
-
-Use a separate `HiveUpWait2026` instance for each decision you want to inspect later. The same camera adapter accepts each point's face, timeout reference, timeout, settling delay, and vision enable switch:
-
-| Wait point | Expected face | Timer reference | Timeout |
+| Opmode / wait | Face | Clock reference | Search timeout / cutoff |
 | --- | --- | --- | --- |
-| Close automatic partner help | `Face.NEAR` | `startPressedNanos` | `PARTNER_HELP_DEADLINE_SECONDS` (hard) |
-| Far-with-turret opening, readiness for the second-tip volley | `Face.FAR` | `startPressedNanos` | `firstShotDelaySeconds` |
+| Close Alone, final CLOSE check | NEAR | Arrival/check entry | `LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS=0.5` |
+| Far With Partner, CLOSE check | NEAR | Arrival/check entry | `CLOSE_HIVE_MAX_WAIT_SECONDS=0.5` |
+| Partner Shoots Once, CLOSE check before volley 3 | NEAR | Arrival/check entry | `CLOSE_HIVE_MAX_WAIT_SECONDS=0.5` |
+| Close With Partner, automatic help decision | NEAR | Play | `PARTNER_HELP_DEADLINE_SECONDS=23.0` in current source |
+| Far With Partner, opening shot | FAR | Play | Selected first-shot timer, default 10 seconds |
+| We Shoot Once From FAR, opening shot | FAR | Play | `FAR_PARTNER_FIRST_SHOT_DELAY_SECONDS=10.0` |
 
-`FarWithPartnerWithTurret` calls this helper before its stationary opening shot. `USE_HIVE_VISION_WAIT=false` selects timer-only behavior. Its helper body is:
+Each opmode owns its UP-confirmation setting, now defaulting to 0.10 seconds. Existing timeout values, clock anchors, routing, fixed RPMs and parking deadlines are not changed by the faster confirmation policy. Current source/user edits take precedence over historical defaults. Close With Partner's manual Trust helper remains timer-only, measured from preload completion.
 
-```java
-return HiveVisionSubsystem2026.INSTANCE.waitForUpOrTimeout(
-        "FAR_PARTNER_TIP_2", farHiveWait, Face.FAR,
-        () -> startPressedNanos, () -> firstShotDelaySeconds,
-        () -> HIVE_UP_SETTLE_SECONDS, () -> USE_HIVE_VISION_WAIT,
-        logging::event);
-```
+## Confirmation and bounded grace
 
-The reference event must already have occurred when the command starts. The timeout is measured from that event, not added on arrival at the shooting spot. The Far partner sequence retains its optional helper placement; the Close partner automatic plan is active as described above.
+The camera must provide two distinct fresh alliance-tag frames before confirming UP. Frozen/stale results, wrong face/alliance/pipeline, missing tags and unconfirmed detections cannot authorize shooting. Historical UP or the displayed UP held during a brief tag miss cannot substitute for current confirmed evidence. Settled fresh approach evidence may release a wait immediately; waits need not restart 100ms on arrival.
 
-## Future timeout-to-help decision
+Before timeout, release as soon as the current UP streak reaches the configured confirmation duration. At timeout:
 
-The wait only produces a result; it never feeds, shoots, drives, or selects a help route. Tomorrow, placing the existing `shoot(...)` after it gives vision-first/timer-fallback shooting. Later, follow it with `IfElseCommand` and inspect:
+- No currently confirmed UP: finish `TIMED_OUT` immediately.
+- Currently confirmed UP whose streak began by the deadline: allow only the remainder of that same confirmation interval. The deadline is fixed to streak start plus confirmation, capped at original timeout plus confirmation (at most 100ms extra with current defaults).
+- Lost/stale/wrong-face/unconfirmed evidence during grace: finish `TIMED_OUT` immediately. A changed `upSince` timestamp also ends grace, detecting loss/reacquisition between command polls. Repeated reacquisition cannot renew grace.
+- First UP confirmation after the original deadline earns no grace.
 
-- `getResult()`: `VISION_UP_SETTLED`, `TIMED_OUT`, or `CANCELLED` after completion.
-- `getLastObservation()`: fresh `UP`, `DOWN`, or `UNKNOWN` at completion.
-- `hasSeenConfirmedUp()` and `getContinuousUpSeconds()` for diagnostics.
+A late control-loop update can recognize an uninterrupted streak that settled within its permitted window. Normal scheduler latency is not a renewed search interval. Cancel freezes the result and reset clears all grace state. Existing global forced-parking logic may interrupt the wait and still takes priority.
 
-Keep the timeout action in the opmode, behind its own opt-in setting. Choose different timeout/settling parameters per wait; another detector/helper implementation is unnecessary. A conservative help policy can require timeout plus a fresh DOWN observation. DOWN requires `setClearHiveView(true)` at a genuinely unobstructed viewing position; default view-unknown behavior remains UNKNOWN. Decide an explicit fallback for UNKNOWN rather than interpreting missing tags as a failed partner tip.
+## APIs
 
-## Logging and checks
+- `startSnapshotCheckWithUpGrace(now, timeout, confirmation)`: local arrival check, used by the three CLOSE snapshot decisions.
+- `startDeadlineCheckWithUpGrace(now, reference, timeout, confirmation, useVision)`: same policy anchored to Play or another existing event. `useVision=false` retains pure timer behavior: no early release or extra grace even when tags are visible.
+- `HiveVisionSubsystem2026.waitForUpOrTimeoutWithUpGrace(...)`: command adapter using cached current-face evidence and the supplied clock/enable settings. Used by automatic Close partner help and the FAR openings. Inputs are captured once when the wait starts; it makes no additional camera requests.
 
-The adapter logs `HIVE_WAIT_START` and `HIVE_WAIT_END`, including label/face, result, observation, timeout/reference elapsed time, settling duration and tag/frame diagnostics. Both partner turret opmodes also record cancellation before closing their loggers. Helper telemetry appears only after the optional gate has been used.
+Legacy `startSnapshotCheck` / `startDeadlineCheck` and `waitForUpOrDeadline` remain available with their hard deadline behavior. Legacy `start` / `waitForUpOrTimeout` retain their original reference clipping and grace behavior. These unchanged APIs support existing tests and future callers; active vision waits explicitly opt into the new policy.
 
-`HiveUpWait2026Test` covers both timeout references, settling/reset, late-tip grace, bounded flapping, disabled/stale vision, held-UP debounce, wrong face/alliance, per-command settings capture, cancellation and the unused optional hook. No camera I/O, historical-state authorization, or routing actions are added by the helper.
+## Routing and logging
 
-## Hard local state checks
+The helper observes evidence and returns `VISION_UP_SETTLED`, `TIMED_OUT` or `CANCELLED`; it never shoots or drives. Callers own timeout actions: local CLOSE checks divert FAR and skip remaining pickup; automatic Close partner help diverts FAR; FAR openings retain their timer-fallback shot behavior. Missing tags are not proof that the hive is physically DOWN.
 
-`CloseShootingAloneWithTurret` uses `startSnapshotCheck(now, timeout, settle)` after arriving at its final CLOSE shooting spot. This is a separate positive-UP routing check: it accepts fresh, continuously settled approach evidence, but never grants extra settling time beyond its local timeout. A late control loop may accept UP that settled before the deadline; UP settling only after it cannot qualify. DOWN or UNKNOWN times out to the opmode's FAR fallback. Regular `start(...)` and the partner command adapter retain their existing reference clipping and late-UP grace rules.
+The adapter logs `HIVE_WAIT_START` / `HIVE_WAIT_END` with label, expected face, result, observation, reference/wait elapsed time, confirmation duration, `up_grace`, `grace_deadline_s`, tag ID and frame age. Local command adapters include the same policy description in their route events. Keep separate wait instances for separate decisions; do not authorize actions from historical face state.
 
-`startDeadlineCheck(now, reference, timeout, settle)` and `waitForUpOrDeadline(...)` expose the same hard policy with an existing reference such as Play. Regular optional partner waits keep their grace policy. Deadline checks accept only current UP that settled by the absolute cutoff; a later loop cannot qualify a tip that settled after it.
+## Validation
 
-`FarWithPartnerWithTurret` uses the same local hard check after its CLOSE-flower pickup and arrival at CLOSE (`CLOSE_HIVE_MAX_WAIT_SECONDS=0.5`, `CLOSE_HIVE_UP_SETTLE_SECONDS=0.30`). Only fresh settled NEAR UP allows the CLOSE shot followed by garden collection and a final CLOSE shot. Otherwise it shoots the current load at FAR and parks, skipping the garden. There is no additional check before the final garden volley. The existing global 27-second parking deadline interrupts either branch.
-
-`CloseWithPartnerShootingOnlyOnceWithTurret` in its D-pad-Up role uses `waitForUpOrTimeout` for `Face.FAR`, referenced to Play, with independent `FAR_PARTNER_FIRST_SHOT_DELAY_SECONDS` and `FAR_PARTNER_HIVE_UP_SETTLE_SECONDS`. This matches Far With Partner opening behavior. Its separate 20-second parking selection does not change that shooting wait. The default Close role still uses its local hard NEAR snapshot check before volley 3.
+`HiveUpWait2026Test` checks local/Play/preload clock references, short UP confirmation, bounded grace, lost/restarted/late-first evidence, disabled-vision timing, cancellation and actual command adapters for Close/Far partner waits. It retains legacy strict-deadline tests and reproduces the December 8 18:56 rejection under the old 300ms policy and acceptance at 100ms. `AloneTurretLastShot2026Test` and `PartnerOnceTurretAuto2026Test` verify the actual local adapters opt into grace and keep their routes/RPM choices. Camera tracker tests independently cover distinct-frame confirmation, stale/frozen data and alliance/face history.

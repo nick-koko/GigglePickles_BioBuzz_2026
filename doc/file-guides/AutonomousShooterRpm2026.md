@@ -10,9 +10,11 @@ Each of the six Close Alone / Close With Partner / Far With Partner opmodes (wit
 | Opmode family | Local fixed RPM settings |
 | --- | --- |
 | Close Alone, both versions | `SHOT_1_PRELOAD_RPM`, `SHOT_2_FAR_RPM`, `SHOT_3_FAR_RPM`, `SHOT_4_FAR_RPM`, `SHOT_4_CLOSE_RPM` |
+| Close Alone With Turret, optional Three Tip Alone | `THREE_TIP_SHOT_3_FAR_FLOWER_RPM`, `THREE_TIP_SHOT_5_CLOSE_RPM` |
 | Close With Partner, both versions | `SHOT_1_PRELOAD_RPM`, `HELP_SHOT_2_FAR_RPM`, `HELP_SHOT_3_CLOSE_RPM`, `TRUST_SHOT_2_CLOSE_RPM`, `TRUST_SHOT_3_CLOSE_RPM` |
 | Far With Partner, both versions | `SHOT_1_PRELOAD_RPM`, `SHOT_2_FAR_RPM`, `SHOT_3_CLOSE_RPM`, `SHOT_4_CLOSE_RPM` |
 | Far With Partner With Turret, additional fallback | `SHOT_3_FAR_FALLBACK_RPM` |
+| Fast Tipping With Partner Try For 4 | Separate `CLOSE_SHOT_*_RPM` and `FAR_SHOT_*_RPM` settings; see [its guide](FastTippingWithPartnerTryFor4.md) for new-position regression estimates. |
 
 The December 4 conversion preserves the values then in use: close-start preloads 2941 RPM; later Far volleys 2945; later Close volleys 2933. Legacy `FarWithPartner` preloads retain 2941 and `FarWithPartnerWithTurret` preloads retain 2945. These are starting values, not shared dependencies. The two later Close volleys in an extended far auto have separate settings even when their locations currently match. Help and Trust also have independent targets.
 

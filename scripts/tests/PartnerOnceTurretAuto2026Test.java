@@ -28,6 +28,8 @@ public final class PartnerOnceTurretAuto2026Test {
     private static AutonomousShotCoordinator2026 coordinator;
 
     public static void main(String[] args) throws Exception {
+        close("Close UP confirmation defaults to 100ms",CloseWithPartnerShootingOnlyOnceWithTurret.CLOSE_HIVE_UP_SETTLE_SECONDS,.1);
+        close("Close search window remains 500ms",CloseWithPartnerShootingOnlyOnceWithTurret.CLOSE_HIVE_MAX_WAIT_SECONDS,.5);
         geometry();
         Field followerField=PedroComponent.class.getDeclaredField("_follower");followerField.setAccessible(true);
         Object previousFollower=followerField.get(null), oldServo=get(FlowerIntakeSubsystem2026.INSTANCE,"flowerIntake");
@@ -60,6 +62,7 @@ public final class PartnerOnceTurretAuto2026Test {
                 CloseWithPartnerShootingOnlyOnceWithTurret.CLOSE_HIVE_UP_SETTLE_SECONDS=0;
                 Command c=(Command)invoke(auto,"waitForCloseHiveUpOrTimeout");c.start();c.update();
                 HiveUpWait2026 wait=(HiveUpWait2026)get(auto,"closeHiveWait");
+                check("actual Close adapter opts into bounded UP grace",wait.describe().contains("up_grace=true"));
                 if(kind.equals("PENDING")) {
                     c.stop(true);c.update();
                     check("cancel cannot authorize CLOSE",c.isDone()&&wait.getResult()==HiveUpWait2026.Result.CANCELLED&&!(boolean)invoke(auto,"thirdTipHiveReady"));

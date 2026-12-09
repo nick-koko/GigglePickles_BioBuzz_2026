@@ -5,19 +5,21 @@ Owner: BioBuzz autonomous/pathing (2026 autonomous sequencing, Pedro paths, turr
 Source: `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/pedroPathing/CloseWithPartnerWithTurret.java`.
 Driver Station: **Start Close With Partner With Turret**, Autonomous / Comp.
 
+Setup telemetry is written directly in `onWaitForStart()`: alliance, the team's HTML greeting/color, and the selected plan before diagnostics, with blank lines between groups. Automatic mode shows its help deadline; manual mode shows Up=Help Far/Down=Trust Partner and the Left/Right partner delay. There is no Y option. Running telemetry shows diagnostics without repeating the setup greeting/options. Controls, strategy and logging are unchanged.
+
 ## Default automatic vision plan
 
 `USE_HIVE_VISION_WAIT=true` selects one automatic plan, captured at Play. No help/trust choice is needed during Init; strategy/delay D-pad inputs are ignored in this mode. X=Blue and B=Red still select alliance.
 
 1. Shoot preloads at the 270-degree starting pose.
 2. Pick up from the garden with the existing full-load interruption/retry logic.
-3. Follow the looping garden exit to CLOSE `(42.924,14.3419,250 degrees)` and wait for fresh NEAR-face UP, continuously confirmed for `HIVE_UP_SETTLE_SECONDS=0.30`.
-4. If UP settles by `PARTNER_HELP_DEADLINE_SECONDS=24.0` **after Play**, follow the tested CLOSE shooting / near-flower / optional final CLOSE shot / park sequence. The team's current `LATEST_FINAL_CLOSE_SHOT_START_SECONDS=25.0` remains in effect.
+3. Follow the looping garden exit to CLOSE `(42.924,14.3419,250 degrees)` and wait for fresh NEAR-face UP, continuously confirmed for `HIVE_UP_SETTLE_SECONDS=0.10`.
+4. If UP settles by `PARTNER_HELP_DEADLINE_SECONDS=23.0` **after Play**, follow the tested CLOSE shooting / near-flower / optional final CLOSE shot / park sequence. The team's current `LATEST_FINAL_CLOSE_SHOT_START_SECONDS=25.0` remains in effect.
 5. Otherwise select `HELP_SHOT_2_FAR_RPM`, follow `closeToFarShooting()` through the left X=35 corridor to `(35,120,117 degrees)`, shoot, and use `parkingFromFar()`. No flower pickup follows this timeout branch.
 
-The 24-second clock is anchored to Play, not preload completion or arrival at the shooting spot. It does not grant extra late-UP settling grace. If the wait is reached after the deadline without qualifying current UP, it releases immediately to help. This governs the partner wait; it does not interrupt a path that is still active before arrival. After confirmed UP chooses CLOSE, the choice stays latched through that branch and does not later divert at 24 seconds.
+The 23-second clock is anchored to Play, not preload completion or arrival at the shooting spot. UP already confirmed by the deadline may finish only its remaining 100ms confirmation; any loss or changed streak timestamp during grace selects FAR immediately. First confirmation after the deadline cannot earn grace. If the wait is reached after the deadline without qualifying current UP, it releases immediately to help. This governs the partner wait; it does not interrupt a path that is still active before arrival. After confirmed UP chooses CLOSE, the choice stays latched through that branch and does not later divert at 23 seconds.
 
-DOWN, missing tags, stale/frozen frames, wrong face/alliance/pipeline, and UP first settling after the deadline all select FAR help at timeout. The code does not interpret missing tags as proof of DOWN. Limelight remains a required mapped dependency; disabling vision strategy does not hide missing hardware.
+DOWN, missing tags, stale/frozen frames, wrong face/alliance/pipeline, and UP first confirmed after the deadline all select FAR help at timeout. The code does not interpret missing tags as proof of DOWN. Limelight remains a required mapped dependency; disabling vision strategy does not hide missing hardware.
 
 `HIVE_WAIT_START`, `HIVE_WAIT_END`, and `PARTNER_STRATEGY_DECISION` record the deadline, evidence, result and selected branch. Driver Station telemetry and the match log plan distinguish `AUTO_VISION_HELP` from manual plans. The new transit and direct FAR parking use the same corridor/parking geometry as Close Alone; the six seconds remaining after the default deadline must be verified on the field for transit, aiming, feeding and parking.
 
@@ -50,3 +52,5 @@ The gate opens during autonomous Init, with all three feed motors stopped. At la
 `ShotSequenceController2026` preserves the first actual gate-open command timestamp across idle preparation and shot start. The usual 0.10-second gate delay only waits for time that has not already elapsed. Without an earlier command, the normal full gate wait remains. Logs include `AUTON_GATE_PREOPEN`, inactive phase `AUTON_GATE_PREOPEN`, and the existing actual gate/feed timestamps. The coordinator's config is captured in the autonomous logs. Its Init and arrival preopen flags can independently disable early opening. Normal TeleOp and shot-test gate behavior are unchanged.
 
 Turret ready tolerance is an angle, not a fixed time: `TurretSubsystem2026.READY_TOLERANCE_DEGREES`, speed <=15 deg/s, and three consecutive ready loops. The existing per-opmode 0.75-second aim timeout remains. TeleOp instead uses its own 8-degree starting-shot error limit plus chassis motion checks. Consult current source for live/default tolerance changes.
+
+The automatic helper now uses `waitForUpOrTimeoutWithUpGrace` with the unchanged Play-relative help cutoff. UP confirmation defaults to 100ms. The manual Trust timer-only helper remains timer-only and cannot be extended by vision. Geometry, RPMs, feed/departure timing, final-shot cutoff and parking settings are unchanged.

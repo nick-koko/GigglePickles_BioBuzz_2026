@@ -15,6 +15,10 @@
 
 ## File ownership and guides
 
+- `FastTippingWithPartnerTryFor4.java`: BioBuzz autonomous/pathing and vision. Read its [file guide](doc/file-guides/FastTippingWithPartnerTryFor4.md) before changing role selection, coordinated hive waits, random pickup, fixed RPMs, or parking deadlines.
+
+- `LEDControlSubsystem2026.java` and autonomous Init LED integration: BioBuzz mechanisms/autonomous. Read the [LED guide](doc/file-guides/LEDControlSubsystem2026.md) before changing display priority, alliance animations, or the Limelight communication warning.
+
 - `AutonomousShooterRpm2026.java` and competition-auto fixed RPM settings: BioBuzz shooting/autonomous. Read the [per-shot RPM guide](doc/file-guides/AutonomousShooterRpm2026.md) before changing selection priority, volley holds, or opmode-owned targets.
 - `CloseShootingAloneWithTurret.java` and `HiveTipDecision2026.java`: BioBuzz autonomous/pathing and vision. Read the [close-alone turret guide](doc/file-guides/CloseShootingAloneWithTurret.md) before changing final-volley selection or post-shot tip detection.
 - `CloseWithPartnerWithTurret.java`: BioBuzz autonomous/pathing. Read its [file guide](doc/file-guides/CloseWithPartnerWithTurret.md) before changing the turret partner routes or strategy timing.

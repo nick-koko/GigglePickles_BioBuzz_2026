@@ -9,6 +9,7 @@ import com.pedropathing.paths.Path;
 import com.pedropathing.paths.PathChain;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
+import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.GlobalRobotData;
 import org.firstinspires.ftc.teamcode.subsystems.shot.ShotTable;
 import org.firstinspires.ftc.teamcode.util.AutonomousHandoff2026;
@@ -28,6 +29,7 @@ import org.firstinspires.ftc.teamcode.subsystems.ShotSequenceController2026;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 import dev.nextftc.core.commands.Command;
 import dev.nextftc.core.commands.conditionals.IfElseCommand;
@@ -62,7 +64,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     public static boolean DEFAULT_USE_LIMELIGHT = true;
     // Check the NEAR face only after reaching the final CLOSE shooting spot.
     public static double LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS = 0.5;
-    public static double LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS = 0.30;
+    public static double LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS = 0.10;
 
     // False preserves the tested fixed targets. True follows TeleOp's live regression/targets.
     public static boolean USE_DISTANCE_BASED_RPM = false;
@@ -78,6 +80,14 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     public static double SHOT_3_FAR_RPM = 2945.0;
     public static double SHOT_4_FAR_RPM = 2945.0;
     public static double SHOT_4_CLOSE_RPM = 2933.0;
+    // Three Tip Alone only: FarWithPartner's pickup-position target, then the extra CLOSE volley.
+    public static double THREE_TIP_SHOT_3_FAR_FLOWER_RPM = 2923.0;
+    public static double THREE_TIP_SHOT_5_CLOSE_RPM = 2933.0;
+    public static double PARTNER_PICKUP_APPROACH_TIMEOUT_SECONDS = 4.5;
+    public static double PARTNER_PICKUP_WAIT_SECONDS = 1.0;
+    // Pedro callbacks use distance completion, not the heading interpolator's Bezier t.
+    public static double PARTNER_PICKUP_SLOW_START = 0.75;
+    public static double PARTNER_PICKUP_SLOW_POWER = 0.40;
     // Optional minimum wait from shooter start, alongside RPM readiness.
     public static double SHOOTER_SPINUP_SECONDS = 0.0;
     public static double FLOWERY_WAIT_SECONDS = 1.0;
@@ -116,13 +126,13 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     private final Pose farShootingFromFlowerSegment1Heading = poseFactory.of(35, 120, 90);
     private final Pose farShootingFromFlowerSegment2Start = poseFactory.of(35, 120, 90);
     private final Pose farShootingFromFlowerSegment2End = poseFactory.of(35, 120, 117);
-    private final Pose flowerNearFromFar = poseFactory.of(13, 50.0, 180);
+    private final Pose flowerNearFromFar = poseFactory.of(12.5, 50.0, 180);
     private final Pose flowerNearFromFarControl1 = poseFactory.of(33.0104, 80.6213, 0);
     private final Pose flowerNearFromFarControl2 = poseFactory.of(36.8512, 49.0427, 0);
-    private final Pose flowerNearFromFarSegment1Start = poseFactory.of(13, 50.0, 117);
-    private final Pose flowerNearFromFarSegment1End = poseFactory.of(13, 50.0, 180);
-    private final Pose flowerNearFromFarSegment2Heading = poseFactory.of(13, 50.0, 180);
-    private final Pose closeShootingFromFlowerStart = poseFactory.of(13, 50.0, 180);
+    private final Pose flowerNearFromFarSegment1Start = poseFactory.of(12.5, 50.0, 117);
+    private final Pose flowerNearFromFarSegment1End = poseFactory.of(12.5, 50.0, 180);
+    private final Pose flowerNearFromFarSegment2Heading = poseFactory.of(12.5, 50.0, 180);
+    private final Pose closeShootingFromFlowerStart = poseFactory.of(12.5, 50.0, 180);
     private final Pose closeShootingFromFlower = poseFactory.of(42.924, 14.3419, 250);
     private final Pose closeShootingFromFlowerControl1 = poseFactory.of(36.8512, 30, 0);
     private final Pose parkingStart = poseFactory.of(42.924, 14.3419, 250);
@@ -157,6 +167,58 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         return Paths.curve(parkingStart, parkingControl1, parking).linear(parkingStart, parking);
     }
 
+    // Three Tip Alone geometry. Keep the standard route's points above independent.
+    private final Pose threeTipNearControl1 = poseFactory.of(19.4972, 105.7838, 0);
+    private final Pose threeTipNearControl2 = poseFactory.of(44.8504, 46.4799, 0);
+    private final Pose threeTipNearFlower = poseFactory.of(12.5, 48.5, 180);
+    private final Pose threeTipNearHeadingStart = poseFactory.of(12.5, 48.5, 90);
+    private final Pose farPartnerPickup = poseFactory.of(10, 110, 90);
+    private final Pose farPartnerPickupControl1 = poseFactory.of(23.8957, 22.8475, 0);
+    private final Pose farPartnerPickupControl2 = poseFactory.of(9.9061, 108.5053, 0);
+    private final Pose partnerHeading250 = poseFactory.of(10, 110, 250);
+    private final Pose partnerHeading270 = poseFactory.of(10, 110, 270);
+    private final Pose closeShootingFromPartnerPickup = poseFactory.of(42.92, 14.34, 250);
+    private final Pose closeShootingFromPartnerPickupControl1 = poseFactory.of(21.3503, 26.7287, 0);
+
+    public Path threeTipFlowerNearFromFar() {
+        return Paths.curve(flowerFar, threeTipNearControl1, threeTipNearControl2, threeTipNearFlower)
+                .heading(Interpolator.piecewise()
+                        .until(0.7896, Interpolator.linear(threeTipNearHeadingStart, threeTipNearFlower))
+                        .until(1, Interpolator.constant(threeTipNearFlower)));
+    }
+
+    public Path threeTipCloseShootingFromFlower() {
+        return Paths.curve(threeTipNearFlower, closeShootingFromFlowerControl1, closeShootingFromFlower)
+                .linear(threeTipNearFlower, closeShootingFromFlower);
+    }
+
+    public Path threeTipFarShootingFromNearFlower() {
+        return Paths.curve(threeTipNearFlower, flowerNearFromFarControl2, flowerNearFromFarControl1,
+                farShootingFromFlower).linear(threeTipNearFlower, farShootingFromFlower);
+    }
+
+    public Path farPartnerPickup() {
+        return Paths.curve(closeShootingFromFlower, farPartnerPickupControl1,
+                farPartnerPickupControl2, farPartnerPickup).heading(Interpolator.piecewise()
+                .until(0.1602, Interpolator.linear(partnerHeading250, partnerHeading270))
+                .until(0.4648, Interpolator.constant(partnerHeading270))
+                .until(0.6408, Interpolator.linear(partnerHeading270, farPartnerPickup))
+                .until(1, Interpolator.constant(farPartnerPickup)));
+    }
+
+    public Path closeShootingFromPartnerPickup() {
+        return Paths.curve(farPartnerPickup, closeShootingFromPartnerPickupControl1,
+                closeShootingFromPartnerPickup).heading(Interpolator.piecewise()
+                .until(0.309, Interpolator.constant(farPartnerPickup))
+                .until(0.8239, Interpolator.linear(farPartnerPickup, closeShootingFromPartnerPickup))
+                .until(1, Interpolator.constant(closeShootingFromPartnerPickup)));
+    }
+
+    public Path threeTipParking() {
+        return Paths.curve(closeShootingFromPartnerPickup, parkingControl1, parking)
+                .linear(closeShootingFromPartnerPickup, parking);
+    }
+
     // Reverse the existing far-to-near corridor to shoot the last flower balls at FAR.
     public Path farShootingFromNearFlower() {
         return Paths.curve(flowerNearFromFar, flowerNearFromFarControl2, flowerNearFromFarControl1, farShootingFromFlower).linear(flowerNearFromFar, farShootingFromFlower);
@@ -189,6 +251,10 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     private PathChain gardenPath, gardenBackupPath, gardenReturnPath, gardenToFarPath;
     private PathChain flowerFarPath, farReturnPath, flowerNearPath, closeReturnPath, parkingPath;
     private PathChain lastFarReturnPath, closeToFarPath, parkingFromFarPath;
+    private PathChain threeTipFlowerNearPath, partnerPickupPath, partnerCloseReturnPath, threeTipParkingPath;
+    private PathChain threeTipCloseReturnPath, threeTipLastFarReturnPath;
+    private boolean threeTipAlone;
+    private boolean previousThreeTipY;
     private long turretAimWaitStartedNanos;
     private boolean useLimelight = DEFAULT_USE_LIMELIGHT;
     // D-pad up/down selects this manually only while Limelight decisions are disabled.
@@ -203,6 +269,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         SPIN_UP,
         SHOOT_PRELOADS,
         DRIVE_TO_GARDEN,
+        DRIVE_TO_PARTNER,
         GARDEN_RETRY,
         DRIVE_TO_FLOWER,
         COLLECT,
@@ -244,7 +311,10 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         farBallsFed = 0;
         useLimelight = DEFAULT_USE_LIMELIGHT;
         shootLastBallsFromFar = true;
-        AutonomousShooterRpm2026.validateFixedTargets(SHOT_1_PRELOAD_RPM, SHOT_2_FAR_RPM, SHOT_3_FAR_RPM, SHOT_4_FAR_RPM, SHOT_4_CLOSE_RPM);
+        threeTipAlone = previousThreeTipY = false;
+        AutonomousShooterRpm2026.validateFixedTargets(SHOT_1_PRELOAD_RPM, SHOT_2_FAR_RPM, SHOT_3_FAR_RPM,
+                SHOT_4_FAR_RPM, SHOT_4_CLOSE_RPM, THREE_TIP_SHOT_3_FAR_FLOWER_RPM, THREE_TIP_SHOT_5_CLOSE_RPM);
+        validatePartnerPickupSettings();
         AutonomousShooterRpm2026.validateConfiguration(USE_SHOT_MAP);
         logging.registerConfigurationClass(ShotTable.class);
         HiveVisionSubsystem2026.INSTANCE.setRobotYSupplier(() -> PedroComponent.follower().getPose().getY());
@@ -265,6 +335,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         stageStartNanos = 0L;
         LEDControlSubsystem2026.INSTANCE.clearStagePulse();
         GlobalRobotData.allianceSide = GlobalRobotData.COLOR.RED;
+        telemetry.setDisplayFormat(Telemetry.DisplayFormat.HTML);
 
         // Clear any handoff left from an earlier run. This autonomous publishes
         // a fresh final pose only after Play has actually been pressed.
@@ -279,6 +350,8 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
 
         PedroComponent.follower().setStartingPose(start);
         buildPaths();
+        logging.registerConfigurationClass(LEDControlSubsystem2026.class);
+        LEDControlSubsystem2026.INSTANCE.beginAutonomousInit(GlobalRobotData.allianceSide);
     }
 
     private void buildPaths() {
@@ -296,6 +369,14 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         lastFarReturnPath = PedroComponent.follower().pathBuilder().addPath(farShootingFromNearFlower()).build();
         closeToFarPath = PedroComponent.follower().pathBuilder().addPath(closeToFarShooting()).build();
         parkingFromFarPath = PedroComponent.follower().pathBuilder().addPath(parkingFromFar()).build();
+        threeTipFlowerNearPath = PedroComponent.follower().pathBuilder().addPath(threeTipFlowerNearFromFar()).build();
+        threeTipCloseReturnPath = PedroComponent.follower().pathBuilder().addPath(threeTipCloseShootingFromFlower()).build();
+        threeTipLastFarReturnPath = PedroComponent.follower().pathBuilder().addPath(threeTipFarShootingFromNearFlower()).build();
+        partnerPickupPath = PedroComponent.follower().pathBuilder().addPath(farPartnerPickup())
+                .addParametricCallback(PARTNER_PICKUP_SLOW_START, () ->
+                        PedroComponent.follower().setMaxPowerScaling(PARTNER_PICKUP_SLOW_POWER)).build();
+        partnerCloseReturnPath = PedroComponent.follower().pathBuilder().addPath(closeShootingFromPartnerPickup()).build();
+        threeTipParkingPath = PedroComponent.follower().pathBuilder().addPath(threeTipParking()).build();
     }
 
     /**
@@ -449,6 +530,10 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     }
 
     private Command autonomousSequence() {
+        return threeTipAlone ? threeTipAutonomousSequence() : standardAutonomousSequence();
+    }
+
+    private Command standardAutonomousSequence() {
         return new SequentialGroup(
                 enterStage(AutonStage.SPIN_UP),
                 new InstantCommand(() -> {
@@ -495,6 +580,119 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         );
     }
 
+    private Command threeTipAutonomousSequence() {
+        return new SequentialGroup(
+                enterStage(AutonStage.SPIN_UP),
+                new InstantCommand(() -> {
+                    startupReady.start(System.nanoTime(), SHOOTER_SPINUP_SECONDS);
+                    shooterRpm.start(SHOT_1_PRELOAD_RPM, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP,
+                            PedroComponent.follower().getPose(), USE_FIRST_SHOT_LOW_RPM_OVERRIDE);
+                }),
+                waitForOpeningShooter(),
+                enterStage(AutonStage.SHOOT_PRELOADS),
+                shoot(0.5, shooterRpm::finishFirstVolley),
+                collectFromGarden(),
+                enterStage(AutonStage.DRIVE_TO_SHOOT),
+                new InstantCommand(() -> startShooter(SHOT_2_FAR_RPM)),
+                new FollowPath(gardenToFarPath),
+                enterStage(AutonStage.SHOOT), shoot(0.5, this::recordFarVolley),
+
+                threeTipFarFlowerAndShoot(),
+                threeTipCollectNearFlower(),
+                finalShotApproach(),
+                enterStage(AutonStage.SHOOT), shoot(0.5),
+                // Evaluate AFTER the hive decision. FAR fallback always parks, as in standard mode.
+                new IfElseCommand(() -> shootLastBallsFromFar,
+                        new SequentialGroup(enterStage(AutonStage.PARK), new FollowPath(parkingFromFarPath)),
+                        partnerPickupAndFinalCloseShot()),
+                new WaitUntil(() -> !shotSequence.isActive()),
+                new InstantCommand(() -> ShooterSubsystem2026.INSTANCE.stop()),
+                new InstantCommand(() -> IntakeWithSensorsSubsystem2026.INSTANCE.stopIntake()),
+                enterStage(AutonStage.DONE));
+    }
+
+    private Command threeTipFarFlowerAndShoot() {
+        return new SequentialGroup(
+                enterStage(AutonStage.DRIVE_TO_FLOWER),
+                new InstantCommand(() -> startShooter(THREE_TIP_SHOT_3_FAR_FLOWER_RPM)),
+                // Match FarWithPartner's stationary Far-flower shot: delayed lowering, no retreat.
+                collectUntilFull(new SequentialGroup(
+                        new ParallelGroup(new FollowPath(flowerFarPath).endAfter(2.5),
+                                new InstantCommand(() -> IntakeWithSensorsSubsystem2026.INSTANCE.intakeForward()),
+                                new SequentialGroup(new Delay(0.2),
+                                        new InstantCommand(() -> FlowerIntakeSubsystem2026.INSTANCE.moveDown()))),
+                        enterStage(AutonStage.COLLECT), new Delay(FLOWERY_WAIT_SECONDS))),
+                enterStage(AutonStage.SHOOT), shoot(0.5, this::recordFarVolley));
+    }
+
+    private Command threeTipCollectNearFlower() {
+        return collectUntilFull(new SequentialGroup(
+                enterStage(AutonStage.DRIVE_TO_FLOWER),
+                // Raise only after leaving the Far flower, then lower for the approaching near flower.
+                // Keep those commands ordered so a late raise cannot undo near-flower lowering.
+                new ParallelGroup(
+                        // TODO: Add a timeout for the Three Tip near-flower approach.
+                        new FollowPath(threeTipFlowerNearPath),
+                        new InstantCommand(() -> IntakeWithSensorsSubsystem2026.INSTANCE.intakeForward()),
+                        new SequentialGroup(new Delay(0.5),
+                                new InstantCommand(() -> FlowerIntakeSubsystem2026.INSTANCE.moveUp()),
+                                new WaitUntil(() -> PedroComponent.follower().getPose()
+                                        .distanceFrom(threeTipNearFlower) <= 30.0),
+                                new InstantCommand(() -> FlowerIntakeSubsystem2026.INSTANCE.moveDown()))),
+                enterStage(AutonStage.COLLECT), new Delay(FLOWERY_WAIT_SECONDS)));
+    }
+
+    private Command partnerPickupAndFinalCloseShot() {
+        return new SequentialGroup(
+                collectUntilFull(new SequentialGroup(
+                        enterStage(AutonStage.DRIVE_TO_PARTNER),
+                        new ParallelGroup(
+                                new FollowPath(partnerPickupPath).endAfter(PARTNER_PICKUP_APPROACH_TIMEOUT_SECONDS),
+                                new InstantCommand(() -> IntakeWithSensorsSubsystem2026.INSTANCE.intakeForward())),
+                        enterStage(AutonStage.COLLECT), new Delay(PARTNER_PICKUP_WAIT_SECONDS))),
+                enterStage(AutonStage.DRIVE_TO_SHOOT),
+                new InstantCommand(() -> startShooter(THREE_TIP_SHOT_5_CLOSE_RPM)),
+                // Four balls can end collection before its endpoint or before its final turn.
+                followFromCurrent(partnerCloseReturnPath, this::partnerCloseReturnFromCurrent),
+                enterStage(AutonStage.SHOOT), shoot(0.5),
+                enterStage(AutonStage.PARK), new FollowPath(threeTipParkingPath));
+    }
+
+    private PathChain partnerCloseReturnFromCurrent() {
+        Pose current = PedroComponent.follower().getPose().copy();
+        Path path = Paths.curve(current, closeShootingFromPartnerPickupControl1, closeShootingFromPartnerPickup)
+                .heading(Interpolator.piecewise()
+                        .until(0.309, Interpolator.constant(current))
+                        .until(0.8239, Interpolator.linear(current, closeShootingFromPartnerPickup))
+                        .until(1, Interpolator.constant(closeShootingFromPartnerPickup)));
+        return new PathChain(path);
+    }
+
+    /** Nominal geometry is exported; runtime starts at the actual early-full departure pose. */
+    private Command followFromCurrent(PathChain nominalPath, Supplier<PathChain> actualPath) {
+        return new Command() {
+            private Command following;
+            @Override public void start() {
+                following = new FollowPath(actualPath.get());
+                following.start();
+            }
+            @Override public void update() { following.update(); }
+            @Override public boolean isDone() { return following != null && following.isDone(); }
+            @Override public void stop(boolean interrupted) {
+                if (following != null) following.stop(interrupted);
+            }
+        };
+    }
+
+    private static void validatePartnerPickupSettings() {
+        if (!Double.isFinite(PARTNER_PICKUP_APPROACH_TIMEOUT_SECONDS) || PARTNER_PICKUP_APPROACH_TIMEOUT_SECONDS <= 0
+                || !Double.isFinite(PARTNER_PICKUP_WAIT_SECONDS) || PARTNER_PICKUP_WAIT_SECONDS < 0
+                || !Double.isFinite(PARTNER_PICKUP_SLOW_START) || PARTNER_PICKUP_SLOW_START < 0 || PARTNER_PICKUP_SLOW_START > 1
+                || !Double.isFinite(PARTNER_PICKUP_SLOW_POWER) || PARTNER_PICKUP_SLOW_POWER <= 0 || PARTNER_PICKUP_SLOW_POWER > 1) {
+            throw new IllegalArgumentException("Partner pickup requires a positive timeout, nonnegative wait, slowdown start 0..1 and power >0..1");
+        }
+    }
+
     /** Init-only mode selection; the later camera-controlled FAR/CLOSE branches remain runtime decisions. */
     private Command finalShotApproach() {
         return useLimelight ? visionLastShotApproach() : manualLastShotApproach();
@@ -504,7 +702,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         return new SequentialGroup(
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
                 new InstantCommand(() -> startShooter(SHOT_4_CLOSE_RPM)),
-                returnFromFlower(closeReturnPath),
+                closeFlowerReturnForMode(),
                 waitForCloseHiveUpOrTimeout(),
                 new IfElseCommand(() -> shootLastBallsFromFar,
                         new SequentialGroup(
@@ -521,8 +719,16 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 new InstantCommand(() -> startShooter(shootLastBallsFromFar
                         ? SHOT_4_FAR_RPM : SHOT_4_CLOSE_RPM)),
                 new IfElseCommand(() -> shootLastBallsFromFar,
-                        returnFromFlower(lastFarReturnPath), returnFromFlower(closeReturnPath))
+                        farFlowerReturnForMode(), closeFlowerReturnForMode())
         );
+    }
+
+    private Command closeFlowerReturnForMode() {
+        return threeTipAlone ? returnFromFlower(threeTipCloseReturnPath) : returnFromFlower(closeReturnPath);
+    }
+
+    private Command farFlowerReturnForMode() {
+        return threeTipAlone ? returnFromFlower(threeTipLastFarReturnPath) : returnFromFlower(lastFarReturnPath);
     }
 
     /** Positive current NEAR-face UP permits CLOSE; DOWN, missing tags or faults fall back FAR. */
@@ -536,7 +742,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 stageStartNanos = System.nanoTime();
                 LEDControlSubsystem2026.INSTANCE.signalStageChange();
                 shootLastBallsFromFar = true;
-                lastShotCloseHiveWait.startSnapshotCheck(stageStartNanos,
+                lastShotCloseHiveWait.startSnapshotCheckWithUpGrace(stageStartNanos,
                         LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS, LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS);
                 logging.event("LAST_SHOT_CLOSE_HIVE_CHECK_START", lastShotCloseHiveWait.describe());
                 update();
@@ -700,54 +906,60 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         }
     }
 
-    private void addPlanTelemetry() {
-        telemetry.addData("Limelight decision (dpad L=OFF / R=ON)", useLimelight ? "ON" : "OFF");
-        telemetry.addData("Last volley", useLimelight
-                ? "VISION: collect flower, check CLOSE UP; otherwise return FAR"
-                : shootLastBallsFromFar ? "FAR (dpad up)" : "CLOSE (dpad down)");
-        telemetry.addData("CLOSE hive maximum check / UP settle", "%.2f / %.2f sec",
-                LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS, LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS);
-        telemetry.addData("Counted FAR balls fed", "%d / 8", farBallsFed);
-        if (lastShotCloseHiveWait.getResult() != HiveUpWait2026.Result.IDLE) {
-            telemetry.addData("Last-shot hive decision", lastShotCloseHiveWait.describe());
-            telemetry.addData("Selected final shot", shootLastBallsFromFar ? "FAR" : "CLOSE");
-        }
+    private void updateThreeTipSelection(boolean y) {
+        if (y && !previousThreeTipY) threeTipAlone = !threeTipAlone;
+        previousThreeTipY = y;
     }
+
 
     @Override
     public void onWaitForStart() {
         autonomousShots.prepareGateDuringInit();
+        Pose pose = PedroComponent.follower().getPose();
+
+        updateThreeTipSelection(gamepad1.y);
         updatePlanSelections(gamepad1.dpad_left, gamepad1.dpad_right, gamepad1.dpad_up, gamepad1.dpad_down);
         if (gamepad1.x) {
             GlobalRobotData.allianceSide = GlobalRobotData.COLOR.BLUE;
         } else if (gamepad1.b) {
             GlobalRobotData.allianceSide = GlobalRobotData.COLOR.RED;
         }
-        telemetry.addData("Alliance (X = BLUE, B = RED)", GlobalRobotData.allianceSide);
-        addHiveTelemetry();
-        TurretSubsystem2026.INSTANCE.addTelemetry(telemetry);
-        Pose pose = PedroComponent.follower().getPose();
-        shooterRpm.addTelemetry(telemetry, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose);
-        addStageTelemetry();
-        telemetry.addData("Plan", "stationary close -> garden -> far -> far flower -> far -> close flower -> selected final shot -> park");
-        addPlanTelemetry();
-        telemetry.addLine("Hello Pickle of the robot");
-        telemetry.addLine("This is an Mr. Todone Speaking,");
+        // Rebuild in driver order, including when a previous loop left diagnostic items queued.
+        LEDControlSubsystem2026.INSTANCE.updateAutonomousInit(GlobalRobotData.allianceSide,
+                HiveVisionSubsystem2026.INSTANCE.isCameraCommunicating());
+        telemetry.clearAll();
+        telemetry.addData("Three Tip Alone (Y toggles)", threeTipAlone ? "ON" : "OFF — standard");
+        telemetry.addLine("");
+        telemetry.addData("<b>Alliance (X = BLUE, B = RED)</b>", GlobalRobotData.allianceSide);
+        telemetry.addLine("");
+        telemetry.addLine("<i>Hello Pickle of the robot</i>");
+        telemetry.addLine("<i>This is an Mr. Todone Speaking,</i>");
         telemetry.addLine("----------------------------------------------");
-        telemetry.addLine(
-                GlobalRobotData.allianceSide == GlobalRobotData.COLOR.BLUE
-                        ? "Favorite fruit: Blueberries!!! (Blue)"
-                        : "Favorite fruit: Raspberries!!! (Red)"
-        );
+        telemetry.addLine(GlobalRobotData.allianceSide == GlobalRobotData.COLOR.BLUE
+                ? "<b><font color='blue'>Favorite fruit: Blueberries!!! (Blue)</font></b>"
+                : "<b><font color='red'>Favorite fruit: Raspberries!!! (Red)</font></b>");
+        telemetry.addLine("");
+        telemetry.addData("Plan", threeTipAlone
+                ? "close -> garden/far -> far flower/shot -> near flower/close -> partner pickup/close -> park (FAR fallback parks)"
+                : "stationary close -> garden -> far -> far flower -> far -> close flower -> selected final shot -> park");
+        telemetry.addLine("");
+
         telemetry.addData("Fixed RPMs: shots 1 / 2 / 3", "%.0f / %.0f / %.0f",
                 SHOT_1_PRELOAD_RPM, SHOT_2_FAR_RPM, SHOT_3_FAR_RPM);
         telemetry.addData("Fixed RPMs: shot 4 FAR / CLOSE", "%.0f / %.0f",
                 SHOT_4_FAR_RPM, SHOT_4_CLOSE_RPM);
+        if (threeTipAlone) {
+            telemetry.addData("Three Tip RPMs: Far flower / final CLOSE", "%.0f / %.0f",
+                    THREE_TIP_SHOT_3_FAR_FLOWER_RPM, THREE_TIP_SHOT_5_CLOSE_RPM);
+        }
         telemetry.addData("Minimum spin-up wait", "%.2f sec", SHOOTER_SPINUP_SECONDS);
         telemetry.addData(
                 "Flower intake",
                 FlowerIntakeSubsystem2026.INSTANCE.getPosition()
         );
+        addStageTelemetry();
+        TurretSubsystem2026.INSTANCE.addTelemetry(telemetry);
+        addHiveTelemetry();
         telemetry.addData(
                 "Starting pose",
                 "(%.2f, %.2f, %.1f deg)",
@@ -755,12 +967,15 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 pose.getY(),
                 Math.toDegrees(pose.getHeading())
         );
+        shooterRpm.addTelemetry(telemetry, USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose);
         telemetry.update();
     }
 
     @Override
     public void onStartButtonPressed() {
+        LEDControlSubsystem2026.INSTANCE.endAutonomousInit();
         logging.start(getClass().getSimpleName(), "AUTO", shotSequence, true);
+        logging.event("AUTON_PLAN", "three_tip_alone=" + threeTipAlone + " limelight=" + useLimelight);
         autonStarted = true;
         loggedHiveStateChanges = -1;
         updateTurretAim(PedroComponent.follower().getPose());
@@ -769,6 +984,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
 
     @Override
     public void onUpdate() {
+        telemetry.clearAll();
         TurretSubsystem2026.INSTANCE.addTelemetry(telemetry);
         // The shared controller owns feed timing and the timed shooter boost.
         Pose pose = PedroComponent.follower().getPose();
@@ -787,7 +1003,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         autonomousShots.update();
         telemetry.addData("Opening shooter readiness", startupReady.getResult());
         logging.update(pose, PedroComponent.follower(), autonStage.name(),
-                "TURRET_GARDEN_FIRST;limelight=" + useLimelight + ";last_shot_far=" + shootLastBallsFromFar,
+                "TURRET_GARDEN_FIRST;three_tip_alone=" + threeTipAlone + ";limelight=" + useLimelight + ";last_shot_far=" + shootLastBallsFromFar,
                 shooterRpm.getMode(USE_DISTANCE_BASED_RPM, USE_SHOT_MAP, pose));
         logHiveStateChange();
         logging.addTelemetry(telemetry);
@@ -795,7 +1011,6 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         addHiveTelemetry();
 
         addStageTelemetry();
-        addPlanTelemetry();
         telemetry.addData("Follower busy", PedroComponent.follower().isBusy());
         telemetry.addData("X", "%.2f in", pose.getX());
         telemetry.addData("Y", "%.2f in", pose.getY());
@@ -829,6 +1044,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
 
     @Override
     public void onStop() {
+        LEDControlSubsystem2026.INSTANCE.endAutonomousInit();
         HiveVisionSubsystem2026.INSTANCE.setClearHiveView(false);
         if (lastShotCloseHiveWait.isWaiting()) {
             lastShotCloseHiveWait.cancel(System.nanoTime());

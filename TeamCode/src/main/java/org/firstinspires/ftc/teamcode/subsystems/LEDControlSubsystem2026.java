@@ -4,6 +4,7 @@ import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.hardware.PwmControl;
 import com.qualcomm.robotcore.hardware.ServoImplEx;
 import com.qualcomm.robotcore.util.Range;
+import org.firstinspires.ftc.teamcode.GlobalRobotData;
 
 import dev.nextftc.core.subsystems.Subsystem;
 import dev.nextftc.ftc.ActiveOpMode;
@@ -16,6 +17,8 @@ import dev.nextftc.ftc.ActiveOpMode;
  *
  * Solid red range warnings override synchronized white aim flashes, stage
  * pulses, and ball count. The live ball count is retained underneath.
+ * Autonomous Init temporarily overrides these with alliance animation / camera warning.
+ * Owner: BioBuzz mechanisms/autonomous. Guide: doc/file-guides/LEDControlSubsystem2026.md.
  */
 @Configurable
 public class LEDControlSubsystem2026 implements Subsystem {
@@ -42,6 +45,20 @@ public class LEDControlSubsystem2026 implements Subsystem {
     // Two complete white/off flashes per second. Captured PWM range is set at Init.
     public static double SHOOT_ALIGNED_BLINK_SECONDS = 0.25;
 
+    // AUTON INIT ONLY — shared by all four competition autos. Edit these or use Panels.
+    public static boolean AUTON_INIT_DISPLAY_ENABLED = true;
+    // Prism factory breathing animations; their fade period is fixed over PWM (I2C can change it).
+    public static LedPreset AUTON_INIT_RED_PRESET = LedPreset.PULSE_RED;
+    public static LedPreset AUTON_INIT_BLUE_PRESET = LedPreset.PULSE_BLUE;
+    public static LedPreset AUTON_INIT_WARNING_PRESET = LedPreset.PURPLE;
+    public static LedPreset AUTON_INIT_WARNING_BACKGROUND_PRESET = LedPreset.OFF;
+    public static double AUTON_INIT_CAMERA_STARTUP_GRACE_SECONDS = 3.0;
+    public static double AUTON_INIT_CAMERA_LOSS_SECONDS = 1.0;
+    public static double AUTON_INIT_WARNING_FLASH_SECONDS = 0.15;
+    public static double AUTON_INIT_WARNING_GAP_SECONDS = 0.15;
+    // Time from the start of one double flash to the start of the next.
+    public static double AUTON_INIT_WARNING_REPEAT_SECONDS = 2.0;
+
     private ServoImplEx led1;
     private ServoImplEx led2;
     private double pwmMinimumUs, pwmMaximumUs;
@@ -58,6 +75,9 @@ public class LEDControlSubsystem2026 implements Subsystem {
     private int displayedBallCount;
     private double targetPulseUs;
     private double targetServoPosition;
+    private boolean autonomousInitActive, autonomousInitCameraWarning;
+    private GlobalRobotData.COLOR autonomousInitAlliance;
+    private long autonomousInitStartedNanos, lastCameraCommunicationNanos, cameraWarningStartedNanos;
 
     private LEDControlSubsystem2026() {
     }
@@ -76,6 +96,7 @@ public class LEDControlSubsystem2026 implements Subsystem {
         stagePulseActive = false;
         shootRangeWarningActive = false;
         shootAlignedActive = false;
+        autonomousInitActive = autonomousInitCameraWarning = false;
         led1 = ActiveOpMode.hardwareMap().get(ServoImplEx.class, "rgb_color_PWM1");
         led2 = ActiveOpMode.hardwareMap().get(ServoImplEx.class, "rgb_color_PWM2");
         configurePwmRange(led1);
@@ -87,7 +108,7 @@ public class LEDControlSubsystem2026 implements Subsystem {
     public void periodic() {
         if (AUTOMATIC_BALL_COUNT_DISPLAY) {
             displayBallCount(IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount());
-        } else if (stagePulseActive || shootRangeWarningActive || shootAlignedActive) {
+        } else if (stagePulseActive || shootRangeWarningActive || shootAlignedActive || autonomousInitActive) {
             updateDisplay();
         }
     }
@@ -154,6 +175,58 @@ public class LEDControlSubsystem2026 implements Subsystem {
         return shootRangeWarningActive;
     }
 
+    /** Called once at autonomous Init, after required LED hardware has initialized. */
+    public void beginAutonomousInit(GlobalRobotData.COLOR alliance) {
+        validateAutonomousInitSettings();
+        if (alliance == null) throw new IllegalArgumentException("Autonomous LED alliance is required");
+        autonomousInitAlliance = alliance;
+        autonomousInitStartedNanos = lastCameraCommunicationNanos = System.nanoTime();
+        autonomousInitCameraWarning = false;
+        autonomousInitActive = true;
+        updateDisplay();
+    }
+
+    /** Uses cached camera health, never tag visibility or hive UP/DOWN. No extra camera requests. */
+    public void updateAutonomousInit(GlobalRobotData.COLOR alliance, boolean cameraCommunicating) {
+        if (!autonomousInitActive) return;
+        validateAutonomousInitSettings();
+        if (alliance == null) throw new IllegalArgumentException("Autonomous LED alliance is required");
+        autonomousInitAlliance = alliance;
+        long now = System.nanoTime();
+        if (cameraCommunicating) lastCameraCommunicationNanos = now;
+        boolean warning = (now - autonomousInitStartedNanos) / 1e9 >= AUTON_INIT_CAMERA_STARTUP_GRACE_SECONDS
+                && (now - lastCameraCommunicationNanos) / 1e9 >= AUTON_INIT_CAMERA_LOSS_SECONDS;
+        if (warning && !autonomousInitCameraWarning) cameraWarningStartedNanos = now;
+        autonomousInitCameraWarning = warning;
+        updateDisplay();
+    }
+
+    /** Clear on Play AND Stop. Normal ball count/aim/stage priority immediately takes over. */
+    public void endAutonomousInit() {
+        if (!autonomousInitActive) return;
+        autonomousInitActive = autonomousInitCameraWarning = false;
+        updateDisplay();
+    }
+
+    public boolean isAutonomousInitCameraWarningActive() {
+        return autonomousInitActive && AUTON_INIT_DISPLAY_ENABLED && autonomousInitCameraWarning;
+    }
+
+    public static void validateAutonomousInitSettings() {
+        if (AUTON_INIT_RED_PRESET == null || AUTON_INIT_BLUE_PRESET == null
+                || AUTON_INIT_WARNING_PRESET == null || AUTON_INIT_WARNING_BACKGROUND_PRESET == null) {
+            throw new IllegalArgumentException("Autonomous Init LED presets must be selected");
+        }
+        if (!Double.isFinite(AUTON_INIT_CAMERA_STARTUP_GRACE_SECONDS) || AUTON_INIT_CAMERA_STARTUP_GRACE_SECONDS < 0
+                || !Double.isFinite(AUTON_INIT_CAMERA_LOSS_SECONDS) || AUTON_INIT_CAMERA_LOSS_SECONDS < 0
+                || !Double.isFinite(AUTON_INIT_WARNING_FLASH_SECONDS) || AUTON_INIT_WARNING_FLASH_SECONDS <= 0
+                || !Double.isFinite(AUTON_INIT_WARNING_GAP_SECONDS) || AUTON_INIT_WARNING_GAP_SECONDS < 0
+                || !Double.isFinite(AUTON_INIT_WARNING_REPEAT_SECONDS)
+                || AUTON_INIT_WARNING_REPEAT_SECONDS < 2 * AUTON_INIT_WARNING_FLASH_SECONDS + AUTON_INIT_WARNING_GAP_SECONDS) {
+            throw new IllegalArgumentException("Autonomous LED grace/loss/gap must be nonnegative, flash positive, and repeat >= two flashes + gap");
+        }
+    }
+
     private void updateDisplay() {
         LedPreset preset = requestedPreset;
         if (stagePulseActive) {
@@ -177,6 +250,19 @@ public class LEDControlSubsystem2026 implements Subsystem {
             preset = whitePhase ? LedPreset.WHITE : LedPreset.OFF;
         }
         if (shootRangeWarningActive) preset = LedPreset.RED;
+        // Init status overrides all match displays only until Play. Ball count keeps updating underneath.
+        if (autonomousInitActive && AUTON_INIT_DISPLAY_ENABLED) {
+            preset = autonomousInitAlliance == GlobalRobotData.COLOR.BLUE
+                    ? AUTON_INIT_BLUE_PRESET : AUTON_INIT_RED_PRESET;
+            if (autonomousInitCameraWarning) {
+                double phase = ((System.nanoTime() - cameraWarningStartedNanos) / 1e9)
+                        % AUTON_INIT_WARNING_REPEAT_SECONDS;
+                double secondFlash = AUTON_INIT_WARNING_FLASH_SECONDS + AUTON_INIT_WARNING_GAP_SECONDS;
+                boolean flash = phase < AUTON_INIT_WARNING_FLASH_SECONDS
+                        || (phase >= secondFlash && phase < secondFlash + AUTON_INIT_WARNING_FLASH_SECONDS);
+                preset = flash ? AUTON_INIT_WARNING_PRESET : AUTON_INIT_WARNING_BACKGROUND_PRESET;
+            }
+        }
         activePreset = preset;
         setPulseWidthMicroseconds(activePreset.centerPulseUs() + GLOBAL_PULSE_TRIM_US);
     }
@@ -241,9 +327,14 @@ public class LEDControlSubsystem2026 implements Subsystem {
         ORANGE(1200.0),
         YELLOW(1300.0),
         LIGHT_BLUE(1600.0),
+        BLUE(1635.0),
+        PURPLE(1765.0),
         SOLID_GREEN(1500.0),
         // Prism solid-color range ends at 1949 us; above 1900 us selects white.
         WHITE(1925.0),
+        // Factory Pulse hue range is 1950-2199 us (the manual's table has a 950 typo).
+        PULSE_RED(1955.0),
+        PULSE_BLUE(2117.0),
         SNAKE_1(2205.0),
         SNAKE_2(2215.0),
         SNAKE_3(2225.0),
