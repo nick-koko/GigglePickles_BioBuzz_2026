@@ -227,6 +227,7 @@ public class FastTippingWithPartnerTryFor4 extends NextFTCOpMode {
     private final RobotLogging2026 logging = new RobotLogging2026();
     private final AutonomousShotCoordinator2026 autonomousShots = new AutonomousShotCoordinator2026(shotSequence, shooterRpm, logging);
     private final HiveUpWait2026 openingHiveWait = new HiveUpWait2026(), closeHiveWait = new HiveUpWait2026();
+    private final HiveUpWait2026 randomHiveWait = new HiveUpWait2026();
     private boolean startOnFarSide, autonStarted;
     private long startPressedNanos, turretAimWaitStartedNanos, stageStartNanos;
     private int loggedHiveStateChanges;
@@ -248,7 +249,7 @@ public class FastTippingWithPartnerTryFor4 extends NextFTCOpMode {
 
     @Override public void onInit() {
         validateSettings();
-        autonHandoff.reset(); openingHiveWait.reset(); closeHiveWait.reset();
+        autonHandoff.reset(); openingHiveWait.reset(); closeHiveWait.reset(); randomHiveWait.reset();
         startOnFarSide = autonStarted = false;
         autonStage = AutonStage.READY; stageStartNanos = startPressedNanos = 0L;
         GlobalRobotData.allianceSide = GlobalRobotData.COLOR.RED;
@@ -323,7 +324,7 @@ public class FastTippingWithPartnerTryFor4 extends NextFTCOpMode {
                 // Pasted tangent ends at 34.76 degrees; the next path begins at 90 degrees.
                 turnToHeading(() -> randomPickupToFarShooting().getHeadingGoal(0)),
                 followFromCurrent(closeRandomShotPath, () -> reanchor(randomPickupToFarShooting())),
-                enterStage(AutonStage.SHOOT), shoot(SHOT_DEPARTURE_SECONDS), parkClose());
+                shootRandomPickupWhenFarUp(), parkClose());
     }
     private Command closeFallbackShotAndPark() {
         return new SequentialGroup(enterStage(AutonStage.DRIVE_TO_SHOOT),
@@ -356,7 +357,7 @@ public class FastTippingWithPartnerTryFor4 extends NextFTCOpMode {
                         new InstantCommand(() -> IntakeWithSensorsSubsystem2026.INSTANCE.intakeForward())),
                 enterStage(AutonStage.DRIVE_TO_SHOOT), new InstantCommand(() -> startShooter(FAR_SHOT_3_RANDOM_FAR_RPM)),
                 followFromCurrent(farRandomShotPath, () -> reanchor(farRoleShootingFromRandomPickup())),
-                enterStage(AutonStage.SHOOT), shoot(SHOT_DEPARTURE_SECONDS),
+                shootRandomPickupWhenFarUp(),
                 enterStage(AutonStage.PARK), new FollowPath(farParkingPath), finishAutonomous());
     }
     private Command farCloseTimeoutPark() {
@@ -388,6 +389,18 @@ public class FastTippingWithPartnerTryFor4 extends NextFTCOpMode {
                 HiveVisionSubsystem2026.INSTANCE.waitForUpOrTimeoutWithUpGrace("FAST_FAR_ROLE_CLOSE", closeHiveWait, Face.NEAR,
                         () -> startPressedNanos, () -> FAR_CLOSE_UP_DEADLINE_SECONDS, () -> HIVE_UP_SETTLE_SECONDS, () -> true, logging::event));
     }
+    private Command shootRandomPickupWhenFarUp() {
+        return new SequentialGroup(enterStage(AutonStage.WAIT_FOR_HIVE),
+                HiveVisionSubsystem2026.INSTANCE.waitForUpOrTimeoutWithUpGrace("FAST_RANDOM_FAR", randomHiveWait, Face.FAR,
+                        () -> startPressedNanos, () -> AUTON_DURATION_SECONDS - PARK_TIME_REMAINING_SECONDS,
+                        () -> HIVE_UP_SETTLE_SECONDS, () -> true, logging::event),
+                new IfElseCommand(this::randomHiveReady,
+                        new SequentialGroup(enterStage(AutonStage.SHOOT), shoot(SHOT_DEPARTURE_SECONDS)),
+                        new InstantCommand(() -> {
+                            IntakeWithSensorsSubsystem2026.INSTANCE.stopAll();
+                            logging.event("FAST_RANDOM_SHOT_SKIPPED", randomHiveWait.describe());
+                        })));
+    }
     private Command waitForCloseUpSnapshot() {
         return new Command() {
             private boolean done;
@@ -409,6 +422,7 @@ public class FastTippingWithPartnerTryFor4 extends NextFTCOpMode {
     }
     private boolean closeHiveReady(){return closeHiveWait.getResult()==HiveUpWait2026.Result.VISION_UP_SETTLED;}
     private boolean openingHiveReady(){return openingHiveWait.getResult()==HiveUpWait2026.Result.VISION_UP_SETTLED;}
+    private boolean randomHiveReady(){return randomHiveWait.getResult()==HiveUpWait2026.Result.VISION_UP_SETTLED;}
 
     private Command raiseFlowerAfterDelay() {
         return new SequentialGroup(new Delay(FLOWER_RAISE_DELAY_SECONDS),new InstantCommand(() -> FlowerIntakeSubsystem2026.INSTANCE.moveUp()));
@@ -441,6 +455,7 @@ public class FastTippingWithPartnerTryFor4 extends NextFTCOpMode {
         ShooterSubsystem2026.INSTANCE.stop();IntakeWithSensorsSubsystem2026.INSTANCE.stopAll();
         if(openingHiveWait.isWaiting())openingHiveWait.cancel(System.nanoTime());
         if(closeHiveWait.isWaiting())closeHiveWait.cancel(System.nanoTime());
+        if(randomHiveWait.isWaiting())randomHiveWait.cancel(System.nanoTime());
     }
     private Command deadlinePark(){
         return new SequentialGroup(enterStage(AutonStage.PARK),
@@ -794,8 +809,8 @@ public class FastTippingWithPartnerTryFor4 extends NextFTCOpMode {
                 :"<b><font color='red'>Favorite fruit: Raspberries!!! (Red)</font></b>");
         telemetry.addLine("");
         telemetry.addData("Plan",startOnFarSide
-                ?"FAR UP/preloads -> far flower -> CLOSE UP/shot -> random pickup/FAR shot -> park; timeout parks"
-                :"CLOSE preloads -> garden/FAR -> near flower/CLOSE check -> random pickup/FAR shot -> park; help FAR parks");
+                ?"FAR UP/preloads -> far flower -> CLOSE UP/shot -> random pickup/FAR UP/shot -> park; timeout parks"
+                :"CLOSE preloads -> garden/FAR -> near flower/CLOSE check -> random pickup/FAR UP/shot -> park; help FAR parks");
         telemetry.addLine("");
         telemetry.addData("Far-start CLOSE UP cutoff","%.1f sec after Play",FAR_CLOSE_UP_DEADLINE_SECONDS);
         telemetry.addData("Fixed CLOSE-role RPMs","%.0f / %.0f / %.0f / %.0f; help %.0f",CLOSE_SHOT_1_PRELOAD_RPM,
@@ -832,6 +847,7 @@ public class FastTippingWithPartnerTryFor4 extends NextFTCOpMode {
         telemetry.clearAll();telemetry.addData("Stage",autonStage);telemetry.addData("Elapsed","%.2f sec",secondsSinceStart());
         telemetry.addData("Ball count",IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount());
         telemetry.addData("Opening / CLOSE hive wait","%s / %s",openingHiveWait.getResult(),closeHiveWait.getResult());
+        telemetry.addData("Random pickup FAR hive wait",randomHiveWait.getResult());
         logging.addTelemetry(telemetry);shooterRpm.addTelemetry(telemetry,USE_DISTANCE_BASED_RPM,USE_SHOT_MAP,pose);
         hive.addTelemetry(telemetry);TurretSubsystem2026.INSTANCE.addTelemetry(telemetry);telemetry.update();
     }
@@ -840,6 +856,7 @@ public class FastTippingWithPartnerTryFor4 extends NextFTCOpMode {
         if(runningAutonomous!=null)runningAutonomous.cancel();
         if(openingHiveWait.isWaiting())openingHiveWait.cancel(System.nanoTime());
         if(closeHiveWait.isWaiting())closeHiveWait.cancel(System.nanoTime());
+        if(randomHiveWait.isWaiting())randomHiveWait.cancel(System.nanoTime());
         HiveVisionSubsystem2026.INSTANCE.setClearHiveView(false);
         if(autonStarted){autonHandoff.publish();logging.event("AUTON_HANDOFF",autonHandoff.describe());}
         logging.stop();autonomousShots.cancel();ShooterSubsystem2026.INSTANCE.stop();IntakeWithSensorsSubsystem2026.INSTANCE.stopAll();

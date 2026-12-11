@@ -50,7 +50,7 @@ public class LEDControlSubsystem2026 implements Subsystem {
     // Prism factory breathing animations; their fade period is fixed over PWM (I2C can change it).
     public static LedPreset AUTON_INIT_RED_PRESET = LedPreset.PULSE_RED;
     public static LedPreset AUTON_INIT_BLUE_PRESET = LedPreset.PULSE_BLUE;
-    public static LedPreset AUTON_INIT_WARNING_PRESET = LedPreset.PURPLE;
+    public static LedPreset AUTON_INIT_WARNING_PRESET = LedPreset.YELLOW;
     public static LedPreset AUTON_INIT_WARNING_BACKGROUND_PRESET = LedPreset.OFF;
     public static double AUTON_INIT_CAMERA_STARTUP_GRACE_SECONDS = 3.0;
     public static double AUTON_INIT_CAMERA_LOSS_SECONDS = 1.0;

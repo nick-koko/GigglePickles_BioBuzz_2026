@@ -16,6 +16,7 @@ Sources: `util/HiveUpWait2026.java` (pure clock/result policy) and `subsystems/H
 | Close With Partner, automatic help decision | NEAR | Play | `PARTNER_HELP_DEADLINE_SECONDS=23.0` in current source |
 | Far With Partner, opening shot | FAR | Play | Selected first-shot timer, default 10 seconds |
 | We Shoot Once From FAR, opening shot | FAR | Play | `FAR_PARTNER_FIRST_SHOT_DELAY_SECONDS=10.0` |
+| Fast Tipping, final random-pickup shot (both starts) | FAR | Play | `AUTON_DURATION_SECONDS - PARK_TIME_REMAINING_SECONDS` (currently 27 seconds); timeout skips the shot and parks |
 
 Each opmode owns its UP-confirmation setting, now defaulting to 0.10 seconds. Existing timeout values, clock anchors, routing, fixed RPMs and parking deadlines are not changed by the faster confirmation policy. Current source/user edits take precedence over historical defaults. Close With Partner's manual Trust helper remains timer-only, measured from preload completion.
 

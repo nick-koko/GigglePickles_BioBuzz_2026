@@ -10,14 +10,14 @@ class FastTippingExportTest(unittest.TestCase):
     def test_all_routes_shot_counts_and_joins(self):
         source=load_opmode(PEDRO_DIR/'FastTippingWithPartnerTryFor4.java',parse_constants(strip_comments(SHOT_CONTROLLER.read_text(encoding='utf-8'))))
         variants=expand(source.commands['autonomousSequence'][1],source)
-        self.assertEqual(len(variants),7)
+        self.assertEqual(len(variants),10)
         for v in variants:
             far=v.decisions['startOnFarSide']
             if far:
                 if not v.decisions['openingHiveReady']:
                     expected=['farOpeningParkPath'];shots=0
                 elif v.decisions['closeHiveReady']:
-                    expected=['farFlowerPath','farCloseShotPath','farRandomPickupPath','farRandomShotPath','farParkingPath'];shots=3
+                    expected=['farFlowerPath','farCloseShotPath','farRandomPickupPath','farRandomShotPath','farParkingPath'];shots=3 if v.decisions['randomHiveReady'] else 2
                 else:
                     expected=['farFlowerPath','farCloseShotPath','farTimeoutPath','farParkingPath'];shots=1
             else:
@@ -26,7 +26,7 @@ class FastTippingExportTest(unittest.TestCase):
                     expected+=['gardenBackupPath','gardenReturnPath']
                 expected+=['gardenToFarPath','nearFlowerPath','closeReturnPath']
                 if v.decisions['closeHiveReady']:
-                    expected+=['closeRandomPickupPath','closeRandomShotPath','closeParkingPath'];shots=4
+                    expected+=['closeRandomPickupPath','closeRandomShotPath','closeParkingPath'];shots=4 if v.decisions['randomHiveReady'] else 3
                 else:
                     expected+=['closeFallbackPath','closeParkingPath'];shots=3
             self.assertEqual([e.value for e in v.events if e.kind=='path'],expected)

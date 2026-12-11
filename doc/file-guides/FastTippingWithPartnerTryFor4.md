@@ -21,18 +21,20 @@ Changing role resets the starting pose and initial RPM selection once; holding a
 2. Garden collection with the existing slow approach, timeout, retry, and immediate four-ball exit; shoot at `(35,120,117 degrees)`.
 3. Collect near flower `(13,50,180 degrees)` and return to Close `(42.924,14.3419,250 degrees)`.
 4. Check current NEAR UP for up to `CLOSE_HIVE_CHECK_SECONDS=0.5`, confirmed for `HIVE_UP_SETTLE_SECONDS=0.10`. Fresh approach evidence counts. If not confirmed, return to the main Far spot, shoot that load, then park immediately; skip random pickup.
-5. If UP, shoot Close, turn in place to face the random path's initial tangent, run the pasted tangent pickup sweep, turn to the next path's 90-degree starting heading, return to the main Far spot, shoot and park `(13,95.3931,0 degrees)`.
+5. If UP, shoot Close, turn in place to face the random path's initial tangent, run the pasted tangent pickup sweep, turn to the next path's 90-degree starting heading, return to the main Far spot, wait for current FAR UP, shoot and park `(13,95.3931,0 degrees)`. If FAR UP is not confirmed before the parking deadline, skip this last shot and park.
 
-The explicit turns bridge the pasted tangent path's heading discontinuities (250 to the initial travel tangent; final tangent about 34.76 to the next path's 90). Each holds X/Y with Pedro and has adjustable tolerance/timeout. No new ball-count or final hive gate is added before the opportunistic last feed: undercounts must not silently discard collected balls.
+The explicit turns bridge the pasted tangent path's heading discontinuities (250 to the initial travel tangent; final tangent about 34.76 to the next path's 90). Each holds X/Y with Pedro and has adjustable tolerance/timeout. The opportunistic last feed requires positive current FAR UP, but has no ball-count gate: undercounts must not silently discard collected balls.
 
 ## Far-start route
 
 1. Spin up at Start and wait for positive current FAR UP. `FAR_OPENING_UP_MAX_SECONDS=10.0` is measured from Play. If no UP by that limit, park from Start without shooting. This is deliberately a wait-for-UP/park policy, rather than the older auto's timer-fallback shot.
 2. Shoot preloads, collect the Far flower, then depart directly through the pasted hive corridor to the new Close spot `(61.1702,14.5853,273 degrees)`. Do not shoot at the Far flower. Raise the flower mechanism 0.5s after departure.
 3. Wait for positive current NEAR UP until `FAR_CLOSE_UP_DEADLINE_SECONDS=22.0` **after Play**, not 22 seconds after arrival. If not confirmed, return through the hive corridor and park on the Far side without feeding that load; there is no help volley.
-4. If UP, shoot Close, follow the pasted random-pickup path, move to `(56.9808,125.4761,90 degrees)`, shoot and park `(13,119,0 degrees)`.
+4. If UP, shoot Close, follow the pasted random-pickup path, move to `(56.9808,125.4761,90 degrees)`, wait for current FAR UP, shoot and park `(13,119,0 degrees)`. If FAR UP is not confirmed before the parking deadline, skip this last shot and park.
 
-Both FAR waits use the existing fresh two-frame/100ms confirmation and bounded same-streak UP grace. Stale/UNKNOWN/wrong-face results cannot authorize shooting. Timeout return geometry reuses the supplied through-hive controls in reverse, followed by the pasted Far parking curve.
+The opening FAR and subsequent CLOSE waits use the existing fresh two-frame/100ms confirmation and bounded same-streak UP grace. Stale/UNKNOWN/wrong-face results cannot authorize shooting. Timeout return geometry reuses the supplied through-hive controls in reverse, followed by the pasted Far parking curve.
+
+Both roles share `shootRandomPickupWhenFarUp()` for their final random-pickup load. Its separate `randomHiveWait` uses the same current-frame/100ms policy, labeled `FAST_RANDOM_FAR` in `HIVE_WAIT_START` / `HIVE_WAIT_END` logs. Its deadline is `AUTON_DURATION_SECONDS - PARK_TIME_REMAINING_SECONDS` since Play (currently 27s). The global parking deadline takes priority over any confirmation grace, cancels the wait/shot, and parks from actual pose. A timed-out result never starts feeding. Runtime telemetry shows the final wait result.
 
 ## Independent fixed RPMs
 
@@ -57,4 +59,4 @@ All stages are wrapped by a parking deadline at `AUTON_DURATION_SECONDS - PARK_T
 
 ## Checks and exports
 
-`FastTipping2026Test` checks actual command-tree path/RPM selection for every camera result branch, Init role/pose selection, current-face camera gates, the Play-relative 22s cutoff, explicit turns, finite geometry, turret reach and deadline cancellation order. `test_fast_tipping_2026.py` checks all seven export branches, pasted points/headings, shot counts and path joins. Keep only the five review variants without GardenRetry. `.pp` files show nominal complete routes; camera/startup/aim/turn waits, early collection exits and forced parking are runtime behavior.
+`FastTipping2026Test` checks actual command-tree path/RPM selection for every camera result branch, Init role/pose selection, current-face camera gates (including final random shots for both starts), no final feeding on DOWN/stale/wrong-face/missing evidence or timeout, wait cancellation, the Play-relative 22s cutoff, explicit turns, finite geometry, turret reach and deadline cancellation order. `test_fast_tipping_2026.py` checks all ten export branches, pasted points/headings, shot counts and path joins. Keep only the five nominal review variants without GardenRetry; final no-UP variants use the same geometry with the last shot skipped. `.pp` files show nominal complete routes; camera/startup/aim/turn waits, early collection exits and forced parking are runtime behavior.

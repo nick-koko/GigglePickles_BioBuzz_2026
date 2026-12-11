@@ -48,6 +48,7 @@ public final class FastTipping2026Test {
                 FastTippingWithPartnerTryFor4.class.getField(field).setDouble(null,2600+101*Arrays.asList(RPM).indexOf(field));}
             controls();
             for(boolean far:new boolean[]{false,true})for(boolean up:new boolean[]{false,true})routes(far,true,up);
+            for(boolean far:new boolean[]{false,true})routes(far,true,true,false);
             routes(true,false,false);cameraChecks();turnAndReanchor();deadline();
         } finally {
             if(coordinator!=null)coordinator.cancel();
@@ -91,18 +92,22 @@ public final class FastTipping2026Test {
         m.invoke(auto,false,true);same("Down resets Close starting pose",follower.pose,auto.gardenintakeFromClose().getPose(0));
     }
     static void routes(boolean far,boolean openingUp,boolean closeUp)throws Exception {
+        routes(far,openingUp,closeUp,true);
+    }
+    static void routes(boolean far,boolean openingUp,boolean closeUp,boolean randomUp)throws Exception {
         auto=new FastTippingWithPartnerTryFor4();invoke(auto,"buildPaths");set(auto,"startOnFarSide",far);
         follower.pose=far?auto.farRoleFlower().getPose(0):auto.gardenintakeFromClose().getPose(0);
         set(get(auto,"openingHiveWait"),"result",openingUp?HiveUpWait2026.Result.VISION_UP_SETTLED:HiveUpWait2026.Result.TIMED_OUT);
         set(get(auto,"closeHiveWait"),"result",closeUp?HiveUpWait2026.Result.VISION_UP_SETTLED:HiveUpWait2026.Result.TIMED_OUT);
+        set(get(auto,"randomHiveWait"),"result",randomUp?HiveUpWait2026.Result.VISION_UP_SETTLED:HiveUpWait2026.Result.TIMED_OUT);
         shots=(ShotSequenceController2026)get(auto,"shotSequence");coordinator=(AutonomousShotCoordinator2026)get(auto,"autonomousShots");
         List<String> targets;
         if(!far){expected=new ArrayList<>(List.of("gardenPath","gardenBackupPath","gardenReturnPath","gardenToFarPath","nearFlowerPath","closeReturnPath"));
             expected.addAll(closeUp?List.of("closeRandomPickupPath","closeRandomShotPath","closeParkingPath"):List.of("closeFallbackPath","closeParkingPath"));
-            targets=closeUp?List.of(RPM[0],RPM[1],RPM[2],RPM[4]):List.of(RPM[0],RPM[1],RPM[3]);
+            targets=closeUp?(randomUp?List.of(RPM[0],RPM[1],RPM[2],RPM[4]):List.of(RPM[0],RPM[1],RPM[2])):List.of(RPM[0],RPM[1],RPM[3]);
         }else if(!openingUp){expected=List.of("farOpeningParkPath");targets=List.of();}
         else if(!closeUp){expected=List.of("farFlowerPath","farCloseShotPath","farTimeoutPath","farParkingPath");targets=List.of(RPM[5]);}
-        else {expected=List.of("farFlowerPath","farCloseShotPath","farRandomPickupPath","farRandomShotPath","farParkingPath");targets=List.of(RPM[5],RPM[6],RPM[7]);}
+        else {expected=List.of("farFlowerPath","farCloseShotPath","farRandomPickupPath","farRandomShotPath","farParkingPath");targets=randomUp?List.of(RPM[5],RPM[6],RPM[7]):List.of(RPM[5],RPM[6]);}
         IntakeWithSensorsSubsystem2026.INSTANCE.setBallCount(0);visited.clear();fired.clear();
         walk((Command)invoke(auto,"autonomousSequence"));
         check("actual route "+far+"/"+openingUp+"/"+closeUp+": "+visited,visited.equals(expected));
@@ -119,7 +124,12 @@ public final class FastTipping2026Test {
             int before=shots.getSequenceCount();c.start();if(c instanceof AutonomousShotCoordinator2026.ShotCommand&&shots.getSequenceCount()==before){set(c,"ready",(BooleanSupplier)()->true);c.update();}
             if(shots.getSequenceCount()>before){fired.add(ShooterSubsystem2026.INSTANCE.getTargetFlywheelRpm());set(shots,"active",false);set(shots,"endReason","FEED_TIMER_COMPLETE");coordinator.update();shots.cancel();}
         }else{
-            if(c.name().startsWith("Hive UP wait:")||c.name().equals("Fast CLOSE hive check"))return;
+            if(c.name().startsWith("Hive UP wait:")){
+                if(c.name().contains("FAST_RANDOM_FAR"))check("final UP wait follows the random shooting approach",
+                        visited.get(visited.size()-1).equals((boolean)get(auto,"startOnFarSide")?"farRandomShotPath":"closeRandomShotPath"));
+                return;
+            }
+            if(c.name().equals("Fast CLOSE hive check"))return;
             for(Field f:c.getClass().getDeclaredFields()){f.setAccessible(true);
                 if(Supplier.class.isAssignableFrom(f.getType())){PathChain actual=(PathChain)((Supplier<?>)f.get(c)).get();String next=expected.get(visited.size());
                     same("dynamic route keeps endpoint",actual.endPose(),((PathChain)get(auto,next)).endPose());
@@ -144,7 +154,40 @@ public final class FastTipping2026Test {
             auto=new FastTippingWithPartnerTryFor4();set(auto,"startPressedNanos",System.nanoTime()-2_000_000_000L);
             wait=(Command)invoke(auto,"waitForFarOpeningUp");wait.start();for(int i=0;i<12&&!wait.isDone();i++)wait.update();
             check("opening requires current Far UP",(boolean)invoke(auto,"openingHiveReady"));wait.stop(false);
+            randomCameraChecks();
         }finally{FastTippingWithPartnerTryFor4.CLOSE_HIVE_CHECK_SECONDS=timeout;FastTippingWithPartnerTryFor4.HIVE_UP_SETTLE_SECONDS=settle;}
+    }
+    static void randomCameraChecks()throws Exception {
+        for(boolean far:new boolean[]{false,true})for(String kind:new String[]{"UP","DOWN","STALE","WRONG_FACE","MISSING"}){
+            AloneTurretLastShot2026Test.fixture(kind);
+            // The shared fixture models a NEAR check; invert its face for this FAR check.
+            set(HiveVisionSubsystem2026.INSTANCE,"currentFace",kind.equals("WRONG_FACE")?Face.NEAR:Face.FAR);
+            auto=new FastTippingWithPartnerTryFor4();set(auto,"startOnFarSide",far);
+            set(auto,"startPressedNanos",System.nanoTime()-10_000_000_000L);
+            shots=(ShotSequenceController2026)get(auto,"shotSequence");coordinator=(AutonomousShotCoordinator2026)get(auto,"autonomousShots");
+            Command c=(Command)invoke(auto,"shootRandomPickupWhenFarUp");
+            // Isolate camera permission from the independently tested turret readiness gate.
+            Command branch=(Command)get(((CommandGroup)c).getCommands()[2],"trueCommand");
+            set(((CommandGroup)branch).getCommands()[1],"ready",(BooleanSupplier)()->true);
+            c.start();
+            for(int i=0;i<15&&!c.isDone();i++)c.update();
+            HiveUpWait2026 policy=(HiveUpWait2026)get(auto,"randomHiveWait");
+            if(kind.equals("UP")){
+                check("random shot accepts fresh Far UP for either start",policy.getResult()==HiveUpWait2026.Result.VISION_UP_SETTLED);
+                check("confirmed random shot begins feeding",shots.getSequenceCount()==1);
+            }else{
+                check("random shot keeps waiting for positive Far UP: "+kind,policy.isWaiting());
+                check("unconfirmed random shot never feeds: "+kind,shots.getSequenceCount()==0);
+            }
+            c.stop(true);coordinator.cancel();
+            if(!kind.equals("UP"))check("interrupted final wait is cancelled",policy.getResult()==HiveUpWait2026.Result.CANCELLED);
+        }
+        AloneTurretLastShot2026Test.fixture("DOWN");set(HiveVisionSubsystem2026.INSTANCE,"currentFace",Face.FAR);
+        auto=new FastTippingWithPartnerTryFor4();set(auto,"startPressedNanos",System.nanoTime()-28_000_000_000L);
+        shots=(ShotSequenceController2026)get(auto,"shotSequence");coordinator=(AutonomousShotCoordinator2026)get(auto,"autonomousShots");
+        Command c=(Command)invoke(auto,"shootRandomPickupWhenFarUp");c.start();for(int i=0;i<15&&!c.isDone();i++)c.update();
+        check("final wait ends at parking cutoff",((HiveUpWait2026)get(auto,"randomHiveWait")).getResult()==HiveUpWait2026.Result.TIMED_OUT);
+        check("timeout skips feeding",c.isDone()&&shots.getSequenceCount()==0);c.stop(false);
     }
     static void turnAndReanchor()throws Exception {
         auto=new FastTippingWithPartnerTryFor4();follower.pose=auto.closeShootingFromFlower().endPose();
