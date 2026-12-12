@@ -233,6 +233,10 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         IntakeWithSensorsSubsystem2026 intake = IntakeWithSensorsSubsystem2026.INSTANCE;
         telemetry.addData("Starting pose source", startedFromAuton ? "AUTONOMOUS HANDOFF" : "PRACTICE DEFAULT");
 
+        double pinpointYawScalar = PedroComponent.follower().getPoseTracker().getLocalizer().getTurningMultiplier();
+        telemetry.addData("What scalar we have", "%.6f", pinpointYawScalar);
+        telemetry.addData("What scalar we want", "%.6f", pinpointYawScalar * 0.9971);
+
         if (selectAllianceSide) {
             if (gamepad1.xWasPressed()) {
                 GlobalRobotData.allianceSide = GlobalRobotData.COLOR.BLUE;
