@@ -63,6 +63,8 @@ public class Constants {
             .strafePodX(-6.75)  //Based on CAD, looks like -6.85 inches
             .distanceUnit(DistanceUnit.INCH)
             .hardwareMapName("pinpoint")
+            // Measured factory scalar 1.002904 x five-turn correction 0.9971.
+            .yawScalar(0.999996)
             .encoderResolution(
                     GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD
             )
