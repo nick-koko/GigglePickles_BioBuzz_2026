@@ -227,6 +227,24 @@ public final class ShotTable {
     public static double UPPER_LEFT_LOCAL_RPM_ROBOT_Y = 131.58;
     public static double UPPER_LEFT_LOCAL_RPM_RADIUS_INCHES = 6.0;
     public static double UPPER_LEFT_LOCAL_RPM_TRIM = 50.0;
+    public static boolean ENABLE_LOWER_LOCAL_RPM_TRIMS = true;
+    public static double LOWER_CENTER_LOCAL_RPM_X = 62.665;
+    public static double LOWER_CENTER_LOCAL_RPM_Y = 8.035;
+    // Net +40 versus the prior map: +30 from the valley repair and +10 locally.
+    public static double LOWER_CENTER_LOCAL_RPM_TRIM = 10.0;
+    public static double LOWER_RIGHT_LOCAL_RPM_X = 92.9981;
+    public static double LOWER_RIGHT_LOCAL_RPM_Y = 14.6821;
+    public static double LOWER_RIGHT_LOCAL_RPM_TRIM = 50.0;
+    public static double LOWER_LOCAL_RPM_RADIUS_INCHES = 6.0;
+
+    public static double lowerLocalRpmCorrection(double x,double y) {
+        if(!ENABLED || !POSITION_RPM_TRIMS_ENABLED || !ENABLE_LOWER_LOCAL_RPM_TRIMS
+                || !Double.isFinite(x) || !Double.isFinite(y) || x<0 || x>144 || y<0 || y>=72)return 0;
+        double center=Math.max(0,Math.min(1,1-Math.hypot(x-LOWER_CENTER_LOCAL_RPM_X,y-LOWER_CENTER_LOCAL_RPM_Y)/LOWER_LOCAL_RPM_RADIUS_INCHES));
+        double right=Math.max(0,Math.min(1,1-Math.hypot(x-LOWER_RIGHT_LOCAL_RPM_X,y-LOWER_RIGHT_LOCAL_RPM_Y)/LOWER_LOCAL_RPM_RADIUS_INCHES));
+        return LOWER_CENTER_LOCAL_RPM_TRIM*center*center*(3-2*center)
+                +LOWER_RIGHT_LOCAL_RPM_TRIM*right*right*(3-2*right);
+    }
 
     public static double upperLeftLocalRpmCorrection(double x,double y) {
         if(!ENABLED || !POSITION_RPM_TRIMS_ENABLED || !ENABLE_UPPER_LEFT_LOCAL_RPM_TRIM
@@ -295,7 +313,8 @@ public final class ShotTable {
         return points;
     }
     public static double lookupPositionRpmTrim(double x,double y) {
-        return lookupRecordedPositionRpmTrim(x,y)+upperLocalRpmCorrection(x,y)+upperLeftLocalRpmCorrection(x,y);
+        return lookupRecordedPositionRpmTrim(x,y)+upperLocalRpmCorrection(x,y)+upperLeftLocalRpmCorrection(x,y)
+                +lowerLocalRpmCorrection(x,y);
     }
     private static double lookupRecordedPositionRpmTrim(double x,double y) {
         if(!ENABLED||!Double.isFinite(x)||!Double.isFinite(y))return 0;

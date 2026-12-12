@@ -9,6 +9,8 @@ public final class SideRpmCurves2026Test {
   ShotTable.validateConfiguration();
   // Calibration rows are intentionally independent; isolate routing with known linear fixtures.
   ShotTable.RpmPoint[] productionUpper=ShotTable.UPPER_RPM_POINTS,productionLower=ShotTable.LOWER_RPM_POINTS;
+  double productionDistanceBonus=ShotTable.DISTANCE_RPM_BONUS,productionAdditionalBonus=ShotTable.ADDITIONAL_RPM_BONUS;
+  ShotTable.DISTANCE_RPM_BONUS=0;ShotTable.ADDITIONAL_RPM_BONUS=0;
   ShotTable.POSITION_RPM_TRIMS_ENABLED=false;
   ShotTable.UPPER_RPM_POINTS=new ShotTable.RpmPoint[]{new ShotTable.RpmPoint(40,3000),new ShotTable.RpmPoint(60,3400)};
   ShotTable.LOWER_RPM_POINTS=new ShotTable.RpmPoint[]{new ShotTable.RpmPoint(40,3100),new ShotTable.RpmPoint(60,3300)};
@@ -42,6 +44,7 @@ public final class SideRpmCurves2026Test {
   check("Init rejects missing selected curve",bad);ShotTable.LOWER_RPM_POINTS=lower;
   check("invalid Y does not pick a side",ShotTable.lookupDistance(58,Double.NaN)==null);
   ShotTable.UPPER_RPM_POINTS=productionUpper;ShotTable.LOWER_RPM_POINTS=productionLower;ShotTable.POSITION_RPM_TRIMS_ENABLED=true;
+  ShotTable.DISTANCE_RPM_BONUS=productionDistanceBonus;ShotTable.ADDITIONAL_RPM_BONUS=productionAdditionalBonus;
   System.out.println("Passed "+checks+" side RPM curve checks.");
  }
  static double value(Object o,String n)throws Exception{Field f=o.getClass().getDeclaredField(n);f.setAccessible(true);return f.getDouble(o);}
