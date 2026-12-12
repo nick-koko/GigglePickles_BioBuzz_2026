@@ -64,6 +64,8 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     public static boolean DEFAULT_USE_LIMELIGHT = true;
     // Check the NEAR face only after reaching the final CLOSE shooting spot.
     public static double LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS = 0.5;
+    // Allow the hive to finish tipping while returning from the partner pickup.
+    public static double THREE_TIP_CLOSE_HIVE_MAX_WAIT_SECONDS = 1.0;
     public static double LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS = 0.10;
 
     // False preserves the tested fixed targets. True follows TeleOp's live regression/targets.
@@ -173,24 +175,17 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     private final Pose threeTipNearControl2 = poseFactory.of(36.8512, 49.0427, 0);
     private final Pose threeTipNearFlower = poseFactory.of(13, 45.633, 180);
     private final Pose threeTipNearHeadingStart = poseFactory.of(13, 45.633, 250);
-    private final Pose farPartnerPickup = poseFactory.of(17.9992, 131.6677, 0);
-    private final Pose farPartnerPickupControl1 = poseFactory.of(36.9429, 105.9457, 0);
-    private final Pose farPartnerPickupControl2 = poseFactory.of(34.7579, 135.92, 0);
-    private final Pose farPartnerPickupSegment1Start = poseFactory.of(17.9992, 131.6677, 90);
-    private final Pose farPartnerPickupSegment1End = poseFactory.of(17.9992, 131.6677, 20);
-    private final Pose farPartnerPickupSegment2Heading = poseFactory.of(17.9992, 131.6677, 20);
-    private final Pose farPartnerPickupSegment3Start = poseFactory.of(17.9992, 131.6677, 20);
-    private final Pose farPartnerPickupSegment3End = poseFactory.of(17.9992, 131.6677, 0);
-    private final Pose farPartnerPickupSegment4Heading = poseFactory.of(17.9992, 131.6677, 0);
-    private final Pose closeShootingFromPartnerPickup = poseFactory.of(42.92, 14.34, 250);
-    private final Pose closeShootingFromPartnerPickupControl1 = poseFactory.of(45.3478, 133.6692, 0);
+    private final Pose farPartnerPickup = poseFactory.of(12.5629, 115.3587, 90);
+    private final Pose farPartnerPickupControl1 = poseFactory.of(39.6611, 100.82, 0);
+    private final Pose farPartnerPickupControl2 = poseFactory.of(13.7115, 89.1675, 0);
+    private final Pose farPartnerPickupSegment1Heading = poseFactory.of(12.5629, 115.3587, 90);
+    private final Pose closeShootingFromPartnerPickup = poseFactory.of(42.92, 14.34, -110);
+    private final Pose closeShootingFromPartnerPickupControl1 = poseFactory.of(32.3783, 76.3547, 0);
     private final Pose closeShootingFromPartnerPickupControl2 = poseFactory.of(17.2035, 44.4339, 0);
-    private final Pose closeShootingFromPartnerPickupSegment1Heading = poseFactory.of(42.92, 14.34, 0);
-    private final Pose closeShootingFromPartnerPickupSegment2Start = poseFactory.of(42.92, 14.34, 0);
-    private final Pose closeShootingFromPartnerPickupSegment2End = poseFactory.of(42.92, 14.34, 270);
-    private final Pose closeShootingFromPartnerPickupSegment3Start = poseFactory.of(42.92, 14.34, 270);
-    private final Pose closeShootingFromPartnerPickupSegment3End = poseFactory.of(42.92, 14.34, 250);
-    private final Pose closeShootingFromPartnerPickupSegment4Heading = poseFactory.of(42.92, 14.34, 250);
+    private final Pose closeShootingFromPartnerPickupSegment1Heading = poseFactory.of(42.92, 14.34, 90);
+    private final Pose closeShootingFromPartnerPickupSegment2Start = poseFactory.of(42.92, 14.34, 90);
+    private final Pose closeShootingFromPartnerPickupSegment2End = poseFactory.of(42.92, 14.34, 250);
+    private final Pose closeShootingFromPartnerPickupSegment3Heading = poseFactory.of(42.92, 14.34, 250);
 
     public Path threeTipFlowerNearFromClose() {
         return Paths.curve(closeShootingFromPartnerPickup, threeTipNearControl1, threeTipNearControl2,
@@ -205,22 +200,11 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     }
 
     public Path farPartnerPickup() {
-        return Paths.curve(flowerFar, farPartnerPickupControl1, farPartnerPickupControl2, farPartnerPickup)
-                .heading(Interpolator.piecewise()
-                .until(0.1602, Interpolator.linear(farPartnerPickupSegment1Start, farPartnerPickupSegment1End))
-                .until(0.3882, Interpolator.constant(farPartnerPickupSegment2Heading))
-                .until(0.5836, Interpolator.linear(farPartnerPickupSegment3Start, farPartnerPickupSegment3End))
-                .until(1, Interpolator.constant(farPartnerPickupSegment4Heading)));
+        return Paths.curve(flowerFar, farPartnerPickupControl1, farPartnerPickupControl2, farPartnerPickup).heading(Interpolator.piecewise().until(1, Interpolator.constant(farPartnerPickupSegment1Heading)));
     }
 
     public Path closeShootingFromPartnerPickup() {
-        return Paths.curve(farPartnerPickup, closeShootingFromPartnerPickupControl1,
-                closeShootingFromPartnerPickupControl2, closeShootingFromPartnerPickup)
-                .heading(Interpolator.piecewise()
-                .until(0.1901, Interpolator.constant(closeShootingFromPartnerPickupSegment1Heading))
-                .until(0.5202, Interpolator.linear(closeShootingFromPartnerPickupSegment2Start, closeShootingFromPartnerPickupSegment2End))
-                .until(0.7835, Interpolator.linear(closeShootingFromPartnerPickupSegment3Start, closeShootingFromPartnerPickupSegment3End))
-                .until(1, Interpolator.constant(closeShootingFromPartnerPickupSegment4Heading)));
+        return Paths.curve(farPartnerPickup, closeShootingFromPartnerPickupControl1, closeShootingFromPartnerPickupControl2, closeShootingFromPartnerPickup).heading(Interpolator.piecewise().until(0.4498, Interpolator.constant(closeShootingFromPartnerPickupSegment1Heading)).until(0.64, Interpolator.linear(closeShootingFromPartnerPickupSegment2Start, closeShootingFromPartnerPickupSegment2End)).until(1, Interpolator.constant(closeShootingFromPartnerPickupSegment3Heading)));
     }
 
     public Path threeTipParking() {
@@ -315,6 +299,8 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     public void onInit() {
         autonHandoff.reset();
         HiveUpWait2026.validateSettings(LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS,
+                LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS);
+        HiveUpWait2026.validateSettings(THREE_TIP_CLOSE_HIVE_MAX_WAIT_SECONDS,
                 LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS);
         lastShotCloseHiveWait.reset();
         farBallsFed = 0;
@@ -552,14 +538,14 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 // Turret aiming runs in onUpdate while the stationary shooter spins up.
                 waitForOpeningShooter(),
                 enterStage(AutonStage.SHOOT_PRELOADS),
-                shoot(0.5, shooterRpm::finishFirstVolley),
+                shoot(0.75, shooterRpm::finishFirstVolley),
 
                 collectFromGarden(),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
                 new InstantCommand(() -> startShooter(SHOT_2_FAR_RPM)),
                 new FollowPath(gardenToFarPath),
                 enterStage(AutonStage.SHOOT),
-                shoot(0.5, this::recordFarVolley),
+                shoot(0.75, this::recordFarVolley),
 
                 enterStage(AutonStage.DRIVE_TO_FLOWER),
                 collectFlower(flowerFarPath, 2.5),
@@ -568,7 +554,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 returnFromFlower(farReturnPath),
                 //new Delay(0.75),
                 enterStage(AutonStage.SHOOT),
-                shoot(0.5, this::recordFarVolley),
+                shoot(0.75, this::recordFarVolley),
 
                 // Leave FAR immediately: flower pickup and travel provide time for the hive to tip.
                 enterStage(AutonStage.DRIVE_TO_FLOWER),
@@ -576,7 +562,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 collectFlower(flowerNearPath, Double.POSITIVE_INFINITY),
                 finalShotApproach(),
                 enterStage(AutonStage.SHOOT),
-                shoot(0.5),
+                shoot(0.75),
 
                 enterStage(AutonStage.PARK),
                 new IfElseCommand(() -> shootLastBallsFromFar,
@@ -598,17 +584,17 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 }),
                 waitForOpeningShooter(),
                 enterStage(AutonStage.SHOOT_PRELOADS),
-                shoot(0.5, shooterRpm::finishFirstVolley),
+                shoot(0.75, shooterRpm::finishFirstVolley),
                 collectFromGarden(),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
                 new InstantCommand(() -> startShooter(SHOT_2_FAR_RPM)),
                 new FollowPath(gardenToFarPath),
-                enterStage(AutonStage.SHOOT), shoot(0.5, this::recordFarVolley),
+                enterStage(AutonStage.SHOOT), shoot(0.75, this::recordFarVolley),
 
                 threeTipFarFlowerAndShoot(),
                 threeTipCollectPartner(),
                 threeTipPartnerShotApproach(),
-                enterStage(AutonStage.SHOOT), shoot(0.5),
+                enterStage(AutonStage.SHOOT), shoot(0.75),
                 // Evaluate AFTER the hive decision. FAR fallback always parks, as in standard mode.
                 new IfElseCommand(() -> shootLastBallsFromFar,
                         new SequentialGroup(enterStage(AutonStage.PARK), new FollowPath(parkingFromFarPath)),
@@ -630,7 +616,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                                 new SequentialGroup(new Delay(0.2),
                                         new InstantCommand(() -> FlowerIntakeSubsystem2026.INSTANCE.moveDown()))),
                         enterStage(AutonStage.COLLECT), new Delay(FLOWERY_WAIT_SECONDS))),
-                enterStage(AutonStage.SHOOT), shoot(0.5, this::recordFarVolley));
+                enterStage(AutonStage.SHOOT), shoot(0.75, this::recordFarVolley));
     }
 
     private Command threeTipCollectNearFlower() {
@@ -678,7 +664,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
                 new InstantCommand(() -> startShooter(THREE_TIP_SHOT_5_CLOSE_RPM)),
                 returnFromFlower(threeTipCloseReturnPath),
-                enterStage(AutonStage.SHOOT), shoot(0.5),
+                enterStage(AutonStage.SHOOT), shoot(0.75),
                 enterStage(AutonStage.PARK), new FollowPath(threeTipParkingPath));
     }
 
@@ -687,10 +673,9 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         Path path = Paths.curve(current, closeShootingFromPartnerPickupControl1,
                 closeShootingFromPartnerPickupControl2, closeShootingFromPartnerPickup)
                 .heading(Interpolator.piecewise()
-                        .until(0.1901, Interpolator.constant(current))
-                        .until(0.5202, Interpolator.linear(current, closeShootingFromPartnerPickupSegment2End))
-                        .until(0.7835, Interpolator.linear(closeShootingFromPartnerPickupSegment3Start, closeShootingFromPartnerPickupSegment3End))
-                        .until(1, Interpolator.constant(closeShootingFromPartnerPickup)));
+                        .until(0.4498, Interpolator.constant(current))
+                        .until(0.64, Interpolator.linear(current, closeShootingFromPartnerPickupSegment2End))
+                        .until(1, Interpolator.constant(closeShootingFromPartnerPickupSegment3Heading)));
         return new PathChain(path);
     }
 
@@ -769,7 +754,8 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 LEDControlSubsystem2026.INSTANCE.signalStageChange();
                 shootLastBallsFromFar = true;
                 lastShotCloseHiveWait.startSnapshotCheckWithUpGrace(stageStartNanos,
-                        LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS, LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS);
+                        threeTipAlone ? THREE_TIP_CLOSE_HIVE_MAX_WAIT_SECONDS : LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS,
+                        LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS);
                 logging.event("LAST_SHOT_CLOSE_HIVE_CHECK_START", lastShotCloseHiveWait.describe());
                 update();
             }

@@ -46,3 +46,5 @@ The test suite also checks D-pad selection and one-time pose updates, parity wit
 The Close decision uses `startSnapshotCheckWithUpGrace`; the other active turret autos now use the same confirmation/grace policy, with their original clock anchors. Logs include `up_grace` and `grace_deadline_s`. The focused fake-clock tests reproduce the December 8 18:56 rejection under the old 300ms policy and acceptance with the new 100ms policy.
 
 The FAR shoot-once opening now calls `waitForUpOrTimeoutWithUpGrace`: 100ms confirmation, original Play-relative timer, only the same UP streak present by the deadline allowed to finish. Lost/stale/wrong-face evidence or a changed streak timestamp ends grace immediately. Timer-only mode never grants vision grace.
+
+Shot-to-departure delay is now 0.75 seconds from actual feed start at every shot call site in this opmode, including fallback shots. Each call retains its explicit value for per-shot adjustment. Feeding continues for its separately configured duration. This change adds 0.25 seconds per departure compared with the previous 0.5-second setting.

@@ -630,7 +630,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
                 waitForHiveUpOrPartnerTimeout(),
                 waitForOpeningShooter(),
                 enterStage(AutonStage.SHOOT_PRELOADS),
-                shoot(0.5, () -> {
+                shoot(0.75, () -> {
                     shooterRpm.finishFirstVolley();
                     startShooter(SHOT_2_FAR_RPM);
                 })
@@ -661,7 +661,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
                 // Shoot at the pickup position; keep the flower mechanism down through this volley.
                 //TODO Need to make sure we don't need to move to intake all pollen
                 enterStage(AutonStage.SHOOT),
-                shoot(0.5)
+                shoot(0.75)
         );
     }
 
@@ -687,7 +687,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
                         raiseFlowerAfterDelay()),
                 waitForCloseHiveUpOrTimeout(),
                 new IfElseCommand(this::closeHiveReady,
-                        new SequentialGroup(enterStage(AutonStage.SHOOT), shoot(0.5), gardenAndFinalCloseShot()),
+                        new SequentialGroup(enterStage(AutonStage.SHOOT), shoot(0.75), gardenAndFinalCloseShot()),
                         farFallbackShotAndPark())
         );
     }
@@ -705,7 +705,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
                                         raiseFlowerAfterDelay()),
                                 settleBeforeShot(0.25),
                                 enterStage(AutonStage.SHOOT),
-                                shoot(0.5),
+                                shoot(0.75),
                                 parkFrom(farParkingFromClosePath)),
                         parkFrom(farParkingAfterGardenPath))
         ));
@@ -824,7 +824,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
                                         new IfElseCommand(() -> PedroComponent.follower().getPose()
                                                 .distanceFrom(closeShoot2) <= GARDEN_ARRIVAL_DISTANCE_INCHES,
                                                 new SequentialGroup(settleBeforeShot(0.25),
-                                                        enterStage(AutonStage.SHOOT), shoot(0.5)),
+                                                        enterStage(AutonStage.SHOOT), shoot(0.75)),
                                                 new InstantCommand(() -> logging.event("GARDEN_RECOVERY_SHOT_SKIPPED", "OUTSIDE_SHOOT_POSITION"))),
                                         parkFrom(farParkingFromClosePath)),
                                 parkFrom(farParkingAfterGardenPath)),
@@ -934,7 +934,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
                 new InstantCommand(() -> startShooter(SHOT_3_FAR_FALLBACK_RPM)),
                 followFromCurrent(closeToFarPath, () -> new PathChain(
                         closeToFarPathsFrom(PedroComponent.follower().getPose(), flowerIsDown()))),
-                enterStage(AutonStage.SHOOT), shoot(0.5),
+                enterStage(AutonStage.SHOOT), shoot(0.75),
                 parkFrom(farParkingAfterFallbackPath)
         );
     }

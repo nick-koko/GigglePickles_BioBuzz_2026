@@ -491,14 +491,14 @@ public class CloseWithPartnerShootingOnlyOnceWithTurret extends NextFTCOpMode {
                 }),
                 waitForOpeningShooter(),
                 enterStage(AutonStage.SHOOT_PRELOADS),
-                shoot(0.5, shooterRpm::finishFirstVolley),
+                shoot(0.75, shooterRpm::finishFirstVolley),
 
                 collectFromGarden(),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
                 new InstantCommand(() -> startShooter(SHOT_2_FAR_RPM)),
                 new FollowPath(gardenToFarPath),
                 enterStage(AutonStage.SHOOT),
-                shoot(0.5),
+                shoot(0.75),
 
                 enterStage(AutonStage.DRIVE_TO_FLOWER),
                 collectFlower(flowerFarPath, 2.5),
@@ -523,7 +523,7 @@ public class CloseWithPartnerShootingOnlyOnceWithTurret extends NextFTCOpMode {
                 waitForFarHiveUpOrTimeout(),
                 waitForOpeningShooter(),
                 enterStage(AutonStage.SHOOT_PRELOADS),
-                shoot(0.5, shooterRpm::finishFirstVolley),
+                shoot(0.75, shooterRpm::finishFirstVolley),
                 new IfElseCommand(() -> waitUntil20ToPark, waitForFarPartnerParkTime(),
                         new InstantCommand(() -> {})),
                 parkFrom(farPartnerParkingPath)
@@ -589,7 +589,7 @@ public class CloseWithPartnerShootingOnlyOnceWithTurret extends NextFTCOpMode {
     private Command closeVolleysAndPark() {
         return new SequentialGroup(
                 enterStage(AutonStage.SHOOT),
-                shoot(0.5),
+                shoot(0.75),
                 enterStage(AutonStage.DRIVE_TO_FLOWER),
                 // TODO: Add a timeout for the near-flower approach from CLOSE after field testing.
                 collectFlower(flowerNearPath, Double.POSITIVE_INFINITY),
@@ -598,7 +598,7 @@ public class CloseWithPartnerShootingOnlyOnceWithTurret extends NextFTCOpMode {
                 returnFromFlower(closeReturnPath),
                 // NEAR was already confirmed UP; no second hive check before this volley.
                 enterStage(AutonStage.SHOOT),
-                shoot(0.5),
+                shoot(0.75),
                 parkFrom(parkingPath)
         );
     }
@@ -609,7 +609,7 @@ public class CloseWithPartnerShootingOnlyOnceWithTurret extends NextFTCOpMode {
                 new InstantCommand(() -> startShooter(SHOT_3_FAR_FALLBACK_RPM)),
                 new FollowPath(closeToFarPath),
                 enterStage(AutonStage.SHOOT),
-                shoot(0.5),
+                shoot(0.75),
                 parkFrom(parkingFromFarPath)
         );
     }

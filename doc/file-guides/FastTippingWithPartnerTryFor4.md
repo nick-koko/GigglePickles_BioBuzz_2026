@@ -53,7 +53,7 @@ The two estimates were calculated using the current TeleOp regression (2907.320 
 
 ## Timing, pickup and parking
 
-`SHOT_DEPARTURE_SECONDS=0.5` remains measured from feed start; full feed completion continues independently during departure. `FLOWER_RAISE_DELAY_SECONDS=0.5` runs in parallel with departure. Both flower approaches have a 2.5s limit. Random sweeps have a 4.5s limit and use ordinary intake capacity control: collecting four stops the feed motors, while the chassis completes its corridor instead of cutting directly across the field. Timed-out sweep departures reanchor the shooting approach to actual position.
+`SHOT_DEPARTURE_SECONDS=0.75` remains measured from feed start; full feed completion continues independently during departure. `FLOWER_RAISE_DELAY_SECONDS=0.5` runs in parallel with departure. Both flower approaches have a 2.5s limit. Random sweeps have a 4.5s limit and use ordinary intake capacity control: collecting four stops the feed motors, while the chassis completes its corridor instead of cutting directly across the field. Timed-out sweep departures reanchor the shooting approach to actual position.
 
 All stages are wrapped by a parking deadline at `AUTON_DURATION_SECONDS - PARK_TIME_REMAINING_SECONDS` (30 - 3 = 27s after Play). It cancels pending shots, turns, waits, delayed servo commands and old following before parking from actual pose. It does not restart an existing park. Right-side early exits go above the hive before crossing left; left-side exits stay on the left. Three seconds is a configurable reserve, not a guarantee from every field position. Match duration and random pickup success need robot testing.
 

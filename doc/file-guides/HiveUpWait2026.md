@@ -10,7 +10,8 @@ Sources: `util/HiveUpWait2026.java` (pure clock/result policy) and `subsystems/H
 
 | Opmode / wait | Face | Clock reference | Search timeout / cutoff |
 | --- | --- | --- | --- |
-| Close Alone, final CLOSE check | NEAR | Arrival/check entry | `LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS=0.5` |
+| Close Alone, standard final CLOSE check | NEAR | Arrival/check entry | `LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS=0.5` |
+| Close Alone, Three Tip partner-pickup CLOSE check | NEAR | Arrival/check entry | `THREE_TIP_CLOSE_HIVE_MAX_WAIT_SECONDS=1.0` |
 | Far With Partner, CLOSE check | NEAR | Arrival/check entry | `CLOSE_HIVE_MAX_WAIT_SECONDS=0.5` |
 | Partner Shoots Once, CLOSE check before volley 3 | NEAR | Arrival/check entry | `CLOSE_HIVE_MAX_WAIT_SECONDS=0.5` |
 | Close With Partner, automatic help decision | NEAR | Play | `PARTNER_HELP_DEADLINE_SECONDS=23.0` in current source |

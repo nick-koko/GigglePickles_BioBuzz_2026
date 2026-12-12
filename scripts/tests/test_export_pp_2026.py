@@ -143,7 +143,7 @@ class PedroExportTest(unittest.TestCase):
         for v in variants:
             shots=[e for e in v.events if e.kind=='shoot']
             self.assertEqual(len(shots),4)
-            self.assertEqual([s.value for s in shots],[.5]*4)
+            self.assertEqual([s.value for s in shots],[.75]*4)
             self.assertEqual(v.events[0].kind,'shoot')
             pp=build_pp(source,v,robot_settings(),source.constants['FEED_SECONDS'])
             retry='GardenRetry' in v.labels

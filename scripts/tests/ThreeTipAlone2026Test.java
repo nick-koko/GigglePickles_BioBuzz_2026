@@ -101,8 +101,8 @@ public final class ThreeTipAlone2026Test {
             check("finite heading",Double.isFinite(p.getHeadingGoal(i/100.)));
         }
         near("Far flower uses FarWithPartner RPM",CloseShootingAloneWithTurret.THREE_TIP_SHOT_3_FAR_FLOWER_RPM,FarWithPartnerWithTurret.SHOT_2_FAR_RPM);
-        angle("partner turn complete",a.farPartnerPickup().getHeadingGoal(.5836),0);
-        angle("partner return initially holds 0",a.closeShootingFromPartnerPickup().getHeadingGoal(.1901),0);
+        angle("partner turn complete",a.farPartnerPickup().getHeadingGoal(.5836),Math.PI/2);
+        angle("partner return initially holds 90",a.closeShootingFromPartnerPickup().getHeadingGoal(.4498),Math.PI/2);
         check("same park destination",a.threeTipParking().endPose().distanceFrom(a.parking().endPose())<1e-7);
     }
     static void earlyFullAndSlowdown()throws Exception {

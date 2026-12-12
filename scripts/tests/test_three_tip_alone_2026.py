@@ -36,7 +36,7 @@ class ThreeTipAloneExportTest(unittest.TestCase):
                     expected += ["lastFarReturnPath" if far else "closeReturnPath"]
                 expected += ["parkingFromFarPath" if far else "parkingPath"]
             self.assertEqual([e.value for e in v.events if e.kind == "path"], expected)
-            self.assertEqual([e.value for e in v.events if e.kind == "shoot"], [.5] * (5 if three and not far else 4))
+            self.assertEqual([e.value for e in v.events if e.kind == "shoot"], [.75] * (5 if three and not far else 4))
             pp = build_pp(source, v, robot_settings(), source.constants["FEED_SECONDS"])
             self.assertEqual(pp["startPoint"]["headingDeg"], 270)
             self.assertEqual(pp["lines"][-1]["endPoint"], {"x": 13., "y": 95.3931})
@@ -50,14 +50,14 @@ class ThreeTipAloneExportTest(unittest.TestCase):
         expected = {
             "threeTipFlowerNearFromClose": [(42.92, 14.34), (48.1286, 20.3037), (36.8512, 49.0427), (13., 45.633)],
             "threeTipCloseShootingFromFlower": [(13., 45.633), (36.8512, 30.), (42.92, 14.34)],
-            "farPartnerPickup": [(46.22, 128.8), (36.9429, 105.9457), (34.7579, 135.92), (17.9992, 131.6677)],
-            "closeShootingFromPartnerPickup": [(17.9992, 131.6677), (45.3478, 133.6692), (17.2035, 44.4339), (42.92, 14.34)],
+            "farPartnerPickup": [(46.22, 128.8), (39.6611, 100.82), (13.7115, 89.1675), (12.5629, 115.3587)],
+            "closeShootingFromPartnerPickup": [(12.5629, 115.3587), (32.3783, 76.3547), (17.2035, 44.4339), (42.92, 14.34)],
             "threeTipParking": [(42.92, 14.34), (8.1788, 74.5683), (13., 95.3931)],
         }
         for name, points in expected.items():
             self.assertEqual([source.poses[p][:2] for p in source.paths[name].points], points, name)
-        for name, times in [("farPartnerPickup", [.1602, .3882, .5836, 1]),
-                            ("closeShootingFromPartnerPickup", [.1901, .5202, .7835, 1])]:
+        for name, times in [("farPartnerPickup", [1]),
+                            ("closeShootingFromPartnerPickup", [.4498, .64, 1])]:
             self.assertEqual([t for t, heading in source.paths[name].heading["segments"]], times)
 
 

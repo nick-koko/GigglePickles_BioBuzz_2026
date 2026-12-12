@@ -68,7 +68,7 @@ public class FastTippingWithPartnerTryFor4 extends NextFTCOpMode {
     public static double FAR_SHOT_3_RANDOM_FAR_RPM = 2844.0;
     public static double SHOOTER_SPINUP_SECONDS = 0.0;
     public static double TURRET_AIM_MAX_WAIT_SECONDS = 0.75;
-    public static double SHOT_DEPARTURE_SECONDS = 0.5;
+    public static double SHOT_DEPARTURE_SECONDS = 0.75;
     public static double CLOSE_HIVE_CHECK_SECONDS = 0.5;
     public static double HIVE_UP_SETTLE_SECONDS = 0.10;
     public static double FAR_OPENING_UP_MAX_SECONDS = 10.0;

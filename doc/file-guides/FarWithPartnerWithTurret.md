@@ -35,7 +35,7 @@ The CLOSE-flower return retains Close Alone's control/end and timing, with this 
 
 After the CLOSE shot, the garden approach uses the existing garden controls and endpoint `(7.5,6.33,270 degrees)` directly. Garden retry and looping departure retain their tuned geometry and timeouts. `collectUntilFull` interrupts the whole collection/wait/retry when four balls register. Garden departures and Far transit/parking routes reanchor to the actual pose without inserting a retreat segment.
 
-The Far-flower approach retains `.endAfter(2.5)` and its existing 0.2-second delay before lowering the flower mechanism. The CLOSE-flower approach still has a `// TODO: Add a timeout...` comment. All shots retain their current 0.5-second feed-start departure delays and the shared feed duration.
+The Far-flower approach retains `.endAfter(2.5)` and its existing 0.2-second delay before lowering the flower mechanism. The CLOSE-flower approach still has a `// TODO: Add a timeout...` comment. All shots retain their current 0.75-second feed-start departure delays and the shared feed duration.
 
 ## Garden obstruction recovery
 
@@ -76,3 +76,5 @@ Turret ready tolerance is an angle, not a fixed time: `TurretSubsystem2026.READY
 The garden-return pause is currently `settleBeforeShot(0.25)`; gate opening overlaps that pause. Its prior 0.75-second duration is not restored.
 
 All vision waits now use 100ms UP confirmation and same-streak bounded grace. The opening helper uses `waitForUpOrTimeoutWithUpGrace` with the original Play reference and selected timer fallback. The local CLOSE check uses `startSnapshotCheckWithUpGrace` with its 0.5-second search window. At most the remaining 100ms is granted to UP already confirmed by the deadline; lost/stale/wrong-face confirmation or a changed streak timestamp ends grace immediately. No-UP and timer-only waits keep their existing timeouts; global forced parking still takes priority.
+
+Shot-to-departure delay is now 0.75 seconds from actual feed start at every shot call site in this opmode, including fallback shots. Each call retains its explicit value for per-shot adjustment. Feeding continues for its separately configured duration. This change adds 0.25 seconds per departure compared with the previous 0.5-second setting.

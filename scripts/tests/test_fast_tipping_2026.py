@@ -30,7 +30,7 @@ class FastTippingExportTest(unittest.TestCase):
                 else:
                     expected+=['closeFallbackPath','closeParkingPath'];shots=3
             self.assertEqual([e.value for e in v.events if e.kind=='path'],expected)
-            self.assertEqual([e.value for e in v.events if e.kind=='shoot'],[.5]*shots)
+            self.assertEqual([e.value for e in v.events if e.kind=='shoot'],[.75]*shots)
             pp=build_pp(source,v,robot_settings(),source.constants['FEED_SECONDS'])
             self.assertEqual((pp['startPoint']['x'],pp['startPoint']['y'],pp['startPoint']['headingDeg']),
                              (62.5,132.,90.) if far else (54.178,8.75,270.))
