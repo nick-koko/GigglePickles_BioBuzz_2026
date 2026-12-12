@@ -32,6 +32,19 @@ public final class ShotTable2026Test {
         org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.ENABLED = false;
         calculate = Pickles2026Teleop.class.getDeclaredMethod("calculateShotSettings", Pose.class);
         calculate.setAccessible(true);
+        lowerLocalRpmTrial();
+        ShotTable.ENABLE_LOWER_LOCAL_RPM_TRIMS=false; // Isolate synthetic calibration fixtures.
+        upperCenterLocalAimTrial();
+        lowerRightLocalAimTrial();
+        lowerLocalAimTrial();
+        upperLocalAimTrial();
+        upperLocalRpmTrial();
+        ShotTable.ENABLE_UPPER_LOCAL_RPM_TRIM=false; // Isolate existing synthetic profile fixtures.
+        upperLeftLocalRpmTrial();
+        ShotTable.ENABLE_UPPER_LEFT_LOCAL_RPM_TRIM=false;
+        elapsedAimTrial();
+        ShotTable.TELEOP_MAP_AIM_X_OFFSET_INCHES=0; // Existing synthetic fixtures isolate map calibration.
+        ShotTable.ENABLE_ELAPSED_AIM_X_OFFSET=false;
         defaultsAndInterpolation();
         invalidCalibration();
         teleopRoutingAndMotion();
@@ -49,6 +62,176 @@ public final class ShotTable2026Test {
         Pickles2026Teleop.ENABLE_SHOOT_RPM_READY_GATE = rpmGate;
         rpmReadyGate();
         System.out.println("Passed " + checks + " unified shot-table and feed integration checks.");
+    }
+
+    private static void lowerLocalRpmTrial() throws Exception {
+        boolean side=ShotTable.ENABLE_SIDE_RPM_CURVES;ShotTable.ENABLE_SIDE_RPM_CURVES=true;
+        for(ShotTable.RpmPoint[] rows:new ShotTable.RpmPoint[][]{ShotTable.LOWER_RPM_POINTS,ShotTable.UPPER_RPM_POINTS}) {
+            double peak=Double.NEGATIVE_INFINITY;
+            for(ShotTable.RpmPoint row:rows) {
+                check("distance curve valleys no deeper than 10 RPM",row.flywheelRpm>=peak-10.000001);
+                peak=Math.max(peak,row.flywheelRpm);
+            }
+        }
+        for(double[] p:new double[][]{{62.665,8.035,10},{65.665,8.035,5},{68.665,8.035,0},
+                {92.9981,14.6821,50},{95.9981,14.6821,25},{98.9981,14.6821,0},
+                {62.665,135.965,0},{92.9981,129.3179,0}}) {
+            ShotTable.ENABLE_LOWER_LOCAL_RPM_TRIMS=false;Object before=shot(p[0],p[1]);
+            ShotTable.ENABLE_LOWER_LOCAL_RPM_TRIMS=true;Object after=shot(p[0],p[1]);
+            close("lower local RPM blends into actual TeleOp",value(before,"rpm")+p[2],value(after,"rpm"));
+            close("lower local automatic reference matches",value(before,"automaticMapRpm")+p[2],value(after,"automaticMapRpm"));
+            close("lower local RPM keeps aimX",value(before,"aimX"),value(after,"aimX"));
+            close("lower local RPM keeps aimY",value(before,"aimY"),value(after,"aimY"));
+        }
+        close("center net +40 from old 2992.317 map",3032.317337487,value(shot(62.665,8.035),"automaticMapRpm"));
+        close("right net +50 from old 3053.647 map",3103.647206010148,value(shot(92.9981,14.6821),"automaticMapRpm"));
+        ShotTable.ENABLE_SIDE_RPM_CURVES=side;
+    }
+
+    private static void upperCenterLocalAimTrial() throws Exception {
+        boolean saved=org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.UPPER_CENTER_LOCAL_AIM_ENABLED;
+        check("recent aim trial defaults rolled back",!saved);
+        org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.ENABLED=true;
+        for(double[] p:new double[][]{{61.8726,133.7787,.5},{64.8726,133.7787,.25},
+                {61.8726,130.7787,.25},{67.8726,133.7787,0},{61.8726,10.2213,0}}) {
+            org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.UPPER_CENTER_LOCAL_AIM_ENABLED=false;
+            Object before=shot(p[0],p[1]);
+            org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.UPPER_CENTER_LOCAL_AIM_ENABLED=true;
+            Object after=shot(p[0],p[1]);
+            close("upper center addition reaches TeleOp",value(before,"aimX")+p[2],value(after,"aimX"));
+            close("upper center reference matches",value(before,"automaticMapAimX")+p[2],value(after,"automaticMapAimX"));
+            close("upper center keeps RPM",value(before,"rpm"),value(after,"rpm"));
+            close("upper center keeps target Y",value(before,"aimY"),value(after,"aimY"));
+        }
+        org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.UPPER_CENTER_LOCAL_AIM_ENABLED=saved;
+        org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.ENABLED=false;
+    }
+
+    private static void lowerRightLocalAimTrial() throws Exception {
+        boolean saved=org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.LOWER_RIGHT_LOCAL_AIM_ENABLED;
+        check("recent aim trial defaults rolled back",!saved);
+        org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.ENABLED=true;
+        for(double[] p:new double[][]{{94.8,15.315,.5},{86.937,10.965,.5},
+                {97.8,15.315,.25},{83.937,10.965,.25},{100.8,15.315,0},
+                {80.937,10.965,0},{94.8,128.685,1},{86.937,133.035,1},{97.8,128.685,.5},{83.937,133.035,.5},{100.8,128.685,0},{94.8,72,0}}) {
+            org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.LOWER_RIGHT_LOCAL_AIM_ENABLED=false;
+            Object before=shot(p[0],p[1]);
+            org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.LOWER_RIGHT_LOCAL_AIM_ENABLED=true;
+            Object after=shot(p[0],p[1]);
+            close("lower-right addition reaches actual TeleOp",value(before,"aimX")+p[2],value(after,"aimX"));
+            close("lower-right reference matches",value(before,"automaticMapAimX")+p[2],value(after,"automaticMapAimX"));
+            close("lower-right keeps RPM",value(before,"rpm"),value(after,"rpm"));
+            close("lower-right keeps target Y",value(before,"aimY"),value(after,"aimY"));
+        }
+        org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.LOWER_RIGHT_LOCAL_AIM_ENABLED=saved;
+        org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.ENABLED=false;
+    }
+
+    private static void lowerLocalAimTrial() throws Exception {
+        org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.ENABLED=true;
+        for(double[] p:new double[][]{{14.96,5.4083,-1},{17.96,5.4083,-.5},{14.96,8.4083,-.5},
+                {20.96,5.4083,0},{21.5,5.4083,0},{14.96,138.5917,0}}) {
+            org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.LOWER_LOCAL_AIM_ENABLED=false;
+            Object before=shot(p[0],p[1]);
+            org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.LOWER_LOCAL_AIM_ENABLED=true;
+            Object after=shot(p[0],p[1]);
+            close("smooth lower aim addition",value(before,"aimX")+p[2],value(after,"aimX"));
+            close("lower aim reference updated",value(before,"automaticMapAimX")+p[2],value(after,"automaticMapAimX"));
+            close("lower aim keeps RPM",value(before,"rpm"),value(after,"rpm"));
+            close("lower aim keeps Y",value(before,"aimY"),value(after,"aimY"));
+        }
+        double oldX=ShotTable.TUNING_TARGET_X;ShotTable.TUNING_MODE=true;ShotTable.TUNING_TARGET_X=61;
+        close("manual aim bypasses local patch",61,value(shot(14.96,5.4083),"aimX"));
+        ShotTable.TUNING_MODE=false;ShotTable.TUNING_TARGET_X=oldX;ShotTable.resetTuningOverrides();
+        org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.ENABLED=false;
+    }
+
+    private static void upperLocalAimTrial() throws Exception {
+        org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.ENABLED=true;
+        for(double[] p:new double[][]{{26.612,135.3118,-1},{29.612,135.3118,-.5},{26.612,138.3118,-.5},
+                {32.612,135.3118,0},{33.5,135.3118,0},{26.612,8.6882,0}}) {
+            org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.UPPER_LOCAL_AIM_ENABLED=false;
+            Object before=shot(p[0],p[1]);
+            org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.UPPER_LOCAL_AIM_ENABLED=true;
+            Object after=shot(p[0],p[1]);
+            close("smooth upper aim addition",value(before,"aimX")+p[2],value(after,"aimX"));
+            close("upper aim reference updated",value(before,"automaticMapAimX")+p[2],value(after,"automaticMapAimX"));
+            close("upper aim keeps RPM",value(before,"rpm"),value(after,"rpm"));
+            close("upper aim keeps Y",value(before,"aimY"),value(after,"aimY"));
+        }
+        double oldX=ShotTable.TUNING_TARGET_X;ShotTable.TUNING_MODE=true;ShotTable.TUNING_TARGET_X=61;
+        close("manual aim bypasses upper patch",61,value(shot(26.612,135.3118),"aimX"));
+        ShotTable.TUNING_MODE=false;ShotTable.TUNING_TARGET_X=oldX;ShotTable.resetTuningOverrides();
+        org.firstinspires.ftc.teamcode.subsystems.shot.PositionAimTable2026.ENABLED=false;
+    }
+
+    private static void upperLeftLocalRpmTrial() throws Exception {
+        for(double[] p:new double[][]{{17.989,131.58,50},{20.989,131.58,25},{17.989,134.58,25},
+                {23.989,131.58,0},{24.5,131.58,0},{17.989,12.42,0},{37.5898,131.7383,0}}) {
+            ShotTable.ENABLE_UPPER_LEFT_LOCAL_RPM_TRIM=false;Object before=shot(p[0],p[1]);
+            ShotTable.ENABLE_UPPER_LEFT_LOCAL_RPM_TRIM=true;Object after=shot(p[0],p[1]);
+            close("smooth upper-left RPM addition",value(before,"rpm")+p[2],value(after,"rpm"));
+            close("upper-left RPM reference",value(before,"automaticMapRpm")+p[2],value(after,"automaticMapRpm"));
+            close("upper-left RPM keeps aimX",value(before,"aimX"),value(after,"aimX"));
+            close("upper-left RPM keeps aimY",value(before,"aimY"),value(after,"aimY"));
+        }
+        check("old negative pocket removed",ShotTable.lookupPositionRpmTrim(19.57851379875123,129.38525582861712)>0);
+        double oldRpm=ShotTable.TUNING_FLYWHEEL_RPM;
+        ShotTable.TUNING_MODE=true;ShotTable.TUNING_FLYWHEEL_RPM=3100;
+        close("manual ignores upper-left addition",3100,value(shot(17.989,131.58),"rpm"));
+        ShotTable.TUNING_MODE=false;ShotTable.TUNING_FLYWHEEL_RPM=oldRpm;ShotTable.resetTuningOverrides();
+    }
+
+    private static void upperLocalRpmTrial() throws Exception {
+        for(double[] p:new double[][]{{37.5898,131.7383,50},{40.5898,131.7383,25},
+                {37.5898,134.7383,25},{43.5898,131.7383,0},{44,131.7383,0},{37.5898,12.2617,0}}) {
+            ShotTable.ENABLE_UPPER_LOCAL_RPM_TRIM=false;Object before=shot(p[0],p[1]);
+            ShotTable.ENABLE_UPPER_LOCAL_RPM_TRIM=true;Object after=shot(p[0],p[1]);
+            close("smooth upper RPM addition",value(before,"rpm")+p[2],value(after,"rpm"));
+            close("upper RPM reference addition",value(before,"automaticMapRpm")+p[2],value(after,"automaticMapRpm"));
+            close("upper RPM keeps aimX",value(before,"aimX"),value(after,"aimX"));
+            close("upper RPM keeps aimY",value(before,"aimY"),value(after,"aimY"));
+        }
+        double oldRpm=ShotTable.TUNING_FLYWHEEL_RPM;
+        ShotTable.TUNING_MODE=true;ShotTable.TUNING_FLYWHEEL_RPM=3100;
+        close("manual RPM remains final",3100,value(shot(37.5898,131.7383),"rpm"));
+        ShotTable.TUNING_MODE=false;ShotTable.TUNING_FLYWHEEL_RPM=oldRpm;ShotTable.resetTuningOverrides();
+    }
+
+    private static void elapsedAimTrial() throws Exception {
+        Method timed=Pickles2026Teleop.class.getDeclaredMethod("calculateShotSettings",Pose.class,double.class);
+        timed.setAccessible(true);
+        for(double y:new double[]{10,134}) {
+            Pose pose=new Pose(60,y,0);
+            ShotTable.TELEOP_MAP_AIM_X_OFFSET_INCHES=0;
+            ShotTable.ENABLE_ELAPSED_AIM_X_OFFSET=false;
+            Object baseline=timed.invoke(null,pose,0.0);
+            ShotTable.TELEOP_MAP_AIM_X_OFFSET_INCHES=-.5;
+            ShotTable.ENABLE_ELAPSED_AIM_X_OFFSET=true;
+            for(double[] t:new double[][]{{-1,-.5},{0,-.5},{30,-2.375},{60,-4.25},{90,-6.125},{120,-8},{180,-8}}) {
+                Object shifted=timed.invoke(null,pose,t[0]);
+                close("elapsed aim ramp",value(baseline,"aimX")+t[1],value(shifted,"aimX"));
+                close("elapsed aim reference",value(baseline,"automaticMapAimX")+t[1],value(shifted,"automaticMapAimX"));
+                close("elapsed aim keeps RPM",value(baseline,"rpm"),value(shifted,"rpm"));
+                close("elapsed aim keeps Y",value(baseline,"aimY"),value(shifted,"aimY"));
+            }
+        }
+        double oldX=ShotTable.TUNING_TARGET_X;
+        ShotTable.TUNING_MODE=true;ShotTable.TUNING_TARGET_X=61;
+        close("manual aim remains final",61,value(timed.invoke(null,new Pose(60,10,0),120.0),"aimX"));
+        ShotTable.TUNING_MODE=false;ShotTable.TUNING_TARGET_X=oldX;ShotTable.resetTuningOverrides();
+        double ramp=ShotTable.ELAPSED_AIM_RAMP_SECONDS;
+        ShotTable.ELAPSED_AIM_RAMP_SECONDS=0;
+        try {ShotTable.validateConfiguration();throw new AssertionError("invalid elapsed ramp accepted");}
+        catch(IllegalArgumentException expected) {checks++;}
+        finally {ShotTable.ELAPSED_AIM_RAMP_SECONDS=ramp;}
+        Pickles2026Teleop teleop=new Pickles2026Teleop();
+        Method clock=Pickles2026Teleop.class.getDeclaredMethod("teleopAimElapsedSeconds");clock.setAccessible(true);
+        close("timer idle before Play",0,(Double)clock.invoke(teleop));
+        Field start=Pickles2026Teleop.class.getDeclaredField("teleopAimStartedNanos");start.setAccessible(true);
+        start.setLong(teleop,System.nanoTime()-60_000_000_000L);
+        check("timer uses elapsed Play time",(Double)clock.invoke(teleop)>=60);
+        start.setLong(teleop,0);close("timer reset",0,(Double)clock.invoke(teleop));
     }
 
     private static void defaultsAndInterpolation() {
@@ -539,11 +722,32 @@ public final class ShotTable2026Test {
         put(shooter,"lastTimestampNanos",1_110_000_000L);
         check("fresh stable RPM permits feed", (Boolean)gate.invoke(teleop,1_110_000_000L));
         put(shooter,"lastMeasuredFlywheelRpm",3110.0);put(shooter,"lastTimestampNanos",1_120_000_000L);
-        check("overspeed resets readiness", !(Boolean)gate.invoke(teleop,1_120_000_000L));
+        check("borderline encoder step retains qualified readiness", (Boolean)gate.invoke(teleop,1_120_000_000L));
+        put(shooter,"lastMeasuredFlywheelRpm",3151.0);put(shooter,"lastTimestampNanos",1_130_000_000L);
+        check("outside retention resets readiness", !(Boolean)gate.invoke(teleop,1_130_000_000L));
+        put(shooter,"lastMeasuredFlywheelRpm",3110.0);put(shooter,"lastTimestampNanos",1_140_000_000L);
+        check("retention cannot earn initial readiness", !(Boolean)gate.invoke(teleop,1_140_000_000L));
+        put(shooter,"lastMeasuredFlywheelRpm",3090.0);put(shooter,"lastTimestampNanos",1_150_000_000L);
+        check("tight band starts new qualification", !(Boolean)gate.invoke(teleop,1_150_000_000L));
+        put(shooter,"lastMeasuredFlywheelRpm",3136.0);put(shooter,"lastTimestampNanos",1_210_000_000L);
+        check("one quantized step cannot repeatedly restart dwell", (Boolean)gate.invoke(teleop,1_210_000_000L));
+        put(shooter,"lastMeasuredFlywheelRpm",3136.0);put(shooter,"lastTimestampNanos",1_400_000_000L);
+        check("sample gap cannot earn wider-band entry", !(Boolean)gate.invoke(teleop,1_400_000_000L));
+        put(shooter,"lastMeasuredFlywheelRpm",3000.0);put(shooter,"lastTimestampNanos",1_410_000_000L);
+        gate.invoke(teleop,1_410_000_000L);
+        shooter.spinUp(3140);put(shooter,"lastTimestampNanos",1_470_000_000L);
+        check("large target change requires tight-band reentry", !(Boolean)gate.invoke(teleop,1_470_000_000L));
+        shooter.spinUp(3000);put(shooter,"lastMeasuredFlywheelRpm",3000.0);
+        put(shooter,"lastTimestampNanos",1_480_000_000L);gate.invoke(teleop,1_480_000_000L);
+        put(shooter,"lastMeasuredFlywheelRpm",3136.0);
+        put(shooter,"lastTimestampNanos",1_540_000_000L);
+        Pickles2026Teleop.ENABLE_SHOOT_RPM_HYSTERESIS=false;
+        check("hysteresis rollback restores tight entry", !(Boolean)gate.invoke(teleop,1_540_000_000L));
+        Pickles2026Teleop.ENABLE_SHOOT_RPM_HYSTERESIS=true;
         put(shooter,"lastMeasuredFlywheelRpm",3000.0);
-        check("stale sample blocks", !(Boolean)gate.invoke(teleop,1_500_000_000L));
-        put(shooter,"lastMeasuredFlywheelRpm",Double.NaN);put(shooter,"lastTimestampNanos",1_510_000_000L);
-        check("invalid RPM blocks", !(Boolean)gate.invoke(teleop,1_510_000_000L));
+        check("stale sample blocks", !(Boolean)gate.invoke(teleop,1_900_000_000L));
+        put(shooter,"lastMeasuredFlywheelRpm",Double.NaN);put(shooter,"lastTimestampNanos",1_910_000_000L);
+        check("invalid RPM blocks", !(Boolean)gate.invoke(teleop,1_910_000_000L));
 
         ShotSequenceController2026 shots = (ShotSequenceController2026)get(teleop,"shotSequence");
         Method permission = Pickles2026Teleop.class.getDeclaredMethod("updateShotPermission",
@@ -551,6 +755,7 @@ public final class ShotTable2026Test {
         ShotFeedPowers feed = new ShotFeedPowers(.4,.5,.3);shots.reset();intake.stopAll();
         permission.invoke(teleop,true,true,false,feed);intake.periodic();
         check("held RT waits on bad RPM", !shots.isActive() && intake.isWaitingForShotPermission());
+        check("actual TeleOp wait requests overspeed rundown",(Boolean)get(shooter,"preShotRundownRequested"));
         long now = System.nanoTime();
         put(shooter,"lastMeasuredFlywheelRpm",3000.0);put(shooter,"lastTimestampNanos",now);
         put(teleop,"rpmReadySinceNanos",now-120_000_000L);put(teleop,"rpmReadyPreviousSampleNanos",now-60_000_000L);
@@ -559,7 +764,7 @@ public final class ShotTable2026Test {
         put(shooter,"lastMeasuredFlywheelRpm",3110.0);
         permission.invoke(teleop,true,true,false,feed);intake.periodic();
         check("preparation retains RPM within wider band",shots.isWaitingForGate());
-        put(shooter,"lastMeasuredFlywheelRpm",3130.0);
+        put(shooter,"lastMeasuredFlywheelRpm",3151.0);
         permission.invoke(teleop,true,true,false,feed);intake.periodic();
         check("preparation cancels outside wider band",!shots.isActive());
         check("preparation cancellation logs reason",get(teleop,"rpmGateReason").equals("PREPARATION_OUTSIDE_RPM_BAND"));
@@ -573,6 +778,8 @@ public final class ShotTable2026Test {
         put(intake,"shotGateCommandNanos",System.nanoTime()-200_000_000L);
         permission.invoke(teleop,true,true,false,feed);intake.periodic();
         check("ready initial feed commits", shots.getFeedStartNanos()!=0 && intake.isFeedingToShooter());
+        permission.invoke(teleop,true,true,false,feed);
+        check("committed feed withdraws pre-shot request",!(Boolean)get(shooter,"preShotRundownRequested"));
         Method updateHeld = Pickles2026Teleop.class.getDeclaredMethod("updateShooterForCurrentVolley",double.class);
         updateHeld.setAccessible(true);
         updateHeld.invoke(teleop,3300.0);

@@ -7,7 +7,7 @@ import org.firstinspires.ftc.teamcode.util.TurretController2026.State;
 public final class TurretController2026Test {
     private static int checks;
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         disabledAndFixed();
         calibrationAndPreload();
         startupAnalogValidation();
@@ -21,11 +21,68 @@ public final class TurretController2026Test {
         encoderFallback();
         benchCalibrationFallback();
         benchRebuildCalibration();
+        benchFullFeedback();
         cachedDiagnostics();
         integralCorrection();
         negativeAngleAssist();
         settledErrorAssist();
+        feedbackSmoothing();
         System.out.println("Passed " + checks + " turret controller checks.");
+    }
+
+    private static void feedbackSmoothing() {
+        Config c=new Config();c.outerKp=.43;c.feedbackSmoothingEnabled=true;
+        FakeHardware h=new FakeHardware(c);
+        TurretController2026 t=new TurretController2026(Mode.TRACKING,c,h,0);
+        t.start(0,false);for(int i=1;i<=21;i++)t.update(i*.1);
+        t.setTarget(20);t.update(2.15);
+        check("first feedback step is bounded",Math.abs(t.getAppliedFeedbackTrimDegrees())<=2.000001);
+        double previous=t.getAppliedFeedbackTrimDegrees();
+        h.angle=10;t.update(2.2);
+        check("velocity damping opposes positive motion",t.getFeedbackDampingDegrees()<0);
+        check("damping contribution is capped",Math.abs(t.getFeedbackDampingDegrees())<=2);
+        h.angle=24;t.update(2.25);
+        check("feedback reversal is smoothed",Math.abs(t.getAppliedFeedbackTrimDegrees()-previous)<=4.000001);
+        h.angle=20;for(int i=1;i<=100;i++)t.update(2.25+i*.05);
+        near("damping vanishes when stationary",0,t.getFeedbackDampingDegrees(),1e-8);
+        near("stationary correction retains only quantized position error",c.outerKp*(t.getTarget()-t.getMeasuredAngle()),t.getAppliedFeedbackTrimDegrees(),1e-8);
+        h.angle=17;for(int i=1;i<=30;i++)t.update(7.25+i*.05);
+        near("steady proportional accuracy is preserved",1.29,t.getAppliedFeedbackTrimDegrees(),.01);
+        c.feedbackSmoothingEnabled=false;h.angle=10;t.update(8.8);
+        near("rollback restores direct proportional correction",4.3,t.getAppliedFeedbackTrimDegrees(),.02);
+        close("rollback clears damping",0,t.getFeedbackDampingDegrees());
+        Config a=new Config();a.outerKp=.43;a.feedbackSmoothingEnabled=true;
+        FakeHardware ah=new FakeHardware(a);TurretController2026 at=calibrated(a,ah);
+        at.setTarget(20);at.update(2.15);
+        near("autonomous does not opt into new smoothing",8,at.getAppliedFeedbackTrimDegrees(),1e-8);
+        c.feedbackTrimRate=Double.NaN;
+        boolean rejected=false;try{c.validateFeedbackSmoothing();}catch(IllegalArgumentException expected){rejected=true;}
+        check("invalid smoothing config fails Init validation",rejected);
+    }
+
+    private static void benchFullFeedback() throws Exception {
+        java.lang.reflect.Method update = org.firstinspires.ftc.teamcode.pedroPathing.TurretBenchTeleOp2026.class
+                .getDeclaredMethod("updateBenchFeedback",TurretController2026.class,boolean.class,double.class,double.class,double.class);
+        update.setAccessible(true);
+        Config c=new Config();c.benchControlsEnabled=true;c.outerKp=.43;c.outerKi=.15;c.settledAssistEnabled=true;
+        FakeHardware h=new FakeHardware(c);
+        TurretController2026 t=new TurretController2026(Mode.TRACKING,c,h,0);
+        t.update(.01);check("bench feedback zero captured",t.captureBenchZero());t.startBench(.02);
+        check("servo-only bench cannot enable full feedback",!(Boolean)update.invoke(null,t,true,0.,0.,0.));
+        t.setBenchEncoderTrim(true);
+        check("stationary bench enables full feedback",(Boolean)update.invoke(null,t,true,0.,0.,0.));
+        h.angle=-3;
+        for(int i=1;i<=50;i++)t.update(.02+i*.02);
+        check("bench integral now accumulates",t.getIntegralTrimDegrees()>.1);
+        check("bench settled assist now contributes",t.getSettledAssistDegrees()>0);
+        for(double[] sample:new double[][]{{.11,0,0},{0,Double.NaN,0},{0,0,Double.NaN},{0,0,3.01}})
+            check("bench blocks moving or invalid context",!(Boolean)update.invoke(null,t,true,sample[0],sample[1],sample[2]));
+        check("field tracking bench excludes stationary trial",!(Boolean)update.invoke(null,t,false,0.,0.,0.));
+        for(int i=1;i<=5;i++)t.update(1.02+i*.1);
+        close("blocked bench clears integral",0,t.getIntegralTrimDegrees());
+        close("blocked bench clears settled assist",0,t.getSettledAssistDegrees());
+        t.setBenchEncoderTrim(false);
+        check("trim off blocks bench feedback",!(Boolean)update.invoke(null,t,true,0.,0.,0.));
     }
 
     private static void disabledAndFixed() {

@@ -43,6 +43,69 @@ public final class PositionAimTable2026 {
     public static final double LOWER_WALL_RIGHT_MIN_X = 77.45;
     public static final double LOWER_WALL_RIGHT_MAX_Y = 24.0;
     public static final double LOWER_WALL_RIGHT_FADE_INCHES = 6.0;
+    public static boolean LOWER_LOCAL_AIM_ENABLED = true;
+    public static double LOWER_LOCAL_AIM_ROBOT_X = 14.96;
+    public static double LOWER_LOCAL_AIM_ROBOT_Y = 5.4083;
+    public static double LOWER_LOCAL_AIM_RADIUS_INCHES = 6.0;
+    public static double LOWER_LOCAL_AIM_X_OFFSET = -1.0;
+    public static boolean UPPER_LOCAL_AIM_ENABLED = true;
+    public static double UPPER_LOCAL_AIM_ROBOT_X = 26.612;
+    public static double UPPER_LOCAL_AIM_ROBOT_Y = 135.3118;
+    public static double UPPER_LOCAL_AIM_RADIUS_INCHES = 6.0;
+    public static double UPPER_LOCAL_AIM_X_OFFSET = -1.0;
+    // Approved lower +0.5 X and upper +1 X patches; smooth six-inch fade.
+    public static boolean LOWER_RIGHT_LOCAL_AIM_ENABLED = false; // Rollback both recent mirrored patches.
+    public static boolean MIRROR_LOWER_RIGHT_LOCAL_AIM_TO_UPPER = true;
+    public static double LOWER_RIGHT_LOCAL_AIM_X1 = 94.8;
+    public static double LOWER_RIGHT_LOCAL_AIM_Y1 = 15.315;
+    public static double LOWER_RIGHT_LOCAL_AIM_X2 = 86.937;
+    public static double LOWER_RIGHT_LOCAL_AIM_Y2 = 10.965;
+    public static double LOWER_RIGHT_LOCAL_AIM_RADIUS_INCHES = 6.0;
+    public static double LOWER_RIGHT_LOCAL_AIM_X_OFFSET = 0.5;
+    public static double UPPER_RIGHT_LOCAL_AIM_X_OFFSET = 1.0;
+
+    public static double lowerRightLocalAimCorrection(double x,double y) {
+        if(!ENABLED || !LOWER_RIGHT_LOCAL_AIM_ENABLED || !Double.isFinite(x) || !Double.isFinite(y)
+                || x<0 || x>144 || y<0 || y>144)return 0;
+        double offset=y>72?UPPER_RIGHT_LOCAL_AIM_X_OFFSET:LOWER_RIGHT_LOCAL_AIM_X_OFFSET;
+        if(y>72) {
+            if(!MIRROR_LOWER_RIGHT_LOCAL_AIM_TO_UPPER)return 0;
+            y=FIELD_Y_SUM_INCHES-y;
+        }
+        double first=smoothUnit(1-Math.hypot(x-LOWER_RIGHT_LOCAL_AIM_X1,y-LOWER_RIGHT_LOCAL_AIM_Y1)
+                /LOWER_RIGHT_LOCAL_AIM_RADIUS_INCHES);
+        double second=smoothUnit(1-Math.hypot(x-LOWER_RIGHT_LOCAL_AIM_X2,y-LOWER_RIGHT_LOCAL_AIM_Y2)
+                /LOWER_RIGHT_LOCAL_AIM_RADIUS_INCHES);
+        return offset*(first+second);
+    }
+
+    public static boolean UPPER_CENTER_LOCAL_AIM_ENABLED = false; // Rollback the recent X61.8726 patch.
+    public static double UPPER_CENTER_LOCAL_AIM_ROBOT_X = 61.8726;
+    public static double UPPER_CENTER_LOCAL_AIM_ROBOT_Y = 133.7787;
+    public static double UPPER_CENTER_LOCAL_AIM_RADIUS_INCHES = 6.0;
+    public static double UPPER_CENTER_LOCAL_AIM_X_OFFSET = 0.5;
+
+    public static double upperCenterLocalAimCorrection(double x,double y) {
+        if(!ENABLED || !UPPER_CENTER_LOCAL_AIM_ENABLED || !Double.isFinite(x) || !Double.isFinite(y)
+                || x<0 || x>144 || y<=72 || y>144)return 0;
+        return UPPER_CENTER_LOCAL_AIM_X_OFFSET*smoothUnit(1-Math.hypot(
+                x-UPPER_CENTER_LOCAL_AIM_ROBOT_X,y-UPPER_CENTER_LOCAL_AIM_ROBOT_Y)
+                /UPPER_CENTER_LOCAL_AIM_RADIUS_INCHES);
+    }
+
+    public static double upperLocalAimCorrection(double x,double y) {
+        if(!ENABLED || !UPPER_LOCAL_AIM_ENABLED || !Double.isFinite(x) || !Double.isFinite(y)
+                || x<0 || x>144 || y<=72 || y>144)return 0;
+        double t=Math.max(0,Math.min(1,1-Math.hypot(x-UPPER_LOCAL_AIM_ROBOT_X,y-UPPER_LOCAL_AIM_ROBOT_Y)/UPPER_LOCAL_AIM_RADIUS_INCHES));
+        return UPPER_LOCAL_AIM_X_OFFSET*t*t*(3-2*t);
+    }
+
+    public static double lowerLocalAimCorrection(double x,double y) {
+        if(!ENABLED || !LOWER_LOCAL_AIM_ENABLED || !Double.isFinite(x) || !Double.isFinite(y)
+                || x<0 || x>144 || y<0 || y>=72)return 0;
+        double t=Math.max(0,Math.min(1,1-Math.hypot(x-LOWER_LOCAL_AIM_ROBOT_X,y-LOWER_LOCAL_AIM_ROBOT_Y)/LOWER_LOCAL_AIM_RADIUS_INCHES));
+        return LOWER_LOCAL_AIM_X_OFFSET*t*t*(3-2*t);
+    }
     public static double VISUAL_CORNER_INSET_INCHES = 1.0;
     public static double VISUAL_SIDE_TRANSITION_INCHES = 18.0;
     public static double VISUAL_INTERIOR_MIN_X = 52.0;
@@ -294,9 +357,17 @@ public final class PositionAimTable2026 {
         finalX+=lower;
         double fieldTrim=fieldAimTrimX(robotX,robotY);
         finalX+=fieldTrim;
+        double localTrim=lowerLocalAimCorrection(robotX,robotY);
+        finalX+=localTrim;
+        double upperLocalTrim=upperLocalAimCorrection(robotX,robotY);
+        finalX+=upperLocalTrim;
+        double upperCenterLocalTrim=upperCenterLocalAimCorrection(robotX,robotY);
+        finalX+=upperCenterLocalTrim;
+        double lowerRightLocalTrim=lowerRightLocalAimCorrection(robotX,robotY);
+        finalX+=lowerRightLocalTrim;
         return new ConstrainedTarget(finalX,base.targetY,
                 base.reason+(corner==0?"":" + CORNER_X")+(upper==0?"":" + UPPER_RIGHT_X")+(wall==0?"":" + UPPER_WALL_LEFT_X")
-                        +(cornerTrialWeight==0?"":" + UPPER_CORNER_TRIAL")+(lowerCornerWeight==0?"":" + LOWER_CORNER_TRIAL")+(lower==0?"":" + LOWER_WALL_RIGHT_X")+(fieldTrim==0?"":" + FIELD_AIM_TRIM"));
+                        +(cornerTrialWeight==0?"":" + UPPER_CORNER_TRIAL")+(lowerCornerWeight==0?"":" + LOWER_CORNER_TRIAL")+(lower==0?"":" + LOWER_WALL_RIGHT_X")+(fieldTrim==0?"":" + FIELD_AIM_TRIM")+(localTrim==0?"":" + LOWER_LOCAL_AIM")+(upperLocalTrim==0?"":" + UPPER_LOCAL_AIM")+(lowerRightLocalTrim==0?"":" + LOWER_RIGHT_LOCAL_AIM")+(upperCenterLocalTrim==0?"":" + UPPER_CENTER_LOCAL_AIM"));
     }
 
     /** Full correction in X0..24 / folded Y0..24; smooth fade to zero at30 inches. */
@@ -319,6 +390,32 @@ public final class PositionAimTable2026 {
     }
 
     private static void validateLocalAimExperiments() {
+        if(!Double.isFinite(UPPER_CENTER_LOCAL_AIM_ROBOT_X) || !Double.isFinite(UPPER_CENTER_LOCAL_AIM_ROBOT_Y)
+                || !Double.isFinite(UPPER_CENTER_LOCAL_AIM_RADIUS_INCHES) || !Double.isFinite(UPPER_CENTER_LOCAL_AIM_X_OFFSET)
+                || UPPER_CENTER_LOCAL_AIM_ROBOT_X<0 || UPPER_CENTER_LOCAL_AIM_ROBOT_X>144
+                || UPPER_CENTER_LOCAL_AIM_ROBOT_Y<=72 || UPPER_CENTER_LOCAL_AIM_ROBOT_Y>144
+                || UPPER_CENTER_LOCAL_AIM_RADIUS_INCHES<=0)
+            throw new IllegalArgumentException("Upper-center aim needs an upper-field center, finite offset and positive radius");
+        double[] lowerRight={LOWER_RIGHT_LOCAL_AIM_X1,LOWER_RIGHT_LOCAL_AIM_Y1,
+                LOWER_RIGHT_LOCAL_AIM_X2,LOWER_RIGHT_LOCAL_AIM_Y2,
+                LOWER_RIGHT_LOCAL_AIM_RADIUS_INCHES,LOWER_RIGHT_LOCAL_AIM_X_OFFSET,UPPER_RIGHT_LOCAL_AIM_X_OFFSET};
+        for(double v:lowerRight)if(!Double.isFinite(v))throw new IllegalArgumentException("Lower-right local aim settings must be finite");
+        if(LOWER_RIGHT_LOCAL_AIM_X1<0 || LOWER_RIGHT_LOCAL_AIM_X1>144
+                || LOWER_RIGHT_LOCAL_AIM_X2<0 || LOWER_RIGHT_LOCAL_AIM_X2>144
+                || LOWER_RIGHT_LOCAL_AIM_Y1<0 || LOWER_RIGHT_LOCAL_AIM_Y1>=72
+                || LOWER_RIGHT_LOCAL_AIM_Y2<0 || LOWER_RIGHT_LOCAL_AIM_Y2>=72
+                || LOWER_RIGHT_LOCAL_AIM_RADIUS_INCHES<=0)
+            throw new IllegalArgumentException("Lower-right aim needs lower-field centers and positive radius");
+        if(!Double.isFinite(UPPER_LOCAL_AIM_ROBOT_X) || !Double.isFinite(UPPER_LOCAL_AIM_ROBOT_Y)
+                || !Double.isFinite(UPPER_LOCAL_AIM_RADIUS_INCHES) || !Double.isFinite(UPPER_LOCAL_AIM_X_OFFSET)
+                || UPPER_LOCAL_AIM_ROBOT_X<0 || UPPER_LOCAL_AIM_ROBOT_X>144 || UPPER_LOCAL_AIM_ROBOT_Y<=72
+                || UPPER_LOCAL_AIM_ROBOT_Y>144 || UPPER_LOCAL_AIM_RADIUS_INCHES<=0)
+            throw new IllegalArgumentException("Upper local aim needs an upper-field center, finite offset and positive radius");
+        if(!Double.isFinite(LOWER_LOCAL_AIM_ROBOT_X) || !Double.isFinite(LOWER_LOCAL_AIM_ROBOT_Y)
+                || !Double.isFinite(LOWER_LOCAL_AIM_RADIUS_INCHES) || !Double.isFinite(LOWER_LOCAL_AIM_X_OFFSET)
+                || LOWER_LOCAL_AIM_ROBOT_X<0 || LOWER_LOCAL_AIM_ROBOT_X>144 || LOWER_LOCAL_AIM_ROBOT_Y<0
+                || LOWER_LOCAL_AIM_ROBOT_Y>=72 || LOWER_LOCAL_AIM_RADIUS_INCHES<=0)
+            throw new IllegalArgumentException("Lower local aim needs a lower-field center, finite offset and positive radius");
         validateFieldAimTrims();
         if(!Double.isFinite(LOWER_WALL_RIGHT_AIM_X_OFFSET))throw new IllegalArgumentException("Lower-wall aim offset must be finite");
         if(!Double.isFinite(LOWER_CORNER_TARGET_X)||LOWER_CORNER_TARGET_X<0||LOWER_CORNER_TARGET_X>FIELD_Y_SUM_INCHES)

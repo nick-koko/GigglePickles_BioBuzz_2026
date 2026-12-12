@@ -85,7 +85,8 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     public static double SHOOT_AIM_TOLERANCE_DEGREES = 8.0;
     public static boolean ENABLE_SHOOT_RPM_READY_GATE = true;
     public static double SHOOT_RPM_READY_TOLERANCE = 100.0;
-    public static double SHOOT_RPM_PREPARATION_TOLERANCE = 125.0;
+    public static double SHOOT_RPM_PREPARATION_TOLERANCE = 150.0;
+    public static boolean ENABLE_SHOOT_RPM_HYSTERESIS = true;
     public static double SHOOT_RPM_READY_HOLD_SECONDS = 0.05;
     public static boolean ENABLE_FIRST_BALL_SETTLE = true;
     public static double FIRST_BALL_SETTLE_ERROR_DEGREES = 3.0;
@@ -130,6 +131,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     public static double MAX_MOVING_RPM_COMPENSATION = 120.0;
 
     private Pose startingPose, resetPose;
+    private long teleopAimStartedNanos;
     private GlobalRobotData.AutonomousReference startingAutonomousReference;
     private String startingReferenceInput;
     private boolean selectAllianceSide;
@@ -148,6 +150,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     private final RobotLogging2026 logging = new RobotLogging2026();
     private ShotTuningRecorder2026 tuningRecorder;
     private long rpmReadySinceNanos, rpmReadyPreviousSampleNanos;
+    private double rpmReadyTarget = Double.NaN;
     private long firstBallSettleSinceNanos, firstBallAlignedSinceNanos;
     private int lastEntryEvidence=-1;
     private boolean lastEntryHistory;
@@ -174,6 +177,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
 
     @Override
     public void onInit() {
+        teleopAimStartedNanos=0;
         GlobalRobotData.shotSpotPoseHandoff = null;
         ShotTable.resetTuningOverrides();
         ShotTable.setTuningVolleyActive(false);
@@ -271,7 +275,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         }
         telemetry.addLine("GP1 D-pad: face absolute 0/90/180/-90 headings");
         telemetry.addLine("GP2 D-pad up/down: trim calculated shooter RPM");
-        telemetry.addLine("GP1/GP2: A intake/re-arm, hold B intake-only outtake, X stop");
+        telemetry.addLine("GP1/GP2: A intake/re-arm, hold B intake-only outtake, X stop; GP2 LT full-speed intake-only reverse");
         telemetry.addLine("Shooter runs throughout TeleOp; hold RT for shooting / reach assist");
         telemetry.addLine("GP2: LB toggles flower intake up/down");
         telemetry.addData("Starting pose source", startedFromAuton ? "AUTON" : "DEFAULT");
@@ -300,6 +304,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
 
     @Override
     public void onStartButtonPressed() {
+        teleopAimStartedNanos=System.nanoTime();
         logging.start(getClass().getSimpleName(), "TELEOP", shotSequence, true);
         tuningRecorder = ShotTuningRecorder2026.newSession(
                 new File(Environment.getExternalStorageDirectory(), "FIRST/shot_tuning2026"));
@@ -359,7 +364,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         double angularVelocityRadiansPerSecond =
                 PedroComponent.follower().getPoseTracker().getAngularVelocity();
         ShotTable.setTuningVolleyActive(shotSequence.isActive());
-        ShotSettings shot = calculateShotSettings(pose);
+        ShotSettings shot = calculateShotSettings(pose,teleopAimElapsedSeconds());
         double targetX = shot.aimX;
         double targetY = shot.aimY;
         double targetDx = targetX - TurretSubsystem2026.pivotFieldX(pose.getX(),pose.getHeading());
@@ -379,8 +384,9 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         boolean aimRequested = gamepad1.left_bumper || gamepad2.right_bumper;
         boolean trackingTurret = turret.usesTurretAim();
         boolean firingRequested = shotSequence.isTriggerPressed(gamepad1.right_trigger, gamepad2.right_trigger);
+        boolean fullSpeedIntakeReverse = shotSequence.isTriggerPressed(0,gamepad2.left_trigger);
         boolean chassisAimActive = chassisAimRequested(trackingTurret, aimRequested, firingRequested,
-                gamepad1.x || gamepad2.x, gamepad1.b || gamepad2.b || intake.isJamReversing());
+                gamepad1.x || gamepad2.x, fullSpeedIntakeReverse || gamepad1.b || gamepad2.b || intake.isJamReversing());
         if (trackingTurret) {
             //turret.aimAt(targetX, targetY, pose.getX(), pose.getY(), pose.getHeading());
             turret.aimAtPredictive(
@@ -448,8 +454,10 @@ public class Pickles2026Teleop extends NextFTCOpMode {
             }
         } */
 
-        telemetry.addData("Chassis aim assist", "%s / heading %.1f deg",
-                turnMode, Math.toDegrees(commandedHeadingRadians));
+        telemetry.addData("Chassis aim assist", "%s / %s", turnMode,
+                Double.isFinite(commandedHeadingRadians)
+                        ? String.format(Locale.US, "target %.1f deg", Math.toDegrees(commandedHeadingRadians))
+                        : chassisAimActive ? "TARGET UNAVAILABLE" : "MANUAL (no turn target)");
         automaticTurnWasActive = chassisAimActive;
         previousUsePedroAimPidf = USE_PEDRO_AIM_PIDF;
         // Smoothly changing table offsets must not re-prime Pedro's PIDF every loop.
@@ -472,7 +480,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         }
         intake.updateTeleopCollectionInputs(intakeStartPressed, gamepad2.a,
                 stopFeedWasPressed, gamepad1.b || gamepad2.b,
-                flower.getPosition() == FlowerIntakeSubsystem2026.Position.DOWN);
+                flower.getPosition() == FlowerIntakeSubsystem2026.Position.DOWN,fullSpeedIntakeReverse);
         double movingRpmCompensation =
                 calculateMovingRpmCompensation(
                         pose, shot,
@@ -884,6 +892,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         boolean gateDelayValid = Double.isFinite(SHOOT_GATE_OPEN_DELAY_SECONDS) && SHOOT_GATE_OPEN_DELAY_SECONDS >= 0;
         boolean canStart = startingConditionsMet && rpmReadyForShot && gateDelayValid && !interrupted;
         boolean feedingStarted = shotSequence.isActive() && shotSequence.getFeedStartNanos() != 0L;
+        ShooterSubsystem2026.INSTANCE.setPreShotRundownRequested(triggerHeld && !interrupted && !feedingStarted);
         boolean tracking=TurretSubsystem2026.MODE==org.firstinspires.ftc.teamcode.util.TurretController2026.Mode.TRACKING;
         boolean settled=firstBallSettlingAllowsFeed(System.nanoTime(),triggerHeld&&!interrupted&&!feedingStarted,
                 canStart,tracking&&ENABLE_FIRST_BALL_SETTLE&&!feedingStarted&&canStart&&triggerHeld?TurretSubsystem2026.INSTANCE.getAimErrorDegrees():0);
@@ -929,6 +938,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
 
     private void resetRpmReadiness() {
         rpmReadySinceNanos = rpmReadyPreviousSampleNanos = 0;
+        rpmReadyTarget = Double.NaN;
         rpmReadyForShot = false; rpmGateReason = "NOT_CHECKED";
     }
 
@@ -967,20 +977,31 @@ public class Pickles2026Teleop extends NextFTCOpMode {
             return rejectRpmReadiness("INVALID_RPM_READING");
         if (sample <= 0 || sample > nowNanos || (nowNanos - sample) / 1e9 > SHOOT_RPM_MAX_SAMPLE_AGE_SECONDS)
             return rejectRpmReadiness("STALE_RPM_SAMPLE");
+        if (rpmReadyPreviousSampleNanos > sample || (rpmReadyPreviousSampleNanos != 0
+                && (sample-rpmReadyPreviousSampleNanos)/1e9 > SHOOT_RPM_MAX_SAMPLE_AGE_SECONDS)
+                || (Double.isFinite(rpmReadyTarget)
+                && Math.abs(target-rpmReadyTarget) > SHOOT_RPM_READY_TOLERANCE)) {
+            resetRpmReadiness();
+        }
         // Entry must earn the tighter band first. Only an already-active preparation gets retention.
         if (shotSequence.isWaitingForGate()) {
-            if (Math.abs(target - measured) > SHOOT_RPM_PREPARATION_TOLERANCE)
+            if (Math.abs(target - measured) > SHOOT_RPM_PREPARATION_TOLERANCE
+                    || (rpmReadySinceNanos == 0 && Math.abs(target-measured) > SHOOT_RPM_READY_TOLERANCE))
                 return rejectRpmReadiness("PREPARATION_OUTSIDE_RPM_BAND");
+            rpmReadyPreviousSampleNanos = sample;
             rpmGateReason = "PREPARATION_RETAINED";
             return true;
         }
-        if (Math.abs(target - measured) > SHOOT_RPM_READY_TOLERANCE)
+        // First enter the tight band; retain qualification through one encoder-speed step.
+        double entryTolerance = ENABLE_SHOOT_RPM_HYSTERESIS && rpmReadySinceNanos != 0
+                ? SHOOT_RPM_PREPARATION_TOLERANCE : SHOOT_RPM_READY_TOLERANCE;
+        if (Math.abs(target - measured) > entryTolerance)
             return rejectRpmReadiness("ENTRY_OUTSIDE_RPM_BAND");
-        if (rpmReadyPreviousSampleNanos > sample || (rpmReadyPreviousSampleNanos != 0
-                && (sample - rpmReadyPreviousSampleNanos) / 1e9 > SHOOT_RPM_MAX_SAMPLE_AGE_SECONDS))
-            rpmReadySinceNanos = 0;
         rpmReadyPreviousSampleNanos = sample;
-        if (rpmReadySinceNanos == 0) rpmReadySinceNanos = sample;
+        if (rpmReadySinceNanos == 0) {
+            rpmReadySinceNanos = sample;
+            rpmReadyTarget = target;
+        }
         // Use controller sample time: repeated reads of a frozen sample cannot satisfy the hold.
         boolean ready = (sample - rpmReadySinceNanos) / 1e9 >= SHOOT_RPM_READY_HOLD_SECONDS;
         rpmGateReason = ready ? "ENTRY_READY" : "ENTRY_HOLD";
@@ -1039,6 +1060,14 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     }
 
     static ShotSettings calculateShotSettings(Pose pose) {
+        return calculateShotSettings(pose,0);
+    }
+
+    private double teleopAimElapsedSeconds() {
+        return teleopAimStartedNanos==0?0:Math.max(0,(System.nanoTime()-teleopAimStartedNanos)/1e9);
+    }
+
+    static ShotSettings calculateShotSettings(Pose pose,double elapsedSeconds) {
         ShotTable.validateConfiguration();
         // Choose aim points using independent robot-position thresholds.
         double nominalX = pose.getX() > SHOOT_TARGET_X_SPLIT
@@ -1085,6 +1114,7 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         ShotSettings automatic = new ShotSettings(nominalX, nominalY, distance, baseRpm,
                 Math.max(0, baseRpm + trim), table, source,
                 aimX, map, aimMap, feedPowers, trim, false, automaticMapRpm, automaticMapAimX, pose.getX(), pose.getY());
+        if(ShotTable.ENABLED) automatic=new ShotSettings(automatic,ShotTable.teleopAimXOffset(elapsedSeconds));
         if (!ShotTable.TUNING_MODE) { ShotTable.resetTuningOverrides(); return automatic; }
         IntakeWithSensorsSubsystem2026.ShotFeedPowers defaults=feedPowers;
         if(defaults==null) defaults=new IntakeWithSensorsSubsystem2026.ShotFeedPowers(
@@ -1100,6 +1130,8 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     }
 
     private void addShotSettingsTelemetry(ShotSettings shot) {
+        telemetry.addData("TeleOp elapsed / aim X offset", "%.1f s / %+.2f in",
+                teleopAimElapsedSeconds(),ShotTable.ENABLED?ShotTable.teleopAimXOffset(teleopAimElapsedSeconds()):0);
         telemetry.addData("Shot RPM source", shot.source);
         addPositionAimTelemetry(shot);
         telemetry.addData("Calculated RPM / trim", "%.0f / %+.0f", shot.baseRpm, shot.trimRpm);
@@ -1224,6 +1256,15 @@ public class Pickles2026Teleop extends NextFTCOpMode {
             this.automaticMapAimX = automaticMapAimX;
             this.trimRpm = trimRpm;
             this.tuning = tuning;
+        }
+
+        private ShotSettings(ShotSettings s,double aimOffset) {
+            nominalX=s.nominalX;nominalY=s.nominalY;distanceInches=s.distanceInches;
+            preferredAimX=s.preferredAimX;preferredAimY=s.preferredAimY;
+            aimX=s.aimX+aimOffset;aimY=s.aimY;baseRpm=s.baseRpm;rpm=s.rpm;
+            table=s.table;map=s.map;aimMap=s.aimMap;feedPowers=s.feedPowers;trimRpm=s.trimRpm;tuning=s.tuning;
+            automaticMapRpm=s.automaticMapRpm;automaticMapAimX=s.automaticMapAimX+aimOffset;
+            visualGoalRule=s.visualGoalRule;source=s.source+" + TELEOP AIM X OFFSET "+aimOffset;
         }
 
         private ShotSettings(ShotSettings automatic,double[] tuned) {

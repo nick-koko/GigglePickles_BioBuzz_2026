@@ -96,7 +96,8 @@ public final class RobotLogging2026 {
             + "turret_translation_lead_x_in,turret_translation_lead_y_in,turret_rotation_lead_deg,"
             + "turret_predictive_velocity_x_in_s,turret_predictive_velocity_y_in_s,turret_predictive_omega_deg_s,"
             + "turret_startup_analog_stable_s,turret_startup_analog_spread_deg,"
-            + "turret_handoff_pending,turret_handoff_check_error_deg").split(",");
+            + "turret_handoff_pending,turret_handoff_check_error_deg,"
+            + "shooter_pre_shot_rundown_power,turret_feedback_damping_deg").split(",");
     public static final String[] DETAIL_HEADER = concatenate(RobotLogFrame2026.HEADER, DETAIL_EXTRA_HEADER);
 
     private AsyncCsvWriter2026 writer;
@@ -507,7 +508,9 @@ public final class RobotLogging2026 {
                 t == null ? Double.NaN : t.getStartupAnalogStableSeconds(),
                 t == null ? Double.NaN : t.getStartupAnalogSpreadDegrees(),
                 t != null && t.isHandoffPending(),
-                t == null ? Double.NaN : t.getHandoffCheckErrorDegrees()};
+                t == null ? Double.NaN : t.getHandoffCheckErrorDegrees(),
+                s.getPreShotRundownPower(),
+                t == null ? Double.NaN : t.getFeedbackDampingDegrees()};
     }
 
     public void addTelemetry(Telemetry telemetry) {

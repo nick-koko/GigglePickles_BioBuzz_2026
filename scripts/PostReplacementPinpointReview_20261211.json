@@ -1,0 +1,50 @@
+{
+  "session": "20261211_221218_661_Pickles2026Teleop_f2f83fee",
+  "duration_s": 146.180200646,
+  "physical_endpoint": "User reports near autonomous start including heading, estimated by eye; no measured endpoint.",
+  "start": {
+    "robot_x_in": 54.17643389363928,
+    "robot_y_in": 8.749360812930611,
+    "robot_heading_deg": -90.01331454317052
+  },
+  "end": {
+    "robot_x_in": 43.15959780234991,
+    "robot_y_in": 10.314717931071604,
+    "robot_heading_deg": -96.4159748522755
+  },
+  "return_distance_inches": 11.127489401012733,
+  "turret_mean_abs_error": 2.0933074219825776,
+  "turret_p95_abs_error": 3.417439318889876,
+  "sequences": [
+    {
+      "id": 1,
+      "t_s": 119.58623372400001,
+      "x": 43.95785594549705,
+      "y": 10.52442055048905,
+      "heading": -95.58877747208442,
+      "mean_turret_error": -2.0626030948268177,
+      "max_abs_turret_error": 2.3958047406248966,
+      "mean_encoder_disagreement": 0.0691360913765072
+    },
+    {
+      "id": 2,
+      "t_s": 120.779750469,
+      "x": 43.95749069574311,
+      "y": 10.531117596964199,
+      "heading": -95.61675392692479,
+      "mean_turret_error": -1.400525978372578,
+      "max_abs_turret_error": 1.5492719670467636,
+      "mean_encoder_disagreement": 0.07019249231951916
+    },
+    {
+      "id": 3,
+      "t_s": 138.29049927,
+      "x": 43.156204824372544,
+      "y": 10.305909885196236,
+      "heading": -96.31718299612044,
+      "mean_turret_error": -2.893768908705003,
+      "max_abs_turret_error": 3.6108587524681184,
+      "mean_encoder_disagreement": 0.07325413270891733
+    }
+  ]
+}

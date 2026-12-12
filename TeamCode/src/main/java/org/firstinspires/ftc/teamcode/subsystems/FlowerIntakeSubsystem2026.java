@@ -20,8 +20,8 @@ public class FlowerIntakeSubsystem2026 implements Subsystem {
     public static final FlowerIntakeSubsystem2026 INSTANCE =
             new FlowerIntakeSubsystem2026();
 
-    public static double DOWN_POSITION = 0.26;
-    public static double UP_POSITION = 0.6;
+    public static double DOWN_POSITION = 0.6;
+    public static double UP_POSITION = 0.95;
 
     public enum Position {
         UNKNOWN,

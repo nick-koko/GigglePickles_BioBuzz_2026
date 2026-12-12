@@ -46,6 +46,11 @@ public final class TurretController2026 {
         public double rateLimit = 532.5;
         public double outerKp = 0.12;
         public double outerKi = 0.0;
+        public boolean feedbackSmoothingEnabled = false;
+        public double feedbackKd = 0.015;
+        public double feedbackDampingMax = 2.0;
+        public double feedbackVelocityFilterSeconds = 0.06;
+        public double feedbackTrimRate = 40.0;
         // TeleOp trial: extra feedback only in the negative-angle region with observed overshoot.
         public boolean negativeAngleAssistEnabled = false;
         public double negativeAngleAssistGain = 0.25;
@@ -82,7 +87,19 @@ public final class TurretController2026 {
                     + ":" + frontOffset + ":" + robotRelativeSign;
         }
 
+        public void validateFeedbackSmoothing() {
+            if (!feedbackSmoothingValid()) throw new IllegalArgumentException("Invalid turret feedback damping/smoothing settings");
+        }
+
+        private boolean feedbackSmoothingValid() {
+            return Double.isFinite(feedbackKd) && feedbackKd >= 0
+                    && Double.isFinite(feedbackDampingMax) && feedbackDampingMax >= 0
+                    && Double.isFinite(feedbackVelocityFilterSeconds) && feedbackVelocityFilterSeconds > 0
+                    && Double.isFinite(feedbackTrimRate) && feedbackTrimRate > 0;
+        }
+
         private boolean isValid() {
+            if (!feedbackSmoothingValid()) return false;
             double[] values = {settledAssistGain, settledAssistMax, settledAssistDeadband, settledAssistDisagreement, settledAssistDwellSeconds, negativeAngleAssistGain, negativeAngleAssistMax, encoderCpr, encoderRatio, quadSign, absoluteSign, absoluteMaxVoltage,
                     absoluteOffset, minAngle, maxAngle, servoCenter, servoTravel, minServo, maxServo,
                     servoZeroOffset, differential, frontOffset, robotRelativeSign, centerAngle,
@@ -145,6 +162,7 @@ public final class TurretController2026 {
     private double raw = Double.NaN, centerRawAverage = Double.NaN;
     private double rawVoltage = Double.NaN;
     private double appliedFeedbackTrim;
+    private double filteredFeedbackVelocity, feedbackDamping;
     private boolean angleAssistAllowed;
     private double settledAssist, settledCommonError = Double.NaN, settledAssistSince = Double.NaN;
     private String settledAssistState = "DISABLED";
@@ -517,9 +535,27 @@ public final class TurretController2026 {
                 integralTrim = candidate;
             else integralState = "PAUSED_OUTPUT_LIMIT";
         }
-        double requestedTrim = feedbackEnabled ? config.outerKp * feedbackError + integralTrim + angleAssist + settledAssist : 0;
+        boolean smoothing = feedbackEnabled && config.feedbackSmoothingEnabled && !autonomous
+                && config.feedbackSmoothingValid();
+        if (smoothing && dt > 0 && dt <= .15) {
+            double alpha = dt / (config.feedbackVelocityFilterSeconds + dt);
+            filteredFeedbackVelocity += alpha * (velocity - filteredFeedbackVelocity);
+            // Damping is for a settled bearing; do not resist an intentional tracking sweep.
+            feedbackDamping = assistTargetRate <= 3 && Math.abs(target-commanded) <= .1
+                    ? clip(-config.feedbackKd * filteredFeedbackVelocity,
+                        -config.feedbackDampingMax, config.feedbackDampingMax) : 0;
+        } else {
+            filteredFeedbackVelocity = feedbackDamping = 0;
+        }
+        double requestedTrim = feedbackEnabled ? config.outerKp * feedbackError + integralTrim
+                + angleAssist + settledAssist + feedbackDamping : 0;
         lastIntegralTrim = feedbackEnabled ? integralTrim : 0;
         double trim = clip(requestedTrim, -config.maxTrim, config.maxTrim);
+        if (smoothing) {
+            double trimStep = config.feedbackTrimRate * Math.max(0, Math.min(dt, .1));
+            trim = clip(trim, appliedFeedbackTrim-trimStep, appliedFeedbackTrim+trimStep);
+            trim = clip(trim, -config.maxTrim, config.maxTrim);
+        }
         double outputAngle = clip(commanded + trim, config.minAngle, config.maxAngle);
         appliedFeedbackTrim = outputAngle - commanded;
         feedbackTrimLimited = Math.abs(appliedFeedbackTrim - requestedTrim) > 1e-9;
@@ -529,6 +565,8 @@ public final class TurretController2026 {
                 && Math.abs(velocity) <= config.readySpeed ? readyLoops + 1 : 0;
         cacheSnapshot();
     }
+
+    public double getFeedbackDampingDegrees() { return feedbackDamping; }
 
     /** Bounded proportional help only in the direction independently supported by both encoders. */
     private void updateSettledAssist(double now, double dt, boolean feedbackEnabled, double targetRate) {

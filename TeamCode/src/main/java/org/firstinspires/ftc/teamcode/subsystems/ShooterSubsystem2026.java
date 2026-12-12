@@ -42,16 +42,21 @@ public class ShooterSubsystem2026 implements Subsystem {
     public static double RECOVERY_ASSIST_RISE_PER_SECOND = 4.0;
     public static double RECOVERY_ASSIST_FALL_PER_SECOND = 4.0;
     public static boolean ENABLE_FEEDING_LOAD_SUPPORT = true;
-    public static double FEEDING_LOAD_SUPPORT_POWER = 0.12; // Log27 follow-up trial: previously 0.09 (original 0.06).
+    public static double FEEDING_LOAD_SUPPORT_POWER = 0.09; // Second-ball rebound trial; previously 0.12.
     public static double FEEDING_LOAD_SUPPORT_TAPER_RPM = 50.0;
+    // Explicit TeleOp request only; reduce positive drive while waiting on overspeed.
+    public static boolean ENABLE_PRE_SHOT_RUNDOWN = true;
+    public static double PRE_SHOT_RUNDOWN_DEADBAND_RPM = 100.0;
+    public static double PRE_SHOT_RUNDOWN_POWER_PER_RPM = 0.001;
+    public static double PRE_SHOT_RUNDOWN_MAX_POWER = 0.15;
 
     public static double SLEW_PER_SECOND = 1.5;
-    // Fast cold starts; recover running RPM faster while retaining gentler power reduction.
+    // Fast cold starts, with independent running power rise and reduction rates.
     public static boolean ENABLE_ASYMMETRIC_SLEW = true;
     public static double RUNNING_SLEW_UP_PER_SECOND = 3.0;
     public static boolean ENABLE_FEEDING_FAST_SLEW = true;
     public static double FEEDING_SLEW_UP_PER_SECOND = 6.0;
-    public static double RUNNING_SLEW_DOWN_PER_SECOND = 3.0; // Previously 1.5; remove excess power faster after ball loading ends.
+    public static double RUNNING_SLEW_DOWN_PER_SECOND = 6.0; // Post-pod-fix recovery trial; previously 3.0.
     public static boolean ENABLE_STARTUP_PROFILE = true;
     public static double STARTUP_SLEW_UP_PER_SECOND = 6.0;
     public static double STARTUP_SLEW_DOWN_PER_SECOND = 6.0;
@@ -99,6 +104,8 @@ public class ShooterSubsystem2026 implements Subsystem {
     private double recoveryAssistPower, lastRecoveryAssistPower;
     private double lastFeedingLoadSupportPower;
     private boolean recoveryAssistAllowed;
+    private boolean preShotRundownRequested;
+    private double lastPreShotRundownPower;
 
     // Controller state and cached diagnostic/logging values.
     private long lastTimestampNanos;
@@ -276,6 +283,14 @@ public class ShooterSubsystem2026 implements Subsystem {
                 0.0,
                 1.0
         );
+        lastPreShotRundownPower = 0;
+        if (ENABLE_PRE_SHOT_RUNDOWN && preShotRundownRequested && !shotFeeding && !startup
+                && !Double.isFinite(minimumPowerOverride) && validPreShotRundownSettings()) {
+            lastPreShotRundownPower = Math.min(requestedOutput, Range.clip(
+                    (-error - PRE_SHOT_RUNDOWN_DEADBAND_RPM) * PRE_SHOT_RUNDOWN_POWER_PER_RPM,
+                    0, PRE_SHOT_RUNDOWN_MAX_POWER));
+            requestedOutput -= lastPreShotRundownPower;
+        }
         lastControllerOutputBeforeBoost = requestedOutput;
         // A same-loop comparison from the same previous actual output, not an
         // independent simulation of how RPM would have evolved without boost.
@@ -390,6 +405,9 @@ public class ShooterSubsystem2026 implements Subsystem {
     }
     public double getRecoveryAssistPower() { return lastRecoveryAssistPower; }
     public double getFeedingLoadSupportPower() { return lastFeedingLoadSupportPower; }
+    public void setPreShotRundownRequested(boolean requested) { preShotRundownRequested = requested; }
+    /** Requested positive-power reduction, before the existing final output slew. */
+    public double getPreShotRundownPower() { return lastPreShotRundownPower; }
     /** OpMode opt-in; autonomous and other fixtures retain their existing timed boost. */
     public void setRecoveryAssistAllowed(boolean allowed) {
         recoveryAssistAllowed = allowed;
@@ -412,6 +430,8 @@ public class ShooterSubsystem2026 implements Subsystem {
     }
 
     private void resetRuntimeState() {
+        preShotRundownRequested = false;
+        lastPreShotRundownPower = 0;
         recoveryAssistPower = lastRecoveryAssistPower = 0;
         lastFeedingLoadSupportPower = 0;
         recoveryAssistAllowed = false;
@@ -467,6 +487,7 @@ public class ShooterSubsystem2026 implements Subsystem {
     }
 
     public static void validateConfiguration() {
+        if (!validPreShotRundownSettings()) throw new IllegalArgumentException("Invalid pre-shot rundown settings");
         if (!validRecoveryAssistSettings()) throw new IllegalArgumentException("Invalid RPM recovery assist settings");
         double[] nonnegative = {SLEW_PER_SECOND, RUNNING_SLEW_UP_PER_SECOND, FEEDING_SLEW_UP_PER_SECOND, RUNNING_SLEW_DOWN_PER_SECOND,
                 STARTUP_SLEW_UP_PER_SECOND, STARTUP_SLEW_DOWN_PER_SECOND, STARTUP_ENTRY_MAX_RPM,
@@ -484,6 +505,13 @@ public class ShooterSubsystem2026 implements Subsystem {
                 || !Double.isFinite(FEEDING_VOLTAGE_COMP_FILTER_TAU_SEC) || FEEDING_VOLTAGE_COMP_FILTER_TAU_SEC < 0
                 || !Double.isFinite(VOLTAGE_COMP_MIN_VALID_V) || VOLTAGE_COMP_MIN_VALID_V <= 0)
             throw new IllegalArgumentException("Invalid shooter voltage compensation settings");
+    }
+
+    private static boolean validPreShotRundownSettings() {
+        return Double.isFinite(PRE_SHOT_RUNDOWN_DEADBAND_RPM) && PRE_SHOT_RUNDOWN_DEADBAND_RPM >= 0
+                && Double.isFinite(PRE_SHOT_RUNDOWN_POWER_PER_RPM) && PRE_SHOT_RUNDOWN_POWER_PER_RPM >= 0
+                && Double.isFinite(PRE_SHOT_RUNDOWN_MAX_POWER)
+                && PRE_SHOT_RUNDOWN_MAX_POWER >= 0 && PRE_SHOT_RUNDOWN_MAX_POWER <= 1;
     }
 
     private static boolean validRecoveryAssistSettings() {

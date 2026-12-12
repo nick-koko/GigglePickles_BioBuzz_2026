@@ -187,11 +187,22 @@ public final class ShotTable {
     // Applied only by mapped TeleOp volleys starting with exactly one tracked ball.
     public static boolean ENABLE_SINGLE_BALL_FEEDER_OVERRIDE = true;
     public static double SINGLE_BALL_FEEDER_POWER = 0.60;
-    public static double SINGLE_BALL_RPM_BONUS = 75.0;
+    public static double SINGLE_BALL_RPM_BONUS = 25.0;
 
     // Live stationary tuning overrides, not measured calibration rows. Panels edits are temporary;
     // copy successful results into AIM_POINTS/SHOTS in source to retain them after restart.
     public static boolean TUNING_MODE = false;
+    // Automatic TeleOp aim only, applied after final map constraints. Time starts at Play.
+    public static double TELEOP_MAP_AIM_X_OFFSET_INCHES = -0.5;
+    public static boolean ENABLE_ELAPSED_AIM_X_OFFSET = false;
+    public static double ELAPSED_AIM_X_OFFSET_INCHES = -7.5; // With constant -0.5: total -8.0 at two minutes.
+    public static double ELAPSED_AIM_RAMP_SECONDS = 120.0;
+
+    public static double teleopAimXOffset(double elapsedSeconds) {
+        requireFinite(elapsedSeconds,"elapsedSeconds");
+        return TELEOP_MAP_AIM_X_OFFSET_INCHES + (ENABLE_ELAPSED_AIM_X_OFFSET
+                ? ELAPSED_AIM_X_OFFSET_INCHES*Math.max(0,Math.min(1,elapsedSeconds/ELAPSED_AIM_RAMP_SECONDS)) : 0);
+    }
     public static boolean TUNING_FOLLOW_CALCULATED = true;
     // Increment to release all edited fields and resume following the automatic calculation.
     public static int TUNING_RESET_REQUEST_ID = 0;
@@ -206,6 +217,31 @@ public final class ShotTable {
     public static double TUNING_FEEDER_POWER = 0.30; // Keep log25 feed pace; prior trial 0.28 (original capture 0.66)
 
     public static boolean POSITION_RPM_TRIMS_ENABLED = true;
+    public static boolean ENABLE_UPPER_LOCAL_RPM_TRIM = true;
+    public static double UPPER_LOCAL_RPM_ROBOT_X = 37.5898;
+    public static double UPPER_LOCAL_RPM_ROBOT_Y = 131.7383;
+    public static double UPPER_LOCAL_RPM_RADIUS_INCHES = 6.0;
+    public static double UPPER_LOCAL_RPM_TRIM = 50.0;
+    public static boolean ENABLE_UPPER_LEFT_LOCAL_RPM_TRIM = true;
+    public static double UPPER_LEFT_LOCAL_RPM_ROBOT_X = 17.989;
+    public static double UPPER_LEFT_LOCAL_RPM_ROBOT_Y = 131.58;
+    public static double UPPER_LEFT_LOCAL_RPM_RADIUS_INCHES = 6.0;
+    public static double UPPER_LEFT_LOCAL_RPM_TRIM = 50.0;
+
+    public static double upperLeftLocalRpmCorrection(double x,double y) {
+        if(!ENABLED || !POSITION_RPM_TRIMS_ENABLED || !ENABLE_UPPER_LEFT_LOCAL_RPM_TRIM
+                || !Double.isFinite(x) || !Double.isFinite(y) || x<0 || x>144 || y<=72 || y>144)return 0;
+        double t=Math.max(0,Math.min(1,1-Math.hypot(x-UPPER_LEFT_LOCAL_RPM_ROBOT_X,y-UPPER_LEFT_LOCAL_RPM_ROBOT_Y)/UPPER_LEFT_LOCAL_RPM_RADIUS_INCHES));
+        return UPPER_LEFT_LOCAL_RPM_TRIM*t*t*(3-2*t);
+    }
+
+    /** Add to the existing profile without diluting it against older nearby samples. */
+    public static double upperLocalRpmCorrection(double x,double y) {
+        if(!ENABLED || !POSITION_RPM_TRIMS_ENABLED || !ENABLE_UPPER_LOCAL_RPM_TRIM
+                || !Double.isFinite(x) || !Double.isFinite(y) || x<0 || x>144 || y<=72 || y>144)return 0;
+        double t=Math.max(0,Math.min(1,1-Math.hypot(x-UPPER_LOCAL_RPM_ROBOT_X,y-UPPER_LOCAL_RPM_ROBOT_Y)/UPPER_LOCAL_RPM_RADIUS_INCHES));
+        return UPPER_LOCAL_RPM_TRIM*t*t*(3-2*t);
+    }
     public static final class PositionRpmTrim {
         public final double robotX, robotY, deltaRpm, radius, confidence;
         public PositionRpmTrim(double x,double y,double rpm,double radius) {
@@ -220,7 +256,7 @@ public final class ShotTable {
             new PositionRpmTrim(86.23393862266241, 18.884743517778052, 50.0, 2.0, 4.0), // log34 note19 seq22; side-specific RPM trial
             new PositionRpmTrim(101.95402851254921, 18.892411359651824, 50.0, 2.0, 4.0), // log34 note20 seq23; side-specific RPM trial
             new PositionRpmTrim(39.142809289646905, 130.41644239050197, 20.0, 2.0, 4.0), // log35 note2 seq2; side-specific RPM trial
-            new PositionRpmTrim(19.57851379875123, 129.38525582861712, -50.0, 2.0, 4.0), // log35 note4 seq4; side-specific RPM trial
+            // Retired log35 note4: -50 RPM at (19.5785,129.3853), superseded by the new smooth upper-left trial.
             new PositionRpmTrim(82.65580785556104, 131.33489173228347, 50.0, 2.0, 4.0), // log35 note8 seq8; side-specific RPM trial
             new PositionRpmTrim(47.083168330155026, 125.09175458292323, 33.0, 2.0, 4.0), // log35 note12 seq12; side-specific RPM trial
 
@@ -259,6 +295,9 @@ public final class ShotTable {
         return points;
     }
     public static double lookupPositionRpmTrim(double x,double y) {
+        return lookupRecordedPositionRpmTrim(x,y)+upperLocalRpmCorrection(x,y)+upperLeftLocalRpmCorrection(x,y);
+    }
+    private static double lookupRecordedPositionRpmTrim(double x,double y) {
         if(!ENABLED||!Double.isFinite(x)||!Double.isFinite(y))return 0;
         PositionRpmTrim[] points=validatedPositionRpmTrims();
         double nearest=Double.POSITIVE_INFINITY;
@@ -331,6 +370,7 @@ public final class ShotTable {
         }
     }
     // Base RPM before existing distance bonuses. Independent arrays: edit only the intended side.
+    // Dec 11: raised the old valleys to at most 10 RPM below their preceding peaks.
     public static RpmPoint[] UPPER_RPM_POINTS = {
             new RpmPoint(37.75186387968104, 2981.0398475),
             new RpmPoint(40.346625853089925, 2981.0398475),
@@ -346,11 +386,11 @@ public final class ShotTable {
             new RpmPoint(48.02865626370331, 2992.317337487),
             new RpmPoint(49.62059619635244, 3025.3173374870003),
             new RpmPoint(49.931285130855386, 3032.3173374870003),
-            new RpmPoint(50.552995801008954, 2992.317337487),
-            new RpmPoint(51.18343750499955, 2992.317337487),
-            new RpmPoint(51.691254877589685, 2992.317337487),
-            new RpmPoint(52.224351785328466, 2992.317337487),
-            new RpmPoint(52.736741126624636, 3004.908716688),
+            new RpmPoint(50.552995801008954, 3022.3173374870003),
+            new RpmPoint(51.18343750499955, 3022.3173374870003),
+            new RpmPoint(51.691254877589685, 3022.3173374870003),
+            new RpmPoint(52.224351785328466, 3022.3173374870003),
+            new RpmPoint(52.736741126624636, 3022.3173374870003),
             new RpmPoint(54.021508145398236, 3043.4517272513217),
             new RpmPoint(55.37244662769458, 3052.3583009874696),
             new RpmPoint(55.97898837488546, 3061.841284205),
@@ -361,7 +401,7 @@ public final class ShotTable {
             new RpmPoint(58.82646401936381, 3125.458924268),
             new RpmPoint(59.573881547258445, 3133.990287598),
             new RpmPoint(60.77092196880092, 3133.990287598),
-            new RpmPoint(61.21779196385311, 3105.0),
+            new RpmPoint(61.21779196385311, 3123.990287598),
             new RpmPoint(62.68888795182706, 3133.990287598),
             new RpmPoint(63.71856736787512, 3133.990287598),
             new RpmPoint(64.58204863236064, 3133.990287598),
@@ -396,11 +436,11 @@ public final class ShotTable {
             new RpmPoint(48.02865626370331, 2992.317337487), // previous base 2992.317337487
             new RpmPoint(49.62059619635244, 3025.3173374870003), // previous base 3025.3173374870003
             new RpmPoint(49.931285130855386, 3032.3173374870003), // previous base 3032.3173374870003
-            new RpmPoint(50.552995801008954, 2992.317337487), // previous base 2992.317337487
-            new RpmPoint(51.18343750499955, 2992.317337487), // previous base 2992.317337487
-            new RpmPoint(51.691254877589685, 2992.317337487), // previous base 2992.317337487
-            new RpmPoint(52.224351785328466, 2992.317337487), // previous base 2992.317337487
-            new RpmPoint(52.736741126624636, 3004.908716688), // previous base 3004.908716688
+            new RpmPoint(50.552995801008954, 3022.3173374870003), // previous base 2992.317337487
+            new RpmPoint(51.18343750499955, 3022.3173374870003), // previous base 2992.317337487
+            new RpmPoint(51.691254877589685, 3022.3173374870003), // previous base 2992.317337487
+            new RpmPoint(52.224351785328466, 3022.3173374870003), // previous base 2992.317337487
+            new RpmPoint(52.736741126624636, 3022.3173374870003), // previous base 3004.908716688
             new RpmPoint(54.021508145398236, 3043.4517272513217), // previous base 3043.4517272513217
             new RpmPoint(55.0, 3049.902805496141), // previous base 3049.902805496141
             new RpmPoint(55.37244662769458, 3048.633834710524), // previous base 3052.3583009874696
@@ -413,8 +453,8 @@ public final class ShotTable {
             new RpmPoint(58.82646401936381, 3105.458924268), // previous base 3125.458924268
             new RpmPoint(59.573881547258445, 3113.990287598), // previous base 3133.990287598
             new RpmPoint(60.77092196880092, 3113.990287598), // previous base 3133.990287598
-            new RpmPoint(61.0, 3099.1290570826923), // previous base 3119.1290570826923
-            new RpmPoint(61.21779196385311, 3087.177919638531), // previous base 3105.0
+            new RpmPoint(61.0, 3103.990287598), // previous base 3119.1290570826923
+            new RpmPoint(61.21779196385311, 3103.990287598), // previous base 3105.0
             new RpmPoint(62.68888795182706, 3130.8791671162708), // previous base 3133.990287598
             new RpmPoint(63.0, 3133.990287598), // previous base 3133.990287598
             new RpmPoint(63.71856736787512, 3133.990287598), // previous base 3133.990287598
@@ -593,6 +633,33 @@ public final class ShotTable {
 
     /** Validate selected settings at Init; lookups also validate edits made during a run. */
     public static void validateConfiguration() {
+        double[] lowerLocal={LOWER_CENTER_LOCAL_RPM_X,LOWER_CENTER_LOCAL_RPM_Y,LOWER_CENTER_LOCAL_RPM_TRIM,
+                LOWER_RIGHT_LOCAL_RPM_X,LOWER_RIGHT_LOCAL_RPM_Y,LOWER_RIGHT_LOCAL_RPM_TRIM,LOWER_LOCAL_RPM_RADIUS_INCHES};
+        for(double v:lowerLocal)requireFinite(v,"lower local RPM setting");
+        if(LOWER_CENTER_LOCAL_RPM_X<0 || LOWER_CENTER_LOCAL_RPM_X>144
+                || LOWER_RIGHT_LOCAL_RPM_X<0 || LOWER_RIGHT_LOCAL_RPM_X>144
+                || LOWER_CENTER_LOCAL_RPM_Y<0 || LOWER_CENTER_LOCAL_RPM_Y>=72
+                || LOWER_RIGHT_LOCAL_RPM_Y<0 || LOWER_RIGHT_LOCAL_RPM_Y>=72
+                || LOWER_LOCAL_RPM_RADIUS_INCHES<=0)
+            throw new IllegalArgumentException("Lower RPM trims need lower-field centers and positive radius");
+        requireFinite(UPPER_LEFT_LOCAL_RPM_ROBOT_X,"UPPER_LEFT_LOCAL_RPM_ROBOT_X");
+        requireFinite(UPPER_LEFT_LOCAL_RPM_ROBOT_Y,"UPPER_LEFT_LOCAL_RPM_ROBOT_Y");
+        requireFinite(UPPER_LEFT_LOCAL_RPM_RADIUS_INCHES,"UPPER_LEFT_LOCAL_RPM_RADIUS_INCHES");
+        requireFinite(UPPER_LEFT_LOCAL_RPM_TRIM,"UPPER_LEFT_LOCAL_RPM_TRIM");
+        if(UPPER_LEFT_LOCAL_RPM_ROBOT_X<0 || UPPER_LEFT_LOCAL_RPM_ROBOT_X>144 || UPPER_LEFT_LOCAL_RPM_ROBOT_Y<=72
+                || UPPER_LEFT_LOCAL_RPM_ROBOT_Y>144 || UPPER_LEFT_LOCAL_RPM_RADIUS_INCHES<=0)
+            throw new IllegalArgumentException("Upper-left local RPM trim needs an upper-field center and positive radius");
+        requireFinite(UPPER_LOCAL_RPM_ROBOT_X,"UPPER_LOCAL_RPM_ROBOT_X");
+        requireFinite(UPPER_LOCAL_RPM_ROBOT_Y,"UPPER_LOCAL_RPM_ROBOT_Y");
+        requireFinite(UPPER_LOCAL_RPM_RADIUS_INCHES,"UPPER_LOCAL_RPM_RADIUS_INCHES");
+        requireFinite(UPPER_LOCAL_RPM_TRIM,"UPPER_LOCAL_RPM_TRIM");
+        if(UPPER_LOCAL_RPM_ROBOT_X<0 || UPPER_LOCAL_RPM_ROBOT_X>144 || UPPER_LOCAL_RPM_ROBOT_Y<=72
+                || UPPER_LOCAL_RPM_ROBOT_Y>144 || UPPER_LOCAL_RPM_RADIUS_INCHES<=0)
+            throw new IllegalArgumentException("Upper local RPM trim needs an upper-field center and positive radius");
+        requireFinite(TELEOP_MAP_AIM_X_OFFSET_INCHES,"TELEOP_MAP_AIM_X_OFFSET_INCHES");
+        requireFinite(ELAPSED_AIM_X_OFFSET_INCHES,"ELAPSED_AIM_X_OFFSET_INCHES");
+        requireFinite(ELAPSED_AIM_RAMP_SECONDS,"ELAPSED_AIM_RAMP_SECONDS");
+        if(ELAPSED_AIM_RAMP_SECONDS<=0)throw new IllegalArgumentException("ELAPSED_AIM_RAMP_SECONDS must be positive");
         requireFinite(SINGLE_BALL_RPM_BONUS,"SINGLE_BALL_RPM_BONUS");
         if(SINGLE_BALL_RPM_BONUS<0) throw new IllegalArgumentException("SINGLE_BALL_RPM_BONUS must be nonnegative");
         if (ENABLED) {

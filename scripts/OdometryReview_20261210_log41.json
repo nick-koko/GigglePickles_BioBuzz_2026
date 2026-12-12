@@ -1,0 +1,99 @@
+{
+  "source": "/Users/iansiple/Downloads/shot_detail (41).csv",
+  "session": "20261210_211013_002_Pickles2026Teleop_06d1fa5b",
+  "duration_s": 54.70213783,
+  "user_notes": "Approximately24-inch motions; tape-measured marks, stops varied on either side. User prioritizes X drift. Physical endpoint coordinates not measured exactly.",
+  "poses": [
+    {
+      "label": "Start",
+      "start_s": 0.15,
+      "end_s": 0.5,
+      "robot_x_in": 54.17741910679134,
+      "robot_y_in": 8.750305776520978,
+      "robot_heading_deg": -90.03425590316579
+    },
+    {
+      "label": "First outbound",
+      "start_s": 5,
+      "end_s": 9,
+      "robot_x_in": 55.00284510334646,
+      "robot_y_in": 30.95698559378076,
+      "robot_heading_deg": -90.76219014414906
+    },
+    {
+      "label": "First return",
+      "start_s": 12,
+      "end_s": 14,
+      "robot_x_in": 54.65859240434301,
+      "robot_y_in": 8.860129408949003,
+      "robot_heading_deg": -88.53917530517418
+    },
+    {
+      "label": "Second outbound",
+      "start_s": 17,
+      "end_s": 19,
+      "robot_x_in": 55.39465235912894,
+      "robot_y_in": 30.87090319535864,
+      "robot_heading_deg": -87.77215189157093
+    },
+    {
+      "label": "Second return",
+      "start_s": 22,
+      "end_s": 23.5,
+      "robot_x_in": 56.49428960845226,
+      "robot_y_in": 8.569185752568282,
+      "robot_heading_deg": -88.63249617980406
+    },
+    {
+      "label": "First lateral outbound",
+      "start_s": 28,
+      "end_s": 30,
+      "robot_x_in": 30.107157549520178,
+      "robot_y_in": 8.196106557770976,
+      "robot_heading_deg": -87.67866709240096
+    },
+    {
+      "label": "First lateral return",
+      "start_s": 35,
+      "end_s": 40,
+      "robot_x_in": 52.56719874584769,
+      "robot_y_in": 8.80745955339567,
+      "robot_heading_deg": -88.32480640297874
+    },
+    {
+      "label": "Second lateral start",
+      "start_s": 45.1,
+      "end_s": 45.6,
+      "robot_x_in": 55.43615626537893,
+      "robot_y_in": 8.91393195925735,
+      "robot_heading_deg": -89.09418623184567
+    },
+    {
+      "label": "Second lateral outbound",
+      "start_s": 47.7,
+      "end_s": 48.05,
+      "robot_x_in": 28.747935858298476,
+      "robot_y_in": 8.368140693724627,
+      "robot_heading_deg": -87.13343016643176
+    },
+    {
+      "label": "Final lateral return",
+      "start_s": 52.4,
+      "end_s": 54.2,
+      "robot_x_in": 55.82572636641856,
+      "robot_y_in": 9.175404225747418,
+      "robot_heading_deg": -88.65368001151487
+    }
+  ],
+  "forward_back_x_delta": 2.3168705016609223,
+  "first_lateral_return_x_delta": -3.9270908626045724,
+  "second_lateral_return_x_delta": 0.38957010103962375,
+  "rest_x_span": 0.012855830155018566,
+  "notes": [
+    "No code changes.",
+    "X changes during movement, not a substantial at-rest creep.",
+    "No independent physical sideways-motion measurement; logged X delta cannot alone prove localization drift.",
+    "First four dominant-axis legs ~22\u201322.4in, but stop uncertainty does not support encoder scale calibration.",
+    "Elapsed-time aim correction was active in this run: CONFIG true and final source offset-3.9185. This does not alter odometry. Latest source flag is checked separately."
+  ]
+}

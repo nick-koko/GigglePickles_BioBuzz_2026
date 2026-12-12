@@ -271,6 +271,16 @@ public final class IntakeCounting2026Test {
         check("reverse closes gate",gate==IntakeWithSensorsSubsystem2026.GATE_CLOSED_POSITION);
         intake.updateTeleopCollectionInputs(false,true,false,false,false);sample(1.4,15);
         check("B release returns to intake-only override",commands[0]>0 && commands[1]==0);
+        intake.updateTeleopCollectionInputs(false,true,false,false,false,true);sample(1.5,15);
+        check("GP2 LT requests full intake-only reverse",commands[0]==-1 && commands[1]==0 && commands[2]==0);
+        check("full intake reverse logged as power",intake.getAppliedControlMode().equals("POWER") && intake.getAppliedIntakePower()==-1);
+        check("full intake reverse blocks feeding and closes gate",intake.isJamReversing() && gate==IntakeWithSensorsSubsystem2026.GATE_CLOSED_POSITION);
+        intake.updateTeleopCollectionInputs(false,true,false,true,false,false);sample(1.6,15);
+        check("B retains RPM reverse after LT release",commands[0]<-1 && commands[1]==0 && commands[2]==0 && intake.getAppliedControlMode().equals("VELOCITY"));
+        intake.updateTeleopCollectionInputs(false,true,true,false,false,true);sample(1.7,15);
+        check("X overrides full intake-only reverse",commands[0]==0 && commands[1]==0 && commands[2]==0);
+        intake.updateTeleopCollectionInputs(true,true,false,false,false,false);sample(1.8,15);
+        check("LT release restores normal collection control",commands[0]>0 && commands[1]==0 && commands[2]==0);
         reset(15,0);intake.runOnlyIntakeForward();sample(0,15);sample(1,15);
         check("diagnostic motion does not count balls",intake.getBallCount()==0);
     }

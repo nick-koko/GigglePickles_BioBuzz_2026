@@ -1,0 +1,111 @@
+[
+  {
+    "label": "Side-to-side, mostly robot heading -90",
+    "session": "20261210_225349_028_Pickles2026Teleop_9b7c82c6",
+    "sources": [
+      "/Users/iansiple/Downloads/match (9).csv",
+      "/Users/iansiple/Downloads/shot_detail (46).csv"
+    ],
+    "duration_s": 187.195550059,
+    "start": {
+      "robot_x_in": 54.178332231176185,
+      "robot_y_in": 8.750136968657726,
+      "robot_heading_deg": -89.99709967408091
+    },
+    "stable_end": {
+      "robot_x_in": 54.89679291492372,
+      "robot_y_in": 27.903502456785187,
+      "robot_heading_deg": -80.91643147444066,
+      "turret_feedback_error_deg": 0.8072581004727226,
+      "turret_encoder_signed_disagreement_deg": -0.2265024961597343,
+      "turret_integral_trim_deg": 0.038057952621240135,
+      "target_x_in": 59.49305970513746,
+      "target_y_in": 58.5
+    },
+    "reported_delta": {
+      "robot_x_in": 0.7184606837475371,
+      "robot_y_in": 19.153365488127463,
+      "robot_heading_deg": 9.080668199640257
+    },
+    "estimated_x_error_if_actual_delta_positive5": -4.281539316252463,
+    "feeds": [
+      {
+        "sequence_id": 1,
+        "time_s": 52.458201855,
+        "mean_tracking_error_deg": 0.9173191781733357,
+        "x": 59.68645711583416,
+        "y": 14.797100157249632,
+        "heading": -95.75189604984267
+      },
+      {
+        "sequence_id": 2,
+        "time_s": 182.92970733899998,
+        "mean_tracking_error_deg": 2.77730922798105,
+        "x": 54.81398214505413,
+        "y": 28.80475141870694,
+        "heading": -80.26433282381203
+      }
+    ],
+    "minimum_logged_x": 4.20809588094396,
+    "notes": [
+      "User estimates both endpoints5in positivefieldX from autonomous start, roughlysameheading/slightlyoff.",
+      "User confirms substantial real movement awayfromwall in side-to-side run; Ychange cannot be labeled localizationdrift.",
+      "Endingheading accuracy lacks exactphysicalreference, so do not label all reportedheadingchange drift."
+    ]
+  },
+  {
+    "label": "Forward/backward, mostly robot heading 180",
+    "session": "20261210_225731_637_Pickles2026Teleop_661d5d11",
+    "sources": [
+      "/Users/iansiple/Downloads/match (8).csv",
+      "/Users/iansiple/Downloads/shot_detail (45).csv"
+    ],
+    "duration_s": 197.233875984,
+    "start": {
+      "robot_x_in": 54.17761614942175,
+      "robot_y_in": 8.750657209261195,
+      "robot_heading_deg": -89.9863489563273
+    },
+    "stable_end": {
+      "robot_x_in": 41.95064514640748,
+      "robot_y_in": 15.699729619063731,
+      "robot_heading_deg": -98.37082621915192,
+      "turret_feedback_error_deg": 0.37165859758422926,
+      "turret_encoder_signed_disagreement_deg": -0.06333155321935162,
+      "turret_integral_trim_deg": 0.20962868582765662,
+      "target_x_in": 61.514976597162466,
+      "target_y_in": 58.5
+    },
+    "reported_delta": {
+      "robot_x_in": -12.22697100301427,
+      "robot_y_in": 6.949072409802536,
+      "robot_heading_deg": -8.384477262824618
+    },
+    "estimated_x_error_if_actual_delta_positive5": -17.22697100301427,
+    "feeds": [
+      {
+        "sequence_id": 1,
+        "time_s": 75.879239374,
+        "mean_tracking_error_deg": 1.6407802350074931,
+        "x": 50.43149452509843,
+        "y": 13.647930715966414,
+        "heading": 174.62322545280892
+      },
+      {
+        "sequence_id": 2,
+        "time_s": 194.36934473800002,
+        "mean_tracking_error_deg": 0.4570059947965793,
+        "x": 41.9521926519439,
+        "y": 15.699345145638533,
+        "heading": -98.37410129485895
+      }
+    ],
+    "minimum_logged_x": -2.1902983958326927,
+    "notes": [
+      "User estimates both endpoints5in positivefieldX from autonomous start, roughlysameheading/slightlyoff.",
+      "User confirms substantial real movement awayfromwall in side-to-side run; Ychange cannot be labeled localizationdrift.",
+      "Endingheading accuracy lacks exactphysicalreference, so do not label all reportedheadingchange drift.",
+      "Last frame197.1509s reads simultaneous zero turret quadrature/analog, unlike immediate preceding healthy samples; exclude from steady endpoint. Not evidence of sustained turret drift/fallback."
+    ]
+  }
+]

@@ -1,0 +1,1084 @@
+[
+  {
+    "label": "Autonomous",
+    "basic_file": "match (12).csv",
+    "detail_file": "shot_detail (49).csv",
+    "session": "20261211_192219_168_CloseShootingAloneWithTurret_d0433f60",
+    "duration_s": 24.876314916,
+    "starts": 4,
+    "feeds": 4,
+    "turret_mean_abs_error_deg": 2.1674405828147756,
+    "turret_p95_abs_error_deg": 4.433226247800036,
+    "rpm_mean_error": 23.645962732919255,
+    "rpm_over_100_pct": 4.3478260869565215,
+    "rpm_under_minus100_pct": 3.4782608695652173,
+    "rpm_within100_pct": 92.17391304347827,
+    "calibration": [
+      "source=STARTUP_CENTER settled_analog_phase_deg=209.38248847926263 resolved_center_deg=-0.7270952892985463 quad_ticks=0 quad_reference_deg=0.7270952892985463 learned_servo_zero_deg=-3.4170952892985462"
+    ],
+    "cancelled_sequences": [],
+    "dropped_match_rows": 0.0,
+    "dropped_detail_rows": 0.0,
+    "battery_feeding_min_v": 12.038592512619754,
+    "battery_feeding_mean_v": 12.655627668575207,
+    "median_trigger_wait_s": null,
+    "max_trigger_wait_s": null,
+    "sequences": [
+      {
+        "sequence": 1,
+        "time_s": 1.236723083,
+        "x": 54.178779181532974,
+        "y": 8.758603794368234,
+        "heading_deg": -90.02697492151054,
+        "target_rpm": 2985.0,
+        "start_count": 0,
+        "mean_signed_turret_error_deg": -0.3342411199380178,
+        "mean_rpm_error": 16.530612244897934,
+        "minimum_rpm_error": -113.57142857142844,
+        "maximum_rpm_error": 143.57142857142844,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 2,
+        "time_s": 8.394581094,
+        "x": 35.20976389486959,
+        "y": 120.35713736466535,
+        "heading_deg": 119.69312293989555,
+        "target_rpm": 2945.0,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": 2.5268634591792676,
+        "mean_rpm_error": 19.79591836734692,
+        "minimum_rpm_error": -116.42857142857156,
+        "maximum_rpm_error": 97.85714285714266,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 3,
+        "time_s": 12.429352332,
+        "x": 34.91210216612328,
+        "y": 119.9307371124508,
+        "heading_deg": 117.01568878525055,
+        "target_rpm": 2945.0,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": -0.342482749461728,
+        "mean_rpm_error": 15.00000000000006,
+        "minimum_rpm_error": -73.57142857142844,
+        "maximum_rpm_error": 97.85714285714266,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 4,
+        "time_s": 21.188620629000003,
+        "x": 34.29639921413632,
+        "y": 119.81691375492126,
+        "heading_deg": 118.98376681345471,
+        "target_rpm": 2945.0,
+        "start_count": 3,
+        "mean_signed_turret_error_deg": 2.7929320114470264,
+        "mean_rpm_error": 43.17733990147781,
+        "minimum_rpm_error": -73.57142857142844,
+        "maximum_rpm_error": 140.71428571428578,
+        "target_variation_rpm": 0.0
+      }
+    ],
+    "trigger_waits": []
+  },
+  {
+    "label": "TeleOp after autonomous",
+    "basic_file": "match (13).csv",
+    "detail_file": "shot_detail (50).csv",
+    "session": "20261211_192257_148_Pickles2026Teleop_357192c7",
+    "duration_s": 120.387689471,
+    "starts": 17,
+    "feeds": 17,
+    "turret_mean_abs_error_deg": 1.2311755993121645,
+    "turret_p95_abs_error_deg": 3.1126592609556667,
+    "rpm_mean_error": -11.018530088874437,
+    "rpm_over_100_pct": 4.2283298097251585,
+    "rpm_under_minus100_pct": 20.718816067653275,
+    "rpm_within100_pct": 75.05285412262157,
+    "calibration": [
+      "source=AUTONOMOUS_HANDOFF analog_phase_deg=3.981566820276498 restored_angle_deg=87.01704533570145 quad_ticks=1797 quad_reference_deg=0.7270952892985463 learned_servo_zero_deg=-3.4170952892985462"
+    ],
+    "cancelled_sequences": [],
+    "dropped_match_rows": 0.0,
+    "dropped_detail_rows": 0.0,
+    "battery_feeding_min_v": 11.43499642591309,
+    "battery_feeding_mean_v": 12.392228273701992,
+    "median_trigger_wait_s": 0.4004787900000082,
+    "max_trigger_wait_s": 1.2261804990000087,
+    "sequences": [
+      {
+        "sequence": 1,
+        "time_s": 4.872317823,
+        "x": 45.89432844026821,
+        "y": 11.222985935962106,
+        "heading_deg": -85.4122327408723,
+        "target_rpm": 2992.317337487,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": 0.452378823213686,
+        "mean_rpm_error": -0.8887660584283731,
+        "minimum_rpm_error": -163.74590891557136,
+        "maximum_rpm_error": 136.25409108442864,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 2,
+        "time_s": 10.110172183000001,
+        "x": 92.50968873031496,
+        "y": 15.49418892447404,
+        "heading_deg": -87.74672309729097,
+        "target_rpm": 3047.274747976706,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": 0.10261743349213134,
+        "mean_rpm_error": -40.41760511956298,
+        "minimum_rpm_error": -218.7033194052774,
+        "maximum_rpm_error": 124.15382345186572,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 3,
+        "time_s": 18.655631,
+        "x": 68.45609409602609,
+        "y": 131.67111374261813,
+        "heading_deg": 25.2941763740584,
+        "target_rpm": 3003.9006587876856,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": 0.28812210797696836,
+        "mean_rpm_error": -22.268005726461134,
+        "minimum_rpm_error": -175.3292302162572,
+        "maximum_rpm_error": 81.81362692660014,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 4,
+        "time_s": 27.79569846,
+        "x": 79.49122631643701,
+        "y": 130.5742398960384,
+        "heading_deg": 75.42080662673504,
+        "target_rpm": 2996.4890037736445,
+        "start_count": 3,
+        "mean_signed_turret_error_deg": -0.5342590916428104,
+        "mean_rpm_error": -2.8382101228509478,
+        "minimum_rpm_error": -167.91757520221609,
+        "maximum_rpm_error": 89.22528194064125,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 5,
+        "time_s": 32.816169256,
+        "x": 41.406956469918796,
+        "y": 128.05469903420277,
+        "heading_deg": 170.4292160948543,
+        "target_rpm": 3016.205928304234,
+        "start_count": 1,
+        "mean_signed_turret_error_deg": -1.3131126074419899,
+        "mean_rpm_error": 32.77366353250066,
+        "minimum_rpm_error": -187.63449973280558,
+        "maximum_rpm_error": 69.50835741005176,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 6,
+        "time_s": 40.677013421000005,
+        "x": 42.014482152743604,
+        "y": 9.93772311473456,
+        "heading_deg": -87.46310632219536,
+        "target_rpm": 3018.9084214411987,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": 2.320307087542411,
+        "mean_rpm_error": -6.663523482014982,
+        "minimum_rpm_error": -190.33699286977026,
+        "maximum_rpm_error": 109.66300713022974,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 7,
+        "time_s": 49.602781401,
+        "x": 44.642415684977856,
+        "y": 12.602265125184548,
+        "heading_deg": -127.02956573118965,
+        "target_rpm": 3024.061705915378,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": -1.1763233910502122,
+        "mean_rpm_error": -3.4267852804572176,
+        "minimum_rpm_error": -152.63313448680628,
+        "maximum_rpm_error": 233.0811512274795,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 8,
+        "time_s": 55.728549391,
+        "x": 38.61811360036294,
+        "y": 130.00964067113682,
+        "heading_deg": 80.12491500247373,
+        "target_rpm": 3038.850743517941,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": 0.2126345248193551,
+        "mean_rpm_error": -10.771925783950666,
+        "minimum_rpm_error": -210.2793149465124,
+        "maximum_rpm_error": 132.57782791063073,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 9,
+        "time_s": 64.63948203700001,
+        "x": 78.61472302534449,
+        "y": 131.58605860912894,
+        "heading_deg": 89.8649491740195,
+        "target_rpm": 2992.317337487,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": 0.86367839754161,
+        "mean_rpm_error": -14.484825171728861,
+        "minimum_rpm_error": -163.74590891557136,
+        "maximum_rpm_error": 93.39694822728598,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 10,
+        "time_s": 73.377449915,
+        "x": 43.57603058101624,
+        "y": 9.330062265471211,
+        "heading_deg": 172.93018548210284,
+        "target_rpm": 3021.418111185951,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": 0.930345922772718,
+        "mean_rpm_error": -27.540560165543006,
+        "minimum_rpm_error": -192.8466826145227,
+        "maximum_rpm_error": 107.1533173854773,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 11,
+        "time_s": 79.42436989699999,
+        "x": 40.47306571419784,
+        "y": 8.087084312138595,
+        "heading_deg": 179.32851545127403,
+        "target_rpm": 3049.129578141115,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": 0.004326903935026394,
+        "mean_rpm_error": -9.129578141114978,
+        "minimum_rpm_error": -177.7010067125434,
+        "maximum_rpm_error": 79.44185043031348,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 12,
+        "time_s": 82.771154525,
+        "x": 52.59969876507136,
+        "y": 8.87994540957954,
+        "heading_deg": 177.1505183891187,
+        "target_rpm": 3017.317337487,
+        "start_count": 1,
+        "mean_signed_turret_error_deg": 0.8458791901312595,
+        "mean_rpm_error": 31.451135419404103,
+        "minimum_rpm_error": -103.03162320128558,
+        "maximum_rpm_error": 111.25409108442864,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 13,
+        "time_s": 89.87680886400001,
+        "x": 58.21488508089321,
+        "y": 125.15565406619096,
+        "heading_deg": 59.5257201638756,
+        "target_rpm": 2981.0398474984504,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": 0.28579570950408706,
+        "mean_rpm_error": -25.54534200394493,
+        "minimum_rpm_error": -195.32556178416462,
+        "maximum_rpm_error": 104.67443821583538,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 14,
+        "time_s": 96.010546355,
+        "x": 39.67672032634105,
+        "y": 132.36257958599901,
+        "heading_deg": -173.16220700820818,
+        "target_rpm": 3032.751104736449,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": -1.4386585357924129,
+        "mean_rpm_error": -23.073685381610424,
+        "minimum_rpm_error": -204.17967616502074,
+        "maximum_rpm_error": 95.82032383497926,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 15,
+        "time_s": 102.318298031,
+        "x": 75.13895830770178,
+        "y": 8.291375468096396,
+        "heading_deg": -14.482927776486383,
+        "target_rpm": 3040.8023355350483,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": -0.292896272709191,
+        "mean_rpm_error": -7.4690022017149476,
+        "minimum_rpm_error": -169.37376410647676,
+        "maximum_rpm_error": 130.62623589352324,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 16,
+        "time_s": 108.881281982,
+        "x": 48.48385307732529,
+        "y": 8.683406799796998,
+        "heading_deg": 173.21396618173856,
+        "target_rpm": 3001.941657563925,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": 0.9634266085847055,
+        "mean_rpm_error": -11.125331033312964,
+        "minimum_rpm_error": -173.37022899249678,
+        "maximum_rpm_error": 83.77262815036056,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 17,
+        "time_s": 116.546049419,
+        "x": 39.42101666307825,
+        "y": 130.73690099040354,
+        "heading_deg": 161.03206424983233,
+        "target_rpm": 3043.962055802413,
+        "start_count": 3,
+        "mean_signed_turret_error_deg": -1.1347290410247086,
+        "mean_rpm_error": -48.55389253710689,
+        "minimum_rpm_error": -172.53348437384147,
+        "maximum_rpm_error": 84.60937276901541,
+        "target_variation_rpm": 0.0
+      }
+    ],
+    "trigger_waits": [
+      {
+        "start_s": 4.750794893999999,
+        "wait_s": 0.12152292900000106,
+        "outcome": "FEED",
+        "fed_sequence": 1,
+        "reason_seconds": {
+          "FIRST_BALL_SETTLING": 0.12152292900000106
+        }
+      },
+      {
+        "start_s": 10.076720053999999,
+        "wait_s": 0.03345212900000227,
+        "outcome": "FEED",
+        "fed_sequence": 2,
+        "reason_seconds": {
+          "FIRST_BALL_SETTLING": 0.03345212900000227
+        }
+      },
+      {
+        "start_s": 18.276441836,
+        "wait_s": 0.3791891639999996,
+        "outcome": "FEED",
+        "fed_sequence": 3,
+        "reason_seconds": {
+          "ENTRY_HOLD": 0.11033809499999592,
+          "ENTRY_OUTSIDE_RPM_BAND": 0.13679138900000254,
+          "FIRST_BALL_SETTLING": 0.13205968000000112
+        }
+      },
+      {
+        "start_s": 26.732966519,
+        "wait_s": 1.0627319409999991,
+        "outcome": "FEED",
+        "fed_sequence": 4,
+        "reason_seconds": {
+          "CHASSIS_MOTION": 0.2721349449999977,
+          "ENTRY_OUTSIDE_RPM_BAND": 0.45158958600000076,
+          "ENTRY_HOLD": 0.17640643499999697,
+          "FIRST_BALL_SETTLING": 0.06427692300000132,
+          "READY": 0.09832405200000238
+        }
+      },
+      {
+        "start_s": 32.204933569,
+        "wait_s": 0.6112356870000042,
+        "outcome": "FEED",
+        "fed_sequence": 5,
+        "reason_seconds": {
+          "CHASSIS_MOTION": 0.378733289000003,
+          "AIM": 0.04798383800000039,
+          "FIRST_BALL_SETTLING": 0.07720067399999664,
+          "READY": 0.10731788600000414
+        }
+      },
+      {
+        "start_s": 40.195212997000006,
+        "wait_s": 0.48180042399999934,
+        "outcome": "FEED",
+        "fed_sequence": 6,
+        "reason_seconds": {
+          "ENTRY_OUTSIDE_RPM_BAND": 0.21194310599999255,
+          "ENTRY_HOLD": 0.23129198000000173,
+          "FIRST_BALL_SETTLING": 0.038565338000005056
+        }
+      },
+      {
+        "start_s": 49.001415424,
+        "wait_s": 0.6013659770000004,
+        "outcome": "FEED",
+        "fed_sequence": 7,
+        "reason_seconds": {
+          "AIM": 0.10107913500001331,
+          "CHASSIS_MOTION": 0.3590542439999851,
+          "FIRST_BALL_SETTLING": 0.14123259800000199
+        }
+      },
+      {
+        "start_s": 55.47178849,
+        "wait_s": 0.2567609009999998,
+        "outcome": "FEED",
+        "fed_sequence": 8,
+        "reason_seconds": {
+          "READY": 0.1157140950000013,
+          "FIRST_BALL_SETTLING": 0.14104680599999853
+        }
+      },
+      {
+        "start_s": 63.413301538,
+        "wait_s": 1.2261804990000087,
+        "outcome": "FEED",
+        "fed_sequence": 9,
+        "reason_seconds": {
+          "CHASSIS_MOTION": 0.3912621230000042,
+          "ENTRY_OUTSIDE_RPM_BAND": 0.6292210210000064,
+          "ENTRY_HOLD": 0.15199043199999096,
+          "FIRST_BALL_SETTLING": 0.05370692300000712
+        }
+      },
+      {
+        "start_s": 73.25687519399999,
+        "wait_s": 0.12057472100001121,
+        "outcome": "FEED",
+        "fed_sequence": 10,
+        "reason_seconds": {
+          "ENTRY_HOLD": 0.04108796300002382,
+          "FIRST_BALL_SETTLING": 0.07948675799998739
+        }
+      },
+      {
+        "start_s": 79.257015047,
+        "wait_s": 0.16735484999999528,
+        "outcome": "FEED",
+        "fed_sequence": 11,
+        "reason_seconds": {
+          "AIM": 0.03938171199999374,
+          "FIRST_BALL_SETTLING": 0.12797313800000154
+        }
+      },
+      {
+        "start_s": 82.41108557199999,
+        "wait_s": 0.36006895300000963,
+        "outcome": "FEED",
+        "fed_sequence": 12,
+        "reason_seconds": {
+          "CHASSIS_MOTION": 0.2030528120000099,
+          "FIRST_BALL_SETTLING": 0.04571729699999594,
+          "READY": 0.11129884400000378
+        }
+      },
+      {
+        "start_s": 89.476330074,
+        "wait_s": 0.4004787900000082,
+        "outcome": "FEED",
+        "fed_sequence": 13,
+        "reason_seconds": {
+          "AIM": 0.1845337270000016,
+          "CHASSIS_MOTION": 0.09177846699999748,
+          "FIRST_BALL_SETTLING": 0.12416659600000912
+        }
+      },
+      {
+        "start_s": 95.591914813,
+        "wait_s": 0.41863154199999997,
+        "outcome": "FEED",
+        "fed_sequence": 14,
+        "reason_seconds": {
+          "CHASSIS_MOTION": 0.16629464199999688,
+          "ENTRY_HOLD": 0.12915817999997614,
+          "ENTRY_OUTSIDE_RPM_BAND": 0.08691784200001962,
+          "FIRST_BALL_SETTLING": 0.036260878000007324
+        }
+      },
+      {
+        "start_s": 101.705971803,
+        "wait_s": 0.6123262280000006,
+        "outcome": "FEED",
+        "fed_sequence": 15,
+        "reason_seconds": {
+          "CHASSIS_MOTION": 0.35578349399999354,
+          "AIM": 0.16786059900002215,
+          "FIRST_BALL_SETTLING": 0.04146858799998654,
+          "ENTRY_HOLD": 0.04721354699999836
+        }
+      },
+      {
+        "start_s": 107.766123536,
+        "wait_s": 1.1151584460000095,
+        "outcome": "FEED",
+        "fed_sequence": 16,
+        "reason_seconds": {
+          "CHASSIS_MOTION": 0.4408673359999966,
+          "AIM": 0.11556359499999758,
+          "ENTRY_OUTSIDE_RPM_BAND": 0.3687687870000076,
+          "ENTRY_HOLD": 0.08758692600001439,
+          "FIRST_BALL_SETTLING": 0.1023718019999933
+        }
+      },
+      {
+        "start_s": 116.432981324,
+        "wait_s": 0.1130680950000027,
+        "outcome": "FEED",
+        "fed_sequence": 17,
+        "reason_seconds": {
+          "FIRST_BALL_SETTLING": 0.03638600399999348,
+          "READY": 0.07668209100000922
+        }
+      }
+    ]
+  },
+  {
+    "label": "Later standalone TeleOp",
+    "basic_file": "match (11).csv",
+    "detail_file": "shot_detail (48).csv",
+    "session": "20261211_192858_700_Pickles2026Teleop_31060662",
+    "duration_s": 214.777107121,
+    "starts": 27,
+    "feeds": 21,
+    "turret_mean_abs_error_deg": 2.9950584807208562,
+    "turret_p95_abs_error_deg": 4.696702452586379,
+    "rpm_mean_error": -6.76196078919462,
+    "rpm_over_100_pct": 1.615508885298869,
+    "rpm_under_minus100_pct": 17.77059773828756,
+    "rpm_within100_pct": 80.61389337641357,
+    "calibration": [
+      "source=STARTUP_CENTER settled_analog_phase_deg=201.40092165898614 resolved_center_deg=-5.161299078341045 quad_ticks=-97 quad_reference_deg=0.4249709533410453 learned_servo_zero_deg=-7.851299078341045"
+    ],
+    "cancelled_sequences": [
+      4,
+      19,
+      22,
+      23,
+      24,
+      25
+    ],
+    "dropped_match_rows": 0.0,
+    "dropped_detail_rows": 0.0,
+    "battery_feeding_min_v": 10.793890760658131,
+    "battery_feeding_mean_v": 12.055801595263771,
+    "median_trigger_wait_s": 0.16758059999999375,
+    "max_trigger_wait_s": 1.0860696510000025,
+    "sequences": [
+      {
+        "sequence": 1,
+        "time_s": 6.753510262,
+        "x": 90.33548189899115,
+        "y": 132.0231568343996,
+        "heading_deg": 97.21273690952499,
+        "target_rpm": 3087.785403987344,
+        "start_count": 2,
+        "mean_signed_turret_error_deg": -3.5898008414431533,
+        "mean_rpm_error": 0.884546751572104,
+        "minimum_rpm_error": -173.4996897016299,
+        "maximum_rpm_error": 83.64316744122743,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 2,
+        "time_s": 15.652475822,
+        "x": 96.57642754982776,
+        "y": 130.29939906803642,
+        "heading_deg": 30.292315855829678,
+        "target_rpm": 3131.0314710294606,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": -1.9586858279346775,
+        "mean_rpm_error": -43.888613886603416,
+        "minimum_rpm_error": -173.88861388660325,
+        "maximum_rpm_error": 83.25424325625363,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 3,
+        "time_s": 22.967788057,
+        "x": 109.24703763225887,
+        "y": 13.736699622447098,
+        "heading_deg": -75.03550882546546,
+        "target_rpm": 3214.4086554233245,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": -2.544996347292541,
+        "mean_rpm_error": -18.25480926947832,
+        "minimum_rpm_error": -214.4086554233245,
+        "maximum_rpm_error": 85.59134457667551,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 5,
+        "time_s": 24.366559990000003,
+        "x": 109.28706131582184,
+        "y": 13.64436712790662,
+        "heading_deg": -74.92518760999141,
+        "target_rpm": 3210.6189457603136,
+        "start_count": 0,
+        "mean_signed_turret_error_deg": -0.45469474289196227,
+        "mean_rpm_error": 43.095339953972235,
+        "minimum_rpm_error": 3.6667685254005846,
+        "maximum_rpm_error": 89.38105423968636,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 6,
+        "time_s": 42.77868109,
+        "x": 28.812255859375004,
+        "y": 14.577872208722933,
+        "heading_deg": -107.29104986009399,
+        "target_rpm": 3048.2726804612857,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": -0.9484024160026162,
+        "mean_rpm_error": -16.129823318428585,
+        "minimum_rpm_error": -176.8441090327142,
+        "maximum_rpm_error": 123.15589096728581,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 7,
+        "time_s": 59.919283562,
+        "x": 14.917340616541585,
+        "y": 5.1665959395761565,
+        "heading_deg": 176.59933578347702,
+        "target_rpm": 3266.270814526655,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": -4.4703898542713745,
+        "mean_rpm_error": -24.712372968213636,
+        "minimum_rpm_error": -223.4136716695125,
+        "maximum_rpm_error": 76.5863283304875,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 8,
+        "time_s": 74.262908878,
+        "x": 18.200738861804872,
+        "y": 132.72044745017223,
+        "heading_deg": -178.52927403535583,
+        "target_rpm": 3224.106749593891,
+        "start_count": 3,
+        "mean_signed_turret_error_deg": -2.2312950340037845,
+        "mean_rpm_error": -5.535321022462358,
+        "minimum_rpm_error": -181.24960673674832,
+        "maximum_rpm_error": 75.89325040610902,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 9,
+        "time_s": 82.797952569,
+        "x": 12.43777297613189,
+        "y": 131.7244594303642,
+        "heading_deg": 179.95831353426257,
+        "target_rpm": 3202.603904981383,
+        "start_count": 2,
+        "mean_signed_turret_error_deg": -3.810629914453346,
+        "mean_rpm_error": 0.9675235900456138,
+        "minimum_rpm_error": -202.60390498138304,
+        "maximum_rpm_error": 54.5389521614743,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 10,
+        "time_s": 94.532481331,
+        "x": 23.603147972287157,
+        "y": 131.36117049089566,
+        "heading_deg": 178.3491346261859,
+        "target_rpm": 3134.5712724619552,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": -4.328318997712675,
+        "mean_rpm_error": -22.256001525994602,
+        "minimum_rpm_error": -220.285558176241,
+        "maximum_rpm_error": 79.71444182375899,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 11,
+        "time_s": 95.937186639,
+        "x": 23.61120269054503,
+        "y": 131.3539808378445,
+        "heading_deg": 178.39241070476712,
+        "target_rpm": 3134.5467128261007,
+        "start_count": 0,
+        "mean_signed_turret_error_deg": -3.3116579756894478,
+        "mean_rpm_error": 38.359691114786074,
+        "minimum_rpm_error": -5.97528425467226,
+        "maximum_rpm_error": 79.73900145961352,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 12,
+        "time_s": 105.390933172,
+        "x": 90.88506743663879,
+        "y": 127.11046113742619,
+        "heading_deg": 20.075908433074073,
+        "target_rpm": 3013.84326709653,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": -3.655167028467683,
+        "mean_rpm_error": -22.710262170421487,
+        "minimum_rpm_error": -142.4146956679583,
+        "maximum_rpm_error": 71.87101861775591,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 13,
+        "time_s": 106.72419414000001,
+        "x": 90.88516355499509,
+        "y": 127.11110513041339,
+        "heading_deg": 20.116780285067428,
+        "target_rpm": 3013.7502876632693,
+        "start_count": 0,
+        "mean_signed_turret_error_deg": -3.101518165172827,
+        "mean_rpm_error": 38.48185519387343,
+        "minimum_rpm_error": -13.750287663269319,
+        "maximum_rpm_error": 71.96399805101646,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 14,
+        "time_s": 116.420994114,
+        "x": 90.25575172244095,
+        "y": 128.37160125492125,
+        "heading_deg": 80.51936525723114,
+        "target_rpm": 3034.3169867461907,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": -3.122724045553516,
+        "mean_rpm_error": -16.856669285873235,
+        "minimum_rpm_error": -205.7455581747622,
+        "maximum_rpm_error": 94.25444182523779,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 15,
+        "time_s": 117.677124699,
+        "x": 90.25004229207677,
+        "y": 128.36561308132383,
+        "heading_deg": 80.54012903230797,
+        "target_rpm": 3033.7868860001495,
+        "start_count": 0,
+        "mean_signed_turret_error_deg": -3.1481133115531765,
+        "mean_rpm_error": 47.64168542842197,
+        "minimum_rpm_error": 9.070256856993183,
+        "maximum_rpm_error": 94.78454257127896,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 16,
+        "time_s": 130.607391539,
+        "x": 34.11066250538263,
+        "y": 9.135641263225885,
+        "heading_deg": -96.79868401184964,
+        "target_rpm": 3067.972864248328,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": 0.3539976281159844,
+        "mean_rpm_error": -33.68714996261354,
+        "minimum_rpm_error": -196.54429281975627,
+        "maximum_rpm_error": 103.45570718024373,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 17,
+        "time_s": 145.21231959,
+        "x": 30.200296236774115,
+        "y": 11.11602182463398,
+        "heading_deg": -99.23671320589654,
+        "target_rpm": 3074.2955671872005,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": -2.5747196433319677,
+        "mean_rpm_error": -33.959432733418986,
+        "minimum_rpm_error": -202.86699575862895,
+        "maximum_rpm_error": 97.13300424137105,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 18,
+        "time_s": 157.356316602,
+        "x": 40.77006662924459,
+        "y": 133.7926573265256,
+        "heading_deg": 89.654695460799,
+        "target_rpm": 3039.516736177974,
+        "start_count": 3,
+        "mean_signed_turret_error_deg": -3.674306000286058,
+        "mean_rpm_error": -20.30491351787554,
+        "minimum_rpm_error": -168.0881647494025,
+        "maximum_rpm_error": 89.05469239345439,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 20,
+        "time_s": 170.255879981,
+        "x": 40.71993610051673,
+        "y": 131.30844957246555,
+        "heading_deg": 77.43750877164051,
+        "target_rpm": 3015.9679029176054,
+        "start_count": 3,
+        "mean_signed_turret_error_deg": -2.5553210935230575,
+        "mean_rpm_error": -4.539331489034036,
+        "minimum_rpm_error": -144.53933148903388,
+        "maximum_rpm_error": 112.603525653823,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 21,
+        "time_s": 177.825242367,
+        "x": 96.52733990526575,
+        "y": 124.81034887118602,
+        "heading_deg": 18.720833052689393,
+        "target_rpm": 3048.363143723418,
+        "start_count": 3,
+        "mean_signed_turret_error_deg": -2.9396821975258205,
+        "mean_rpm_error": 15.922570562296217,
+        "minimum_rpm_error": -134.0774294377038,
+        "maximum_rpm_error": 123.06542770515352,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 26,
+        "time_s": 187.6094076,
+        "x": 100.84685077817421,
+        "y": 11.019204207292692,
+        "heading_deg": -73.84385938135166,
+        "target_rpm": 3178.9902875979997,
+        "start_count": 3,
+        "mean_signed_turret_error_deg": -3.311601901648267,
+        "mean_rpm_error": -32.95854156625363,
+        "minimum_rpm_error": -221.84743045514233,
+        "maximum_rpm_error": 78.15256954485767,
+        "target_variation_rpm": 0.0
+      },
+      {
+        "sequence": 27,
+        "time_s": 208.34648735000002,
+        "x": 87.52688430425688,
+        "y": 16.525081123892715,
+        "heading_deg": -8.214154543039292,
+        "target_rpm": 2992.317337487,
+        "start_count": 4,
+        "mean_signed_turret_error_deg": -3.2794128999638343,
+        "mean_rpm_error": -21.873987733305245,
+        "minimum_rpm_error": -163.74590891557136,
+        "maximum_rpm_error": 93.39694822728598,
+        "target_variation_rpm": 0.0
+      }
+    ],
+    "trigger_waits": [
+      {
+        "start_s": 6.6193479559999995,
+        "wait_s": 0.13416230600000034,
+        "outcome": "FEED",
+        "fed_sequence": 1,
+        "reason_seconds": {
+          "FIRST_BALL_SETTLING": 0.03846471300000065,
+          "READY": 0.09569759299999969
+        }
+      },
+      {
+        "start_s": 15.487324513999999,
+        "wait_s": 0.16515130800000044,
+        "outcome": "FEED",
+        "fed_sequence": 2,
+        "reason_seconds": {
+          "CHASSIS_MOTION": 0.03499125400000125,
+          "FIRST_BALL_SETTLING": 0.08620413299999896,
+          "AIM": 0.04395592100000023
+        }
+      },
+      {
+        "start_s": 22.793820248,
+        "wait_s": 0.17396780900000053,
+        "outcome": "FEED",
+        "fed_sequence": 3,
+        "reason_seconds": {
+          "CHASSIS_MOTION": 0.037607212000001056,
+          "FIRST_BALL_SETTLING": 0.07777059099999661,
+          "AIM": 0.05859000600000286
+        }
+      },
+      {
+        "start_s": 27.60070119,
+        "wait_s": 1.500295567000002,
+        "outcome": "RELEASE",
+        "fed_sequence": null,
+        "reason_seconds": {
+          "TOO_CLOSE": 1.500295567000002
+        }
+      },
+      {
+        "start_s": 33.47822728,
+        "wait_s": 0.7026078620000078,
+        "outcome": "RELEASE",
+        "fed_sequence": null,
+        "reason_seconds": {
+          "TOO_CLOSE": 0.6638724840000023,
+          "CHASSIS_MOTION": 0.03873537800000548
+        }
+      },
+      {
+        "start_s": 35.023519727,
+        "wait_s": 0.4838884649999997,
+        "outcome": "RELEASE",
+        "fed_sequence": null,
+        "reason_seconds": {
+          "CHASSIS_MOTION": 0.19541377000000182,
+          "AIM": 0.2884746949999979
+        }
+      },
+      {
+        "start_s": 38.202830797000004,
+        "wait_s": 0.16509851599999337,
+        "outcome": "RELEASE",
+        "fed_sequence": null,
+        "reason_seconds": {
+          "AIM": 0.16509851599999337
+        }
+      },
+      {
+        "start_s": 41.929486504,
+        "wait_s": 0.8491945859999959,
+        "outcome": "FEED",
+        "fed_sequence": 6,
+        "reason_seconds": {
+          "AIM": 0.24775656699999615,
+          "CHASSIS_MOTION": 0.5561739729999928,
+          "FIRST_BALL_SETTLING": 0.045264046000006886
+        }
+      },
+      {
+        "start_s": 59.772922005,
+        "wait_s": 0.14636155699999875,
+        "outcome": "FEED",
+        "fed_sequence": 7,
+        "reason_seconds": {
+          "FIRST_BALL_SETTLING": 0.14636155699999875
+        }
+      },
+      {
+        "start_s": 74.02485606200001,
+        "wait_s": 0.23805281599999262,
+        "outcome": "FEED",
+        "fed_sequence": 8,
+        "reason_seconds": {
+          "FIRST_BALL_SETTLING": 0.14259613999999488,
+          "READY": 0.09545667599999774
+        }
+      },
+      {
+        "start_s": 82.64640167900001,
+        "wait_s": 0.15155088999999577,
+        "outcome": "FEED",
+        "fed_sequence": 9,
+        "reason_seconds": {
+          "FIRST_BALL_SETTLING": 0.07662346600000092,
+          "READY": 0.07492742399999486
+        }
+      },
+      {
+        "start_s": 94.364900731,
+        "wait_s": 0.16758059999999375,
+        "outcome": "FEED",
+        "fed_sequence": 10,
+        "reason_seconds": {
+          "FIRST_BALL_SETTLING": 0.16758059999999375
+        }
+      },
+      {
+        "start_s": 104.901368873,
+        "wait_s": 0.4895642990000084,
+        "outcome": "FEED",
+        "fed_sequence": 12,
+        "reason_seconds": {
+          "ENTRY_HOLD": 0.3291414920000193,
+          "ENTRY_OUTSIDE_RPM_BAND": 0.12678313699998967,
+          "FIRST_BALL_SETTLING": 0.033639669999999455
+        }
+      },
+      {
+        "start_s": 116.291083726,
+        "wait_s": 0.129910387999999,
+        "outcome": "FEED",
+        "fed_sequence": 14,
+        "reason_seconds": {
+          "FIRST_BALL_SETTLING": 0.129910387999999
+        }
+      },
+      {
+        "start_s": 130.468696442,
+        "wait_s": 0.13869509699998162,
+        "outcome": "FEED",
+        "fed_sequence": 16,
+        "reason_seconds": {
+          "FIRST_BALL_SETTLING": 0.13869509699998162
+        }
+      },
+      {
+        "start_s": 145.063160367,
+        "wait_s": 0.14915922299999806,
+        "outcome": "FEED",
+        "fed_sequence": 17,
+        "reason_seconds": {
+          "FIRST_BALL_SETTLING": 0.14915922299999806
+        }
+      },
+      {
+        "start_s": 156.761511667,
+        "wait_s": 0.5948049349999849,
+        "outcome": "FEED",
+        "fed_sequence": 18,
+        "reason_seconds": {
+          "CHASSIS_MOTION": 0.0885669259999986,
+          "ENTRY_OUTSIDE_RPM_BAND": 0.09437138499995967,
+          "ENTRY_HOLD": 0.16449505700003897,
+          "FIRST_BALL_SETTLING": 0.17256897599997956,
+          "READY": 0.07480259100000808
+        }
+      },
+      {
+        "start_s": 169.884868278,
+        "wait_s": 0.37101170299999353,
+        "outcome": "FEED",
+        "fed_sequence": 20,
+        "reason_seconds": {
+          "FIRST_BALL_SETTLING": 0.1492295150000018,
+          "READY": 0.17060926599998538,
+          "AIM": 0.05117292200000634
+        }
+      },
+      {
+        "start_s": 177.31069419000002,
+        "wait_s": 0.5145481769999662,
+        "outcome": "FEED",
+        "fed_sequence": 21,
+        "reason_seconds": {
+          "ENTRY_OUTSIDE_RPM_BAND": 0.30765119799997365,
+          "ENTRY_HOLD": 0.06592746500001567,
+          "FIRST_BALL_SETTLING": 0.03328062799999998,
+          "READY": 0.10768888599997695
+        }
+      },
+      {
+        "start_s": 186.523337949,
+        "wait_s": 1.0860696510000025,
+        "outcome": "FEED",
+        "fed_sequence": 26,
+        "reason_seconds": {
+          "AIM": 0.4083575819999794,
+          "FIRST_BALL_SETTLING": 0.1287763889999951,
+          "READY": 0.4984082160000014,
+          "ENTRY_HOLD": 0.05052746400002661
+        }
+      },
+      {
+        "start_s": 208.182342584,
+        "wait_s": 0.16414476600002104,
+        "outcome": "FEED",
+        "fed_sequence": 27,
+        "reason_seconds": {
+          "FIRST_BALL_SETTLING": 0.16414476600002104
+        }
+      }
+    ]
+  }
+]
