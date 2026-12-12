@@ -228,6 +228,9 @@ public class Pickles2026Teleop extends NextFTCOpMode {
     public void onWaitForStart() {
         IntakeWithSensorsSubsystem2026 intake = IntakeWithSensorsSubsystem2026.INSTANCE;
         telemetry.addData("Starting pose source", startedFromAuton ? "AUTONOMOUS HANDOFF" : "PRACTICE DEFAULT");
+        double pinpointYawScalar = PedroComponent.follower().getPoseTracker().getLocalizer().getTurningMultiplier();
+        telemetry.addData("Pinpoint current yaw scalar", "%.8f", pinpointYawScalar);
+        telemetry.addData("Suggested yaw scalar (current x 0.9971)", "%.8f", pinpointYawScalar * 0.9971);
 
         if (selectAllianceSide) {
             if (gamepad1.xWasPressed()) {

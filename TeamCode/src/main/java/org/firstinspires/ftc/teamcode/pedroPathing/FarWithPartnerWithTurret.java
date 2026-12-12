@@ -140,13 +140,13 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     private final Pose closeShoot2Start = poseFactory.of(7.5, 6.33, 270);
     private final Pose closeShoot2 = poseFactory.of(42.924, 14.3419, 250);
     private final Pose closeShoot2Control1 = poseFactory.of(11.0166, 33.287, 0);
-    private final Pose flowerNearFromClose = poseFactory.of(12, 49, 180);
+    private final Pose flowerNearFromClose = poseFactory.of(11, 49, 180);
     private final Pose closeFlowerFromHiveControl1 = poseFactory.of(43.0029, 33.8946, 0);
     private final Pose closeFlowerFromHiveControl2 = poseFactory.of(36.8512, 49.0427, 0);
-    private final Pose closeFlowerFromHiveSegment1Start = poseFactory.of(12, 49, 90);
-    private final Pose closeFlowerFromHiveSegment1End = poseFactory.of(12, 49, 180);
-    private final Pose closeFlowerFromHiveSegment2Heading = poseFactory.of(12, 49, 180);
-    private final Pose closeShoot3FromFlowerNearStart = poseFactory.of(12, 49, 180);
+    private final Pose closeFlowerFromHiveSegment1Start = poseFactory.of(11, 49, 90);
+    private final Pose closeFlowerFromHiveSegment1End = poseFactory.of(11, 49, 180);
+    private final Pose closeFlowerFromHiveSegment2Heading = poseFactory.of(11, 49, 180);
+    private final Pose closeShoot3FromFlowerNearStart = poseFactory.of(11, 49, 180);
     private final Pose closeShoot3FromFlowerNear = poseFactory.of(42.924, 14.3419, 250);
     private final Pose closeShoot3FromFlowerNearControl1 = poseFactory.of(36.8512, 30, 0);
     // The partner parks in the rear of the box (around 13, 95), so parking from

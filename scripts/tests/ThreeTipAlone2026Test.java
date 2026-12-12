@@ -52,12 +52,16 @@ public final class ThreeTipAlone2026Test {
                 IntakeWithSensorsSubsystem2026.INSTANCE.setBallCount(0);paths.clear();rpms.clear();
                 walk((Command)invoke(auto,"autonomousSequence"));
                 List<String> expected=new ArrayList<>(List.of("gardenPath","gardenBackupPath","gardenReturnPath","gardenToFarPath","flowerFarPath"));
-                if(!three)expected.add("farReturnPath");
-                expected.add(three?"threeTipFlowerNearPath":"flowerNearPath");
-                if(vision){expected.add(three?"threeTipCloseReturnPath":"closeReturnPath");if(far)expected.add("closeToFarPath");}
-                else expected.add(far?(three?"threeTipLastFarReturnPath":"lastFarReturnPath"):(three?"threeTipCloseReturnPath":"closeReturnPath"));
-                if(three&&!far)expected.addAll(List.of("partnerPickupPath","partnerCloseReturnPath","threeTipParkingPath"));
-                else expected.add(far?"parkingFromFarPath":"parkingPath");
+                if(three) {
+                    expected.addAll(List.of("partnerPickupPath","partnerCloseReturnPath"));
+                    if(far)expected.addAll(List.of("closeToFarPath","parkingFromFarPath"));
+                    else expected.addAll(List.of("threeTipFlowerNearPath","threeTipCloseReturnPath","threeTipParkingPath"));
+                } else {
+                    expected.addAll(List.of("farReturnPath","flowerNearPath"));
+                    if(vision){expected.add("closeReturnPath");if(far)expected.add("closeToFarPath");}
+                    else expected.add(far?"lastFarReturnPath":"closeReturnPath");
+                    expected.add(far?"parkingFromFarPath":"parkingPath");
+                }
                 check("correct route three="+three+" far="+far+" vision="+vision+" actual="+paths,paths.equals(expected));
                 List<String> targets=new ArrayList<>(List.of(RPM_FIELDS[0],RPM_FIELDS[1],three?RPM_FIELDS[5]:RPM_FIELDS[2],far?RPM_FIELDS[3]:RPM_FIELDS[4]));
                 if(three&&!far)targets.add(RPM_FIELDS[6]);
@@ -86,8 +90,8 @@ public final class ThreeTipAlone2026Test {
     }
     static void geometry() {
         var a=new CloseShootingAloneWithTurret();
-        Path[] route={a.gardenintakeFromClose(),a.gardenToFarShooting(),a.flowerFar(),a.threeTipFlowerNearFromFar(),
-                a.threeTipCloseShootingFromFlower(),a.farPartnerPickup(),a.closeShootingFromPartnerPickup(),a.threeTipParking()};
+        Path[] route={a.gardenintakeFromClose(),a.gardenToFarShooting(),a.flowerFar(),a.farPartnerPickup(),a.closeShootingFromPartnerPickup(),
+                a.threeTipFlowerNearFromClose(),a.threeTipCloseShootingFromFlower(),a.threeTipParking()};
         for(int i=1;i<route.length;i++){
             check("continuous position "+i,route[i-1].endPose().distanceFrom(route[i].getPose(0))<1e-7);
             angle("continuous heading "+i,route[i-1].getHeadingGoal(1),route[i].getHeadingGoal(0));
@@ -97,8 +101,8 @@ public final class ThreeTipAlone2026Test {
             check("finite heading",Double.isFinite(p.getHeadingGoal(i/100.)));
         }
         near("Far flower uses FarWithPartner RPM",CloseShootingAloneWithTurret.THREE_TIP_SHOT_3_FAR_FLOWER_RPM,FarWithPartnerWithTurret.SHOT_2_FAR_RPM);
-        angle("partner turn complete",a.farPartnerPickup().getHeadingGoal(.6408),Math.PI/2);
-        angle("partner return initially holds 90",a.closeShootingFromPartnerPickup().getHeadingGoal(.309),Math.PI/2);
+        angle("partner turn complete",a.farPartnerPickup().getHeadingGoal(.5836),0);
+        angle("partner return initially holds 0",a.closeShootingFromPartnerPickup().getHeadingGoal(.1901),0);
         check("same park destination",a.threeTipParking().endPose().distanceFrom(a.parking().endPose())<1e-7);
     }
     static void earlyFullAndSlowdown()throws Exception {
@@ -110,8 +114,7 @@ public final class ThreeTipAlone2026Test {
         check("early-full departure uses actual position",actual.firstPath().getPoint(0).distanceFrom(follower.pose)<1e-7);
         angle("early-full departure uses actual heading",actual.firstPath().getHeadingGoal(0),follower.pose.getHeading());
         check("early-full still reaches Close",actual.endPose().distanceFrom(auto.closeShootingFromPartnerPickup().endPose())<1e-7);
-        Command pickupAndShot=(Command)invoke(auto,"partnerPickupAndFinalCloseShot");
-        Command collect=((CommandGroup)pickupAndShot).getCommands()[0];
+        Command collect=(Command)invoke(auto,"threeTipCollectPartner");
         IntakeWithSensorsSubsystem2026.INSTANCE.setBallCount(0);collect.start();
         int before=follower.breaks;IntakeWithSensorsSubsystem2026.INSTANCE.setBallCount(4);collect.update();
         check("four balls abort collection without waiting",collect.isDone()&&follower.breaks>before);

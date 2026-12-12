@@ -168,50 +168,59 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     }
 
     // Three Tip Alone geometry. Keep the standard route's points above independent.
-    private final Pose threeTipNearControl1 = poseFactory.of(19.4972, 105.7838, 0);
-    private final Pose threeTipNearControl2 = poseFactory.of(44.8504, 46.4799, 0);
-    private final Pose threeTipNearFlower = poseFactory.of(12.5, 48.5, 180);
-    private final Pose threeTipNearHeadingStart = poseFactory.of(12.5, 48.5, 90);
-    private final Pose farPartnerPickup = poseFactory.of(10, 110, 90);
-    private final Pose farPartnerPickupControl1 = poseFactory.of(23.8957, 22.8475, 0);
-    private final Pose farPartnerPickupControl2 = poseFactory.of(9.9061, 108.5053, 0);
-    private final Pose partnerHeading250 = poseFactory.of(10, 110, 250);
-    private final Pose partnerHeading270 = poseFactory.of(10, 110, 270);
+    // Reuse CloseWithPartner's near-flower approach after shooting from CLOSE.
+    private final Pose threeTipNearControl1 = poseFactory.of(48.1286, 20.3037, 0);
+    private final Pose threeTipNearControl2 = poseFactory.of(36.8512, 49.0427, 0);
+    private final Pose threeTipNearFlower = poseFactory.of(13, 45.633, 180);
+    private final Pose threeTipNearHeadingStart = poseFactory.of(13, 45.633, 250);
+    private final Pose farPartnerPickup = poseFactory.of(17.9992, 131.6677, 0);
+    private final Pose farPartnerPickupControl1 = poseFactory.of(36.9429, 105.9457, 0);
+    private final Pose farPartnerPickupControl2 = poseFactory.of(34.7579, 135.92, 0);
+    private final Pose farPartnerPickupSegment1Start = poseFactory.of(17.9992, 131.6677, 90);
+    private final Pose farPartnerPickupSegment1End = poseFactory.of(17.9992, 131.6677, 20);
+    private final Pose farPartnerPickupSegment2Heading = poseFactory.of(17.9992, 131.6677, 20);
+    private final Pose farPartnerPickupSegment3Start = poseFactory.of(17.9992, 131.6677, 20);
+    private final Pose farPartnerPickupSegment3End = poseFactory.of(17.9992, 131.6677, 0);
+    private final Pose farPartnerPickupSegment4Heading = poseFactory.of(17.9992, 131.6677, 0);
     private final Pose closeShootingFromPartnerPickup = poseFactory.of(42.92, 14.34, 250);
-    private final Pose closeShootingFromPartnerPickupControl1 = poseFactory.of(21.3503, 26.7287, 0);
+    private final Pose closeShootingFromPartnerPickupControl1 = poseFactory.of(45.3478, 133.6692, 0);
+    private final Pose closeShootingFromPartnerPickupControl2 = poseFactory.of(17.2035, 44.4339, 0);
+    private final Pose closeShootingFromPartnerPickupSegment1Heading = poseFactory.of(42.92, 14.34, 0);
+    private final Pose closeShootingFromPartnerPickupSegment2Start = poseFactory.of(42.92, 14.34, 0);
+    private final Pose closeShootingFromPartnerPickupSegment2End = poseFactory.of(42.92, 14.34, 270);
+    private final Pose closeShootingFromPartnerPickupSegment3Start = poseFactory.of(42.92, 14.34, 270);
+    private final Pose closeShootingFromPartnerPickupSegment3End = poseFactory.of(42.92, 14.34, 250);
+    private final Pose closeShootingFromPartnerPickupSegment4Heading = poseFactory.of(42.92, 14.34, 250);
 
-    public Path threeTipFlowerNearFromFar() {
-        return Paths.curve(flowerFar, threeTipNearControl1, threeTipNearControl2, threeTipNearFlower)
-                .heading(Interpolator.piecewise()
-                        .until(0.7896, Interpolator.linear(threeTipNearHeadingStart, threeTipNearFlower))
-                        .until(1, Interpolator.constant(threeTipNearFlower)));
+    public Path threeTipFlowerNearFromClose() {
+        return Paths.curve(closeShootingFromPartnerPickup, threeTipNearControl1, threeTipNearControl2,
+                threeTipNearFlower).heading(Interpolator.piecewise()
+                .until(0.2095, Interpolator.linear(threeTipNearHeadingStart, threeTipNearFlower))
+                .until(1, Interpolator.constant(threeTipNearFlower)));
     }
 
     public Path threeTipCloseShootingFromFlower() {
-        return Paths.curve(threeTipNearFlower, closeShootingFromFlowerControl1, closeShootingFromFlower)
-                .linear(threeTipNearFlower, closeShootingFromFlower);
-    }
-
-    public Path threeTipFarShootingFromNearFlower() {
-        return Paths.curve(threeTipNearFlower, flowerNearFromFarControl2, flowerNearFromFarControl1,
-                farShootingFromFlower).linear(threeTipNearFlower, farShootingFromFlower);
+        return Paths.curve(threeTipNearFlower, closeShootingFromFlowerControl1, closeShootingFromPartnerPickup)
+                .linear(threeTipNearFlower, closeShootingFromPartnerPickup);
     }
 
     public Path farPartnerPickup() {
-        return Paths.curve(closeShootingFromFlower, farPartnerPickupControl1,
-                farPartnerPickupControl2, farPartnerPickup).heading(Interpolator.piecewise()
-                .until(0.1602, Interpolator.linear(partnerHeading250, partnerHeading270))
-                .until(0.4648, Interpolator.constant(partnerHeading270))
-                .until(0.6408, Interpolator.linear(partnerHeading270, farPartnerPickup))
-                .until(1, Interpolator.constant(farPartnerPickup)));
+        return Paths.curve(flowerFar, farPartnerPickupControl1, farPartnerPickupControl2, farPartnerPickup)
+                .heading(Interpolator.piecewise()
+                .until(0.1602, Interpolator.linear(farPartnerPickupSegment1Start, farPartnerPickupSegment1End))
+                .until(0.3882, Interpolator.constant(farPartnerPickupSegment2Heading))
+                .until(0.5836, Interpolator.linear(farPartnerPickupSegment3Start, farPartnerPickupSegment3End))
+                .until(1, Interpolator.constant(farPartnerPickupSegment4Heading)));
     }
 
     public Path closeShootingFromPartnerPickup() {
         return Paths.curve(farPartnerPickup, closeShootingFromPartnerPickupControl1,
-                closeShootingFromPartnerPickup).heading(Interpolator.piecewise()
-                .until(0.309, Interpolator.constant(farPartnerPickup))
-                .until(0.8239, Interpolator.linear(farPartnerPickup, closeShootingFromPartnerPickup))
-                .until(1, Interpolator.constant(closeShootingFromPartnerPickup)));
+                closeShootingFromPartnerPickupControl2, closeShootingFromPartnerPickup)
+                .heading(Interpolator.piecewise()
+                .until(0.1901, Interpolator.constant(closeShootingFromPartnerPickupSegment1Heading))
+                .until(0.5202, Interpolator.linear(closeShootingFromPartnerPickupSegment2Start, closeShootingFromPartnerPickupSegment2End))
+                .until(0.7835, Interpolator.linear(closeShootingFromPartnerPickupSegment3Start, closeShootingFromPartnerPickupSegment3End))
+                .until(1, Interpolator.constant(closeShootingFromPartnerPickupSegment4Heading)));
     }
 
     public Path threeTipParking() {
@@ -252,7 +261,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     private PathChain flowerFarPath, farReturnPath, flowerNearPath, closeReturnPath, parkingPath;
     private PathChain lastFarReturnPath, closeToFarPath, parkingFromFarPath;
     private PathChain threeTipFlowerNearPath, partnerPickupPath, partnerCloseReturnPath, threeTipParkingPath;
-    private PathChain threeTipCloseReturnPath, threeTipLastFarReturnPath;
+    private PathChain threeTipCloseReturnPath;
     private boolean threeTipAlone;
     private boolean previousThreeTipY;
     private long turretAimWaitStartedNanos;
@@ -369,9 +378,8 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         lastFarReturnPath = PedroComponent.follower().pathBuilder().addPath(farShootingFromNearFlower()).build();
         closeToFarPath = PedroComponent.follower().pathBuilder().addPath(closeToFarShooting()).build();
         parkingFromFarPath = PedroComponent.follower().pathBuilder().addPath(parkingFromFar()).build();
-        threeTipFlowerNearPath = PedroComponent.follower().pathBuilder().addPath(threeTipFlowerNearFromFar()).build();
+        threeTipFlowerNearPath = PedroComponent.follower().pathBuilder().addPath(threeTipFlowerNearFromClose()).build();
         threeTipCloseReturnPath = PedroComponent.follower().pathBuilder().addPath(threeTipCloseShootingFromFlower()).build();
-        threeTipLastFarReturnPath = PedroComponent.follower().pathBuilder().addPath(threeTipFarShootingFromNearFlower()).build();
         partnerPickupPath = PedroComponent.follower().pathBuilder().addPath(farPartnerPickup())
                 .addParametricCallback(PARTNER_PICKUP_SLOW_START, () ->
                         PedroComponent.follower().setMaxPowerScaling(PARTNER_PICKUP_SLOW_POWER)).build();
@@ -598,13 +606,13 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 enterStage(AutonStage.SHOOT), shoot(0.5, this::recordFarVolley),
 
                 threeTipFarFlowerAndShoot(),
-                threeTipCollectNearFlower(),
-                finalShotApproach(),
+                threeTipCollectPartner(),
+                threeTipPartnerShotApproach(),
                 enterStage(AutonStage.SHOOT), shoot(0.5),
                 // Evaluate AFTER the hive decision. FAR fallback always parks, as in standard mode.
                 new IfElseCommand(() -> shootLastBallsFromFar,
                         new SequentialGroup(enterStage(AutonStage.PARK), new FollowPath(parkingFromFarPath)),
-                        partnerPickupAndFinalCloseShot()),
+                        nearFlowerAndFinalCloseShot()),
                 new WaitUntil(() -> !shotSequence.isActive()),
                 new InstantCommand(() -> ShooterSubsystem2026.INSTANCE.stop()),
                 new InstantCommand(() -> IntakeWithSensorsSubsystem2026.INSTANCE.stopIntake()),
@@ -628,42 +636,60 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     private Command threeTipCollectNearFlower() {
         return collectUntilFull(new SequentialGroup(
                 enterStage(AutonStage.DRIVE_TO_FLOWER),
-                // Raise only after leaving the Far flower, then lower for the approaching near flower.
-                // Keep those commands ordered so a late raise cannot undo near-flower lowering.
                 new ParallelGroup(
                         // TODO: Add a timeout for the Three Tip near-flower approach.
                         new FollowPath(threeTipFlowerNearPath),
                         new InstantCommand(() -> IntakeWithSensorsSubsystem2026.INSTANCE.intakeForward()),
-                        new SequentialGroup(new Delay(0.5),
-                                new InstantCommand(() -> FlowerIntakeSubsystem2026.INSTANCE.moveUp()),
-                                new WaitUntil(() -> PedroComponent.follower().getPose()
-                                        .distanceFrom(threeTipNearFlower) <= 30.0),
-                                new InstantCommand(() -> FlowerIntakeSubsystem2026.INSTANCE.moveDown()))),
+                        new InstantCommand(() -> FlowerIntakeSubsystem2026.INSTANCE.moveDown())),
                 enterStage(AutonStage.COLLECT), new Delay(FLOWERY_WAIT_SECONDS)));
     }
 
-    private Command partnerPickupAndFinalCloseShot() {
+    private Command threeTipCollectPartner() {
+        return collectUntilFull(new SequentialGroup(
+                enterStage(AutonStage.DRIVE_TO_PARTNER),
+                new ParallelGroup(
+                        new FollowPath(partnerPickupPath).endAfter(PARTNER_PICKUP_APPROACH_TIMEOUT_SECONDS),
+                        new InstantCommand(() -> IntakeWithSensorsSubsystem2026.INSTANCE.intakeForward()),
+                        new SequentialGroup(new Delay(0.5),
+                                new InstantCommand(() -> FlowerIntakeSubsystem2026.INSTANCE.moveUp()))),
+                enterStage(AutonStage.COLLECT), new Delay(PARTNER_PICKUP_WAIT_SECONDS)));
+    }
+
+    private Command threeTipPartnerShotApproach() {
         return new SequentialGroup(
-                collectUntilFull(new SequentialGroup(
-                        enterStage(AutonStage.DRIVE_TO_PARTNER),
-                        new ParallelGroup(
-                                new FollowPath(partnerPickupPath).endAfter(PARTNER_PICKUP_APPROACH_TIMEOUT_SECONDS),
-                                new InstantCommand(() -> IntakeWithSensorsSubsystem2026.INSTANCE.intakeForward())),
-                        enterStage(AutonStage.COLLECT), new Delay(PARTNER_PICKUP_WAIT_SECONDS))),
+                enterStage(AutonStage.DRIVE_TO_SHOOT),
+                // Also raise on early-full departure if collection canceled the delayed raise.
+                new InstantCommand(() -> FlowerIntakeSubsystem2026.INSTANCE.moveUp()),
+                new InstantCommand(() -> startShooter(SHOT_4_CLOSE_RPM)),
+                followFromCurrent(partnerCloseReturnPath, this::partnerCloseReturnFromCurrent),
+                new IfElseCommand(() -> useLimelight,
+                        waitForCloseHiveUpOrTimeout(), new InstantCommand(() -> {})),
+                new IfElseCommand(() -> shootLastBallsFromFar,
+                        new SequentialGroup(
+                                enterStage(AutonStage.DRIVE_TO_SHOOT),
+                                new InstantCommand(() -> startShooter(SHOT_4_FAR_RPM)),
+                                new FollowPath(closeToFarPath)),
+                        new InstantCommand(() -> {})));
+    }
+
+    private Command nearFlowerAndFinalCloseShot() {
+        return new SequentialGroup(
+                threeTipCollectNearFlower(),
                 enterStage(AutonStage.DRIVE_TO_SHOOT),
                 new InstantCommand(() -> startShooter(THREE_TIP_SHOT_5_CLOSE_RPM)),
-                // Four balls can end collection before its endpoint or before its final turn.
-                followFromCurrent(partnerCloseReturnPath, this::partnerCloseReturnFromCurrent),
+                returnFromFlower(threeTipCloseReturnPath),
                 enterStage(AutonStage.SHOOT), shoot(0.5),
                 enterStage(AutonStage.PARK), new FollowPath(threeTipParkingPath));
     }
 
     private PathChain partnerCloseReturnFromCurrent() {
         Pose current = PedroComponent.follower().getPose().copy();
-        Path path = Paths.curve(current, closeShootingFromPartnerPickupControl1, closeShootingFromPartnerPickup)
+        Path path = Paths.curve(current, closeShootingFromPartnerPickupControl1,
+                closeShootingFromPartnerPickupControl2, closeShootingFromPartnerPickup)
                 .heading(Interpolator.piecewise()
-                        .until(0.309, Interpolator.constant(current))
-                        .until(0.8239, Interpolator.linear(current, closeShootingFromPartnerPickup))
+                        .until(0.1901, Interpolator.constant(current))
+                        .until(0.5202, Interpolator.linear(current, closeShootingFromPartnerPickupSegment2End))
+                        .until(0.7835, Interpolator.linear(closeShootingFromPartnerPickupSegment3Start, closeShootingFromPartnerPickupSegment3End))
                         .until(1, Interpolator.constant(closeShootingFromPartnerPickup)));
         return new PathChain(path);
     }
@@ -724,11 +750,11 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     }
 
     private Command closeFlowerReturnForMode() {
-        return threeTipAlone ? returnFromFlower(threeTipCloseReturnPath) : returnFromFlower(closeReturnPath);
+        return returnFromFlower(closeReturnPath);
     }
 
     private Command farFlowerReturnForMode() {
-        return threeTipAlone ? returnFromFlower(threeTipLastFarReturnPath) : returnFromFlower(lastFarReturnPath);
+        return returnFromFlower(lastFarReturnPath);
     }
 
     /** Positive current NEAR-face UP permits CLOSE; DOWN, missing tags or faults fall back FAR. */
@@ -940,7 +966,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 : "<b><font color='red'>Favorite fruit: Raspberries!!! (Red)</font></b>");
         telemetry.addLine("");
         telemetry.addData("Plan", threeTipAlone
-                ? "close -> garden/far -> far flower/shot -> near flower/close -> partner pickup/close -> park (FAR fallback parks)"
+                ? "close -> garden/far -> far flower/shot -> partner pickup/close -> near flower/close -> park (FAR fallback parks)"
                 : "stationary close -> garden -> far -> far flower -> far -> close flower -> selected final shot -> park");
         telemetry.addLine("");
 

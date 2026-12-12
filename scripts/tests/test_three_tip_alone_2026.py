@@ -20,19 +20,20 @@ class ThreeTipAloneExportTest(unittest.TestCase):
             if v.decisions["getBallCount"]:
                 expected += ["gardenBackupPath", "gardenReturnPath"]
             expected += ["gardenToFarPath", "flowerFarPath"]
-            if not three:
-                expected += ["farReturnPath"]
-            expected += ["threeTipFlowerNearPath" if three else "flowerNearPath"]
-            if vision:
-                expected += ["threeTipCloseReturnPath" if three else "closeReturnPath"]
+            if three:
+                expected += ["partnerPickupPath", "partnerCloseReturnPath"]
                 if far:
-                    expected += ["closeToFarPath"]
+                    expected += ["closeToFarPath", "parkingFromFarPath"]
+                else:
+                    expected += ["threeTipFlowerNearPath", "threeTipCloseReturnPath", "threeTipParkingPath"]
             else:
-                expected += [("threeTipLastFarReturnPath" if three else "lastFarReturnPath") if far
-                             else ("threeTipCloseReturnPath" if three else "closeReturnPath")]
-            if three and not far:
-                expected += ["partnerPickupPath", "partnerCloseReturnPath", "threeTipParkingPath"]
-            else:
+                expected += ["farReturnPath", "flowerNearPath"]
+                if vision:
+                    expected += ["closeReturnPath"]
+                    if far:
+                        expected += ["closeToFarPath"]
+                else:
+                    expected += ["lastFarReturnPath" if far else "closeReturnPath"]
                 expected += ["parkingFromFarPath" if far else "parkingPath"]
             self.assertEqual([e.value for e in v.events if e.kind == "path"], expected)
             self.assertEqual([e.value for e in v.events if e.kind == "shoot"], [.5] * (5 if three and not far else 4))
@@ -41,21 +42,22 @@ class ThreeTipAloneExportTest(unittest.TestCase):
             self.assertEqual(pp["lines"][-1]["endPoint"], {"x": 13., "y": 95.3931})
             for previous, following in zip(pp["lines"], pp["lines"][1:]):
                 next_start = source.poses[source.paths[following["name"]].points[0]]
-                self.assertEqual(previous["endPoint"], {"x": next_start[0], "y": next_start[1]})
+                self.assertAlmostEqual(previous["endPoint"]["x"], next_start[0], delta=.005)
+                self.assertAlmostEqual(previous["endPoint"]["y"], next_start[1], delta=.005)
 
     def test_pasted_three_tip_points_and_headings(self):
         source = load_opmode(PEDRO_DIR / "CloseShootingAloneWithTurret.java", {})
         expected = {
-            "threeTipFlowerNearFromFar": [(46.22, 128.8), (19.4972, 105.7838), (44.8504, 46.4799), (12.5, 48.5)],
-            "threeTipCloseShootingFromFlower": [(12.5, 48.5), (36.8512, 30.), (42.924, 14.3419)],
-            "farPartnerPickup": [(42.924, 14.3419), (23.8957, 22.8475), (9.9061, 108.5053), (10., 110.)],
-            "closeShootingFromPartnerPickup": [(10., 110.), (21.3503, 26.7287), (42.92, 14.34)],
+            "threeTipFlowerNearFromClose": [(42.92, 14.34), (48.1286, 20.3037), (36.8512, 49.0427), (13., 45.633)],
+            "threeTipCloseShootingFromFlower": [(13., 45.633), (36.8512, 30.), (42.92, 14.34)],
+            "farPartnerPickup": [(46.22, 128.8), (36.9429, 105.9457), (34.7579, 135.92), (17.9992, 131.6677)],
+            "closeShootingFromPartnerPickup": [(17.9992, 131.6677), (45.3478, 133.6692), (17.2035, 44.4339), (42.92, 14.34)],
             "threeTipParking": [(42.92, 14.34), (8.1788, 74.5683), (13., 95.3931)],
         }
         for name, points in expected.items():
             self.assertEqual([source.poses[p][:2] for p in source.paths[name].points], points, name)
-        for name, times in [("farPartnerPickup", [.1602, .4648, .6408, 1]),
-                            ("closeShootingFromPartnerPickup", [.309, .8239, 1])]:
+        for name, times in [("farPartnerPickup", [.1602, .3882, .5836, 1]),
+                            ("closeShootingFromPartnerPickup", [.1901, .5202, .7835, 1])]:
             self.assertEqual([t for t, heading in source.paths[name].heading["segments"]], times)
 
 

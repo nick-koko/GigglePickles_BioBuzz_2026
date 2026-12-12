@@ -20,7 +20,7 @@ ignored.
 
 Usage (from the repo root):
     python scripts/export_pp_2026.py
-    python scripts/export_pp_2026.py --java TeamCode/.../FarWithPartner.java --outdir pedro_paths
+    python scripts/export_pp_2026.py --java TeamCode/.../FarWithPartnerWithTurret.java --outdir pedro_paths
 """
 
 import argparse
@@ -42,8 +42,7 @@ SHOT_CONTROLLER = (
     REPO_ROOT / "TeamCode" / "src" / "main" / "java" / "org" / "firstinspires" / "ftc" / "teamcode"
     / "subsystems" / "ShotSequenceController2026.java"
 )
-DEFAULT_OPMODES = ["CloseShootingAlone.java", "CloseWithPartner.java", "FarWithPartner.java",
-                   "CloseShootingAloneWithTurret.java", "CloseWithPartnerWithTurret.java", "FarWithPartnerWithTurret.java",
+DEFAULT_OPMODES = ["CloseShootingAloneWithTurret.java", "CloseWithPartnerWithTurret.java", "FarWithPartnerWithTurret.java",
                    "CloseWithPartnerShootingOnlyOnceWithTurret.java", "FastTippingWithPartnerTryFor4.java"]
 
 # Readable names for branch conditions: key -> (name when true, name when false).
