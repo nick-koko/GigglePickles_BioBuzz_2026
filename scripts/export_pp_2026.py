@@ -401,7 +401,7 @@ def expand(expr: str, src: OpModeSource, in_parallel: bool = False, depth: int =
 
     # Static visualizer exports show the nominal pickup route. Runtime capacity can
     # interrupt this wrapper anywhere on that route; it does not change the geometry.
-    collecting = re.match(r"(?:this\.)?collectUntilFull\(", expr)
+    collecting = re.match(r"(?:this\.)?(?:collectUntilFull|guardGardenRecovery)\(", expr)
     if collecting:
         open_idx = collecting.end() - 1
         args = split_top_level(expr[open_idx + 1:matching_paren(expr, open_idx)])

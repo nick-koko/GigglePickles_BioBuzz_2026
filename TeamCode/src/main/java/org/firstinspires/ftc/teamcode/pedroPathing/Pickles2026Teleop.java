@@ -235,10 +235,6 @@ public class Pickles2026Teleop extends NextFTCOpMode {
         double pinpointYawScalar = PedroComponent.follower().getPoseTracker().getLocalizer().getTurningMultiplier();
         telemetry.addData("Pinpoint current yaw scalar", "%.8f", pinpointYawScalar);
 
-        double pinpointYawScalar = PedroComponent.follower().getPoseTracker().getLocalizer().getTurningMultiplier();
-        telemetry.addData("What scalar we have", "%.6f", pinpointYawScalar);
-        telemetry.addData("What scalar we want", "%.6f", pinpointYawScalar * 0.9971);
-
         if (selectAllianceSide) {
             if (gamepad1.xWasPressed()) {
                 GlobalRobotData.allianceSide = GlobalRobotData.COLOR.BLUE;

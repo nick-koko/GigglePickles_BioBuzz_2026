@@ -37,6 +37,20 @@ After the CLOSE shot, the garden approach uses the existing garden controls and 
 
 The Far-flower approach retains `.endAfter(2.5)` and its existing 0.2-second delay before lowering the flower mechanism. The CLOSE-flower approach still has a `// TODO: Add a timeout...` comment. All shots retain their current 0.5-second feed-start departure delays and the shared feed duration.
 
+## Garden obstruction recovery
+
+`gardenAndFinalCloseShot()` is wrapped by `guardGardenRecovery`. `ENABLE_GARDEN_RECOVERY=true` enables detection only after entering the garden phase in Partner Preloads Only. The guard remains active during the shot return and parking. The default two-volley strategy does not enter this guard. Nominal paths and the existing garden retry remain the normal route.
+
+- Chassis detection requires Pedro busy, more than `GARDEN_ARRIVAL_DISTANCE_INCHES=3` from the destination, and less than `GARDEN_STUCK_DISTANCE_INCHES=0.5` translation and `GARDEN_STUCK_ANGLE_DEGREES=5` heading change over `GARDEN_STUCK_WINDOW_SECONDS=0.75`. Heading differences wrap correctly. Four counted balls let collection cancellation take priority.
+- Positive commanded intake RPM arms a stall check. Allow `GARDEN_INTAKE_STARTUP_SECONDS=0.4`, then require measured speed below `GARDEN_INTAKE_STALL_RATIO=0.25` of command for `GARDEN_INTAKE_STALL_SECONDS=0.35`. Intentional capacity stops reset this check.
+- The approach's existing 4.5s timeout also triggers recovery. `GARDEN_SHOOT_RETURN_TIMEOUT_SECONDS=3` bounds the return and `PARK_TIME_REMAINING_SECONDS` bounds a parking attempt.
+- First obstruction cancels the whole garden/return routine, follower and shot callbacks, closes the gate, and stops collection while preserving tracked inventory. `backOutOfGarden()` follows a line opposite the actual intake heading at `GARDEN_RECOVERY_BACKUP_POWER=0.35`, up to `GARDEN_RECOVERY_BACKUP_INCHES=6`, clamped to a 6.5-inch field inset. Its `GARDEN_RECOVERY_BACKUP_SECONDS=1` deadline breaks following. Only the intake reverses for `GARDEN_RECOVERY_REVERSE_SECONDS=0.5`, through the existing `runOnlyIntakeReverse()` output mode. Transfer/feeder stay stopped. The full reverse pulse is retained if the backup arrives early.
+- At least 0.5 inches of measured backup displacement permits the escape route. With positive tracked count and time before the final-shot cutoff, reanchor the existing CLOSE-return geometry, shoot only within 3 inches of the shooting pose, and park. Empty inventory or insufficient time goes to park from the actual pose. No new hive check is added after the prior successful CLOSE shot.
+- A failed backup, second obstruction, or invalid pose stops drive, intake stages and shooter. There is one recovery attempt for the opmode, including deadline parking after garden entry. The global parking deadline may interrupt the backup, clearing reverse before its parking command starts.
+- Init validates all recovery thresholds. Status appears in running telemetry. `GARDEN_OBSTRUCTION` logs pre-stop command/measured RPM, stage, pose and count. Backup start/end, skipped shot and terminal stop have dedicated events. These adjustable thresholds require robot testing.
+
+`GardenRecovery2026Test` checks detection windows, movement/turn exemptions, commanded stops, startup allowance, actual isolated reverse/gate outputs, backup geometry, failed/successful backup, cancellation, inventory preservation and the one-attempt limit. Static `.pp` exports traverse the nominal guard input and omit runtime obstruction routes.
+
 ## Global parking deadline
 
 `ParkDeadlineCommand` wraps all startup, waits, pickups, retries, hive checks, aiming and feeding. At `AUTON_DURATION_SECONDS - PARK_TIME_REMAINING_SECONDS` (30 - 3 = 27 seconds after Play), it cancels the active routine before it advances, breaks Pedro following, cancels shot/boost/callbacks, stops shooter/intake/transfer/feeder, and starts one actual-pose parking command. Already parking/done is left alone. Stop cancels without launching parking.

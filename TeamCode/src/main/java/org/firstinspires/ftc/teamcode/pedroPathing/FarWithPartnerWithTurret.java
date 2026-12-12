@@ -86,6 +86,21 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     public static double GARDEN_SLOW_START = 0.75;
     public static double GARDEN_SLOW_POWER = 0.40;
 
+    // One bounded nectar recovery, limited to this opmode's garden phase and departures.
+    public static boolean ENABLE_GARDEN_RECOVERY = true;
+    public static double GARDEN_STUCK_WINDOW_SECONDS = 0.75;
+    public static double GARDEN_STUCK_DISTANCE_INCHES = 0.5;
+    public static double GARDEN_STUCK_ANGLE_DEGREES = 5.0;
+    public static double GARDEN_ARRIVAL_DISTANCE_INCHES = 3.0;
+    public static double GARDEN_INTAKE_STALL_RATIO = 0.25;
+    public static double GARDEN_INTAKE_STALL_SECONDS = 0.35;
+    public static double GARDEN_INTAKE_STARTUP_SECONDS = 0.4;
+    public static double GARDEN_RECOVERY_BACKUP_INCHES = 6.0;
+    public static double GARDEN_RECOVERY_BACKUP_POWER = 0.35;
+    public static double GARDEN_RECOVERY_BACKUP_SECONDS = 1.0;
+    public static double GARDEN_RECOVERY_REVERSE_SECONDS = 0.5;
+    public static double GARDEN_SHOOT_RETURN_TIMEOUT_SECONDS = 3.0;
+
     public static double GARDEN_INTAKE_WAIT_SECONDS = 1.0;
     public static double GARDEN_RETRY_WAIT_SECONDS = 0.5;
     public static double GARDEN_BACKUP_POWER = 0.5;
@@ -291,6 +306,8 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
 
     private AutonStage autonStage = AutonStage.READY;
     private long stageStartNanos;
+    private boolean gardenProtectionActive, gardenRecoveryAttempted, gardenBackupSucceeded;
+    private String gardenRecoveryStatus = "IDLE";
     private final ShotSequenceController2026 shotSequence =
             new ShotSequenceController2026();
     private final AutonomousShooterRpm2026 shooterRpm = new AutonomousShooterRpm2026();
@@ -324,6 +341,8 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
         }
         validateTimingConfiguration();
         runningAutonomous = null;
+        gardenProtectionActive = gardenRecoveryAttempted = gardenBackupSucceeded = false;
+        gardenRecoveryStatus = "IDLE";
         AutonomousShooterRpm2026.validateFixedTargets(SHOT_1_PRELOAD_RPM, SHOT_2_FAR_RPM, SHOT_3_CLOSE_RPM, SHOT_3_FAR_FALLBACK_RPM, SHOT_4_CLOSE_RPM);
         AutonomousShooterRpm2026.validateConfiguration(USE_SHOT_MAP);
         logging.registerConfigurationClass(ShotTable.class);
@@ -674,7 +693,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     }
 
     private Command gardenAndFinalCloseShot() {
-        return new SequentialGroup(
+        return guardGardenRecovery(new SequentialGroup(
                 collectFromGarden(gardenFromClosePath),
                 new IfElseCommand(this::hasTimeForFinalCloseShot,
                         new SequentialGroup(
@@ -689,7 +708,220 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
                                 shoot(0.5),
                                 parkFrom(farParkingFromClosePath)),
                         parkFrom(farParkingAfterGardenPath))
-        );
+        ));
+    }
+
+    /** Wrap the garden, shot return and park so the first obstruction recovers and the next stops. */
+    private Command guardGardenRecovery(Command routine) {
+        return new Command() {
+            private Command active;
+            private GardenMotionWatch watch;
+            private boolean done, recovering;
+            @Override public void start() {
+                done = recovering = false;
+                gardenProtectionActive = ENABLE_GARDEN_RECOVERY;
+                watch = new GardenMotionWatch();
+                active = routine;
+                active.start();
+            }
+            @Override public void update() {
+                if (done) return;
+                long now = System.nanoTime();
+                String reason = "";
+                if (gardenProtectionActive && !recovering) {
+                    Pose pose = PedroComponent.follower().getPose();
+                    Pose goal = autonStage == AutonStage.PARK ? farParking
+                            : autonStage == AutonStage.DRIVE_TO_SHOOT ? closeShoot2 : gardenFromHive;
+                    boolean travelling = PedroComponent.follower().isBusy()
+                            && pose.distanceFrom(goal) > GARDEN_ARRIVAL_DISTANCE_INCHES;
+                    // Give a full collection's cancellation callback priority over a stall observation.
+                    boolean collectionFull = (autonStage == AutonStage.DRIVE_TO_GARDEN
+                            || autonStage == AutonStage.COLLECT || autonStage == AutonStage.GARDEN_RETRY)
+                            && IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount() >= FULL_BALL_COUNT;
+                    if (collectionFull) travelling = false;
+                    reason = watch.update(now, pose, travelling,
+                            IntakeWithSensorsSubsystem2026.INSTANCE.getAppliedIntakeRpm(),
+                            IntakeWithSensorsSubsystem2026.INSTANCE.getMeasuredIntakeMotorRpm());
+                    double stageSeconds = (now-stageStartNanos)/1e9;
+                    if (reason.isEmpty() && !collectionFull && autonStage == AutonStage.DRIVE_TO_GARDEN
+                            && stageSeconds >= GARDEN_APPROACH_TIMEOUT_SECONDS)
+                        reason = "GARDEN_APPROACH_TIMEOUT";
+                    if (reason.isEmpty() && autonStage == AutonStage.DRIVE_TO_SHOOT
+                            && stageSeconds >= GARDEN_SHOOT_RETURN_TIMEOUT_SECONDS)
+                        reason = "SHOT_RETURN_TIMEOUT";
+                    if (reason.isEmpty() && autonStage == AutonStage.PARK
+                            && stageSeconds >= PARK_TIME_REMAINING_SECONDS)
+                        reason = "PARK_TIMEOUT";
+                }
+                if (!reason.isEmpty()) {
+                    logging.event("GARDEN_OBSTRUCTION", "reason=" + reason + " stage=" + autonStage
+                            + " pose=" + PedroComponent.follower().getPose()
+                            + " balls=" + IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount()
+                            + " commanded_rpm=" + IntakeWithSensorsSubsystem2026.INSTANCE.getAppliedIntakeRpm()
+                            + " measured_rpm=" + IntakeWithSensorsSubsystem2026.INSTANCE.getMeasuredIntakeMotorRpm());
+                    active.stop(true);
+                    stopGardenMotion();
+                    if (gardenRecoveryAttempted || reason.equals("INVALID_POSE")) {
+                        finishStopped("SECOND_OBSTRUCTION_" + reason);
+                        return;
+                    }
+                    gardenRecoveryAttempted = true;
+                    gardenRecoveryStatus = reason;
+                    recovering = true;
+                    active = recoverGardenAndFinish();
+                    active.start();
+                    return;
+                }
+                active.update();
+                // Backup has its own finite timer; resume the watchdog for the escape route.
+                if (recovering && !gardenRecoveryStatus.equals("BACKING_OUT")) {
+                    recovering = false;
+                    watch = new GardenMotionWatch();
+                }
+                if (active.isDone()) {
+                    active.stop(false);
+                    PedroComponent.follower().breakFollowing();
+                    done = true;
+                }
+            }
+            private void finishStopped(String reason) {
+                gardenRecoveryStatus = reason;
+                stopGardenMotion();
+                ShooterSubsystem2026.INSTANCE.stop();
+                autonStage = AutonStage.DONE;
+                logging.event("GARDEN_RECOVERY_STOPPED", reason);
+                done = true;
+            }
+            @Override public boolean isDone() { return done; }
+            @Override public void stop(boolean interrupted) {
+                if (done) return;
+                done = true;
+                active.stop(true);
+                stopGardenMotion();
+            }
+        };
+    }
+
+    private void stopGardenMotion() {
+        PedroComponent.follower().breakFollowing();
+        autonomousShots.cancel();
+        IntakeWithSensorsSubsystem2026.INSTANCE.stopIntake();
+        // Apply the closed gate and zero outputs immediately; preserve the tracked inventory.
+        IntakeWithSensorsSubsystem2026.INSTANCE.periodic();
+    }
+
+    private Command recoverGardenAndFinish() {
+        return new SequentialGroup(
+                backOutOfGarden(),
+                new IfElseCommand(() -> gardenBackupSucceeded,
+                        new IfElseCommand(() -> hasTimeForFinalCloseShot()
+                                && IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount() > 0,
+                                new SequentialGroup(
+                                        enterStage(AutonStage.DRIVE_TO_SHOOT),
+                                        new InstantCommand(() -> startShooter(SHOT_4_CLOSE_RPM)),
+                                        followFromCurrent(closeshoot2Path, () -> new PathChain(closeShotPathsFrom(
+                                                PedroComponent.follower().getPose(), flowerIsDown()))),
+                                        new IfElseCommand(() -> PedroComponent.follower().getPose()
+                                                .distanceFrom(closeShoot2) <= GARDEN_ARRIVAL_DISTANCE_INCHES,
+                                                new SequentialGroup(settleBeforeShot(0.25),
+                                                        enterStage(AutonStage.SHOOT), shoot(0.5)),
+                                                new InstantCommand(() -> logging.event("GARDEN_RECOVERY_SHOT_SKIPPED", "OUTSIDE_SHOOT_POSITION"))),
+                                        parkFrom(farParkingFromClosePath)),
+                                parkFrom(farParkingAfterGardenPath)),
+                        new InstantCommand(() -> {
+                            stopGardenMotion();
+                            ShooterSubsystem2026.INSTANCE.stop();
+                            autonStage = AutonStage.DONE;
+                            gardenRecoveryStatus = "BACKUP_FAILED_STOPPED";
+                            logging.event("GARDEN_RECOVERY_STOPPED", gardenRecoveryStatus);
+                        })));
+    }
+
+    private Command backOutOfGarden() {
+        return new Command() {
+            private long started;
+            private Pose origin;
+            private Command backing;
+            private boolean done, reverseStopped;
+            @Override public void start() {
+                done = reverseStopped = false;
+                gardenBackupSucceeded = false;
+                gardenRecoveryStatus = "BACKING_OUT";
+                started = System.nanoTime();
+                origin = PedroComponent.follower().getPose().copy();
+                // Pedro heading zero points along the intake's forward direction.
+                Pose destination = new Pose(
+                        Math.max(6.5, Math.min(137.5, origin.getX()-GARDEN_RECOVERY_BACKUP_INCHES*Math.cos(origin.getHeading()))),
+                        Math.max(6.5, Math.min(137.5, origin.getY()-GARDEN_RECOVERY_BACKUP_INCHES*Math.sin(origin.getHeading()))),
+                        origin.getHeading());
+                backing = new FollowPath(new PathChain(Paths.line(origin, destination).constant(origin)),
+                        true, GARDEN_RECOVERY_BACKUP_POWER);
+                backing.start();
+                IntakeWithSensorsSubsystem2026.INSTANCE.runOnlyIntakeReverse();
+                IntakeWithSensorsSubsystem2026.INSTANCE.periodic();
+                logging.event("GARDEN_RECOVERY_BACKUP", "from=" + origin + " to=" + destination);
+            }
+            @Override public void update() {
+                if (done) return;
+                double elapsed = (System.nanoTime()-started)/1e9;
+                backing.update();
+                if (!reverseStopped && elapsed >= GARDEN_RECOVERY_REVERSE_SECONDS) {
+                    IntakeWithSensorsSubsystem2026.INSTANCE.stopIntake();
+                    IntakeWithSensorsSubsystem2026.INSTANCE.periodic();
+                    reverseStopped = true;
+                }
+                // Keep the full reverse pulse even if the backup arrives early.
+                if (elapsed < GARDEN_RECOVERY_BACKUP_SECONDS
+                        && !(backing.isDone() && reverseStopped)) return;
+                gardenBackupSucceeded = PedroComponent.follower().getPose().distanceFrom(origin)
+                        >= GARDEN_STUCK_DISTANCE_INCHES;
+                done = true;
+                backing.stop(true);
+                stopGardenMotion();
+                gardenRecoveryStatus = gardenBackupSucceeded ? "ESCAPING" : "BACKUP_FAILED";
+                // The canceled approach's old timer cannot trip again while escape commands start.
+                autonStage = AutonStage.COLLECT;
+                stageStartNanos = System.nanoTime();
+                logging.event("GARDEN_RECOVERY_BACKUP_END", gardenRecoveryStatus
+                        + " distance_in=" + PedroComponent.follower().getPose().distanceFrom(origin));
+            }
+            @Override public boolean isDone() { return done; }
+            @Override public void stop(boolean interrupted) {
+                if (!done) backing.stop(true);
+                done = true;
+                stopGardenMotion();
+            }
+        };
+    }
+
+    /** Position/angle window and sustained low RPM, sampled only inside the garden guard. */
+    static final class GardenMotionWatch {
+        private Pose anchor;
+        private long motionSince, intakeSince, stalledSince;
+        String update(long now, Pose pose, boolean travelling, double commandedRpm, double measuredRpm) {
+            if (!Double.isFinite(pose.getX()) || !Double.isFinite(pose.getY())
+                    || !Double.isFinite(pose.getHeading())) return "INVALID_POSE";
+            double angle = anchor == null ? 0 : Math.abs(Math.toDegrees(Math.atan2(
+                    Math.sin(pose.getHeading()-anchor.getHeading()), Math.cos(pose.getHeading()-anchor.getHeading()))));
+            if (!travelling || anchor == null || pose.distanceFrom(anchor) >= GARDEN_STUCK_DISTANCE_INCHES
+                    || angle >= GARDEN_STUCK_ANGLE_DEGREES) {
+                anchor = pose.copy();
+                motionSince = now;
+            } else if ((now-motionSince)/1e9 >= GARDEN_STUCK_WINDOW_SECONDS) return "CHASSIS_STUCK";
+            if (commandedRpm <= 0 || !Double.isFinite(commandedRpm)) {
+                intakeSince = stalledSince = 0;
+            } else {
+                if (intakeSince == 0) intakeSince = now;
+                boolean slow = !Double.isFinite(measuredRpm)
+                        || Math.abs(measuredRpm) < commandedRpm*GARDEN_INTAKE_STALL_RATIO;
+                if (!slow || (now-intakeSince)/1e9 < GARDEN_INTAKE_STARTUP_SECONDS) stalledSince = 0;
+                else {
+                    if (stalledSince == 0) stalledSince = now;
+                    if ((now-stalledSince)/1e9 >= GARDEN_INTAKE_STALL_SECONDS) return "INTAKE_STALL";
+                }
+            }
+            return "";
+        }
     }
 
     private boolean closeHiveReady() {
@@ -845,6 +1077,18 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     }
 
     private static void validateTimingConfiguration() {
+        double[] recoveryPositive = {GARDEN_STUCK_WINDOW_SECONDS, GARDEN_STUCK_DISTANCE_INCHES,
+                GARDEN_STUCK_ANGLE_DEGREES, GARDEN_ARRIVAL_DISTANCE_INCHES, GARDEN_INTAKE_STALL_RATIO,
+                GARDEN_INTAKE_STALL_SECONDS, GARDEN_INTAKE_STARTUP_SECONDS, GARDEN_RECOVERY_BACKUP_INCHES,
+                GARDEN_RECOVERY_BACKUP_POWER, GARDEN_RECOVERY_BACKUP_SECONDS, GARDEN_RECOVERY_REVERSE_SECONDS,
+                GARDEN_SHOOT_RETURN_TIMEOUT_SECONDS};
+        for (double value : recoveryPositive)
+            if (!Double.isFinite(value) || value <= 0)
+                throw new IllegalArgumentException("Garden recovery settings must be finite and positive");
+        if (GARDEN_INTAKE_STALL_RATIO > 1 || GARDEN_RECOVERY_BACKUP_POWER > 1
+                || GARDEN_RECOVERY_REVERSE_SECONDS > GARDEN_RECOVERY_BACKUP_SECONDS)
+            throw new IllegalArgumentException("Garden recovery ratio/power must be <=1 and reverse must fit backup time");
+
         if (!Double.isFinite(AUTON_DURATION_SECONDS) || AUTON_DURATION_SECONDS <= 0
                 || !Double.isFinite(PARK_TIME_REMAINING_SECONDS) || PARK_TIME_REMAINING_SECONDS <= 0
                 || PARK_TIME_REMAINING_SECONDS >= AUTON_DURATION_SECONDS
@@ -1017,13 +1261,14 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     }
 
     private Command deadlinePark() {
-        return new SequentialGroup(
+        Command parking = new SequentialGroup(
                 enterStage(AutonStage.PARK),
                 new ParallelGroup(
                         followFromCurrent(farParkingPath, () -> new PathChain(parkingPathsFrom(
                                 PedroComponent.follower().getPose(), flowerIsDown()))),
                         raiseFlowerAfterDelay()),
                 enterStage(AutonStage.DONE));
+        return gardenProtectionActive ? guardGardenRecovery(parking) : parking;
     }
 
     /** Tests use fake children/clock; the production predicate watches every autonomous stage. */
@@ -1249,6 +1494,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
             telemetry.addData("Hive confirmed UP / settle", "%.2f / %.2f s",
                     farHiveWait.getContinuousUpSeconds(), HIVE_UP_SETTLE_SECONDS);
         }
+        telemetry.addData("Garden recovery", gardenRecoveryStatus);
         telemetry.addData("Forced park at", "%.1f sec after Play",
                 AUTON_DURATION_SECONDS - PARK_TIME_REMAINING_SECONDS);
         telemetry.addData(
