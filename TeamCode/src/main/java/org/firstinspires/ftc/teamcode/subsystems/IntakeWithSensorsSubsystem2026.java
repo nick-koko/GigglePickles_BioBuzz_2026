@@ -116,7 +116,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
     private boolean waitingForShotPermission;
     private long shotGateCommandNanos;
     private boolean jamReversing;
-    private boolean intakeOnlyOuttake, previousReverseIntakeOnly;
+    private boolean intakeOnlyOuttake, intakeOnlyFullPowerOuttake, previousReverseIntakeOnly;
     private int incomingEvidenceCount;
     private boolean entryHistory, entryClearObserved, entryPulseArmed=true, secondPositionConfirmed;
     private long entryPulseSinceNanos, entryClearSinceNanos;
@@ -232,7 +232,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         shotPassCounter.reset(0, 0, 0);
         setPreparingShotGate(false);
         jamReversing = false;
-        intakeOnlyOuttake=false;
+        intakeOnlyOuttake=false;intakeOnlyFullPowerOuttake=false;
         intakeMode = IntakeMode.STOPPED;
     }
 
@@ -244,14 +244,22 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
     /** Level override is separate from edge-triggered start; X has priority over every input here. */
     public void updateTeleopCollectionInputs(boolean startPressed, boolean controller2AHeld,
                                              boolean stopPressed, boolean reverseHeld, boolean flowerDown) {
+        updateTeleopCollectionInputs(startPressed,controller2AHeld,stopPressed,reverseHeld,flowerDown,false);
+    }
+
+    public void updateTeleopCollectionInputs(boolean startPressed, boolean controller2AHeld,
+                                             boolean stopPressed, boolean reverseHeld, boolean flowerDown,
+                                             boolean fullPowerIntakeReverseHeld) {
+        intakeOnlyFullPowerOuttake=false;
         if (stopPressed) {
             stopIntake();
             return;
         }
         if (startPressed || flowerDown) intakeForward();
         setIntakeCapacityOverrideHeld(controller2AHeld);
-        setJamReversing(reverseHeld);
-        intakeOnlyOuttake=reverseHeld;
+        setJamReversing(reverseHeld || fullPowerIntakeReverseHeld);
+        intakeOnlyOuttake=reverseHeld || fullPowerIntakeReverseHeld;
+        intakeOnlyFullPowerOuttake=fullPowerIntakeReverseHeld;
     }
 
     /**
@@ -261,7 +269,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
     public void setJamReversing(boolean reversing) {
         manualMotorTestMode = ManualMotorTestMode.NONE;
         jamReversing = reversing;
-        intakeOnlyOuttake=false; // Explicit subsystem jam recovery retains all-stage reverse.
+        intakeOnlyOuttake=false;intakeOnlyFullPowerOuttake=false; // Explicit subsystem jam recovery retains all-stage reverse.
         if (reversing) setPreparingShotGate(false);
     }
 
@@ -386,7 +394,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         shotPassCounter.reset(0, 0, 0);
         setPreparingShotGate(false);
         jamReversing = false;
-        intakeOnlyOuttake=false;
+        intakeOnlyOuttake=false;intakeOnlyFullPowerOuttake=false;
         shooterPositionOccupied = false;
         middleHighPositionOccupied = false;
         middleLowPositionOccupied = false;
@@ -472,11 +480,19 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         }
 
         if (isJamReversing()) {
-            appliedControlMode = "VELOCITY";
-            appliedIntakeRpm = -positiveRpm(INTAKE_REVERSE_RPM);
-            appliedTransferRpm = intakeOnlyOuttake?0:-positiveRpm(TRANSFER_REVERSE_RPM);
-            appliedFeederRpm = intakeOnlyOuttake?0:-positiveRpm(FEEDER_REVERSE_RPM);
-            setMotorVelocities(appliedIntakeRpm, appliedTransferRpm, appliedFeederRpm);
+            if(intakeOnlyFullPowerOuttake) {
+                appliedControlMode="POWER";
+                appliedIntakePower=-1.0;
+                intakeMotor.setPower(-1.0);
+                transferMotor.setPower(0.0);
+                feederMotor.setPower(0.0);
+            } else {
+                appliedControlMode = "VELOCITY";
+                appliedIntakeRpm = -positiveRpm(INTAKE_REVERSE_RPM);
+                appliedTransferRpm = intakeOnlyOuttake?0:-positiveRpm(TRANSFER_REVERSE_RPM);
+                appliedFeederRpm = intakeOnlyOuttake?0:-positiveRpm(FEEDER_REVERSE_RPM);
+                setMotorVelocities(appliedIntakeRpm, appliedTransferRpm, appliedFeederRpm);
+            }
         } else if (fullGateBackoffActive) {
             appliedControlMode = "VELOCITY";
             appliedIntakeRpm=appliedTransferRpm=appliedFeederRpm=-FULL_GATE_BACKOFF_RPM;
@@ -593,7 +609,7 @@ public class IntakeWithSensorsSubsystem2026 implements Subsystem {
         shotPassCounter.reset(0, 0, 0);
         setPreparingShotGate(false);
         jamReversing = false;
-        intakeOnlyOuttake=false;
+        intakeOnlyOuttake=false;intakeOnlyFullPowerOuttake=false;
         simulatedUpperStorageFull = false;
         manualMotorTestMode = mode;
     }

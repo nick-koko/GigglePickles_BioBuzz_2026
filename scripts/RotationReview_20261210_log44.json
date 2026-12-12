@@ -1,0 +1,62 @@
+{
+  "session": "20261210_224651_639_Pickles2026Teleop_8967080a",
+  "duration_s": 39.235696359,
+  "source_files": [
+    "/Users/iansiple/Downloads/match (7).csv",
+    "/Users/iansiple/Downloads/shot_detail (44).csv"
+  ],
+  "user_physical_alignment": "Stopped approximately by eye; no exact physical heading reference.",
+  "pauses": [
+    {
+      "label": "Start",
+      "start_s": 1,
+      "end_s": 9,
+      "robot_x_in": 54.18144166000246,
+      "robot_y_in": 8.748547411340429,
+      "robot_heading_deg": -89.98887612632022
+    },
+    {
+      "label": "After first clockwise turn",
+      "start_s": 16,
+      "end_s": 19,
+      "robot_x_in": 53.99801419475886,
+      "robot_y_in": 9.620638869878814,
+      "robot_heading_deg": -88.10040395289256
+    },
+    {
+      "label": "After small heading adjustment",
+      "start_s": 20.5,
+      "end_s": 22.5,
+      "robot_x_in": 54.101269339013285,
+      "robot_y_in": 9.653150303157295,
+      "robot_heading_deg": -91.69884813597876
+    },
+    {
+      "label": "After second clockwise turn",
+      "start_s": 28,
+      "end_s": 29.5,
+      "robot_x_in": 53.8971259650283,
+      "robot_y_in": 9.79513093242495,
+      "robot_heading_deg": -94.00924158500561
+    },
+    {
+      "label": "After third clockwise turn",
+      "start_s": 36,
+      "end_s": 39.2,
+      "robot_x_in": 53.925031526820874,
+      "robot_y_in": 10.084707305187315,
+      "robot_heading_deg": -98.59186821616646
+    }
+  ],
+  "delta_x": -0.2564101331815891,
+  "delta_y": 1.3361598938468866,
+  "delta_heading_deg": -8.60299208984624,
+  "unwrapped_heading_total_deg": -1088.564449332362,
+  "notes": [
+    "Three principal clockwise rotations recorded; no full counterclockwise rotation in this session.",
+    "Small reported translation; no evidence here of a gross pod-offset sign/size error.",
+    "Heading delta cannot be assigned to sensor drift because physical final angle was approximate.",
+    "Do not change offsets or yaw scalar based on this test. Exact physical-return test needed.",
+    "No malformed or dropped rows in basic/detail inventories; no code changes."
+  ]
+}

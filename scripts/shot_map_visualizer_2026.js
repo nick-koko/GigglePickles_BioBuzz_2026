@@ -53,7 +53,11 @@ function createShotMapModel(data) {
     for(const p of activeTrims){const a=p.values,d=Math.hypot(x-a[0],y-a[1]);if(d>=a[3])continue;if(d===0){exactTrim=a[2];break;}nearestTrim=Math.min(nearestTrim,d);}
     if(exactTrim===null)for(const p of activeTrims){const a=p.values,d=Math.hypot(x-a[0],y-a[1]),ratio=d/a[3];if(!Number.isFinite(ratio)||ratio>=1)continue;const coverage=(1-ratio*ratio)**2,w=coverage*(nearestTrim/d)**2*a[4];trimSum+=w;trimWeighted+=w*a[2];trimCoverage=Math.max(trimCoverage,coverage);}
     const fieldTrim=exactTrim!==null?exactTrim:trimSum===0?0:trimCoverage*trimWeighted/trimSum;finalX+=fieldTrim;
-    return {targetX:finalX,targetY:base.targetY,reason:base.reason+(trim===0?'':' + CORNER_X')+(upper===0?'':' + UPPER_RIGHT_X')+(wall===0?'':' + UPPER_WALL_LEFT_X')+(weight===0?'':' + UPPER_CORNER_TRIAL')+(lowerCornerWeight===0?'':' + LOWER_CORNER_TRIAL')+(lower===0?'':' + LOWER_WALL_RIGHT_X')+(fieldTrim===0?'':' + FIELD_AIM_TRIM')};
+    let localTrim=0;if(r.lowerLocalAimEnabled&&valid&&y<72){const t=Math.max(0,Math.min(1,1-Math.hypot(x-r.lowerLocalAimX,y-r.lowerLocalAimY)/r.lowerLocalAimRadius));localTrim=r.lowerLocalAimOffset*t*t*(3-2*t);finalX+=localTrim;}
+    let upperLocalTrim=0;if(r.upperLocalAimEnabled&&valid&&y>72){const t=Math.max(0,Math.min(1,1-Math.hypot(x-r.upperLocalAimX,y-r.upperLocalAimY)/r.upperLocalAimRadius));upperLocalTrim=r.upperLocalAimOffset*t*t*(3-2*t);finalX+=upperLocalTrim;}
+    let upperCenterLocalTrim=0;if(r.upperCenterLocalAimEnabled&&valid&&y>72){const t=Math.max(0,Math.min(1,1-Math.hypot(x-r.upperCenterLocalAimX,y-r.upperCenterLocalAimY)/r.upperCenterLocalAimRadius));upperCenterLocalTrim=r.upperCenterLocalAimOffset*t*t*(3-2*t);finalX+=upperCenterLocalTrim;}
+    let lowerRightLocalTrim=0;if(r.lowerRightLocalAimEnabled&&valid&&(y<=72||r.mirrorLowerRightLocalAimToUpper)){const patchY=y>72?144-y:y;for(const [cx,cy] of [[r.lowerRightLocalAimX1,r.lowerRightLocalAimY1],[r.lowerRightLocalAimX2,r.lowerRightLocalAimY2]]){const t=Math.max(0,Math.min(1,1-Math.hypot(x-cx,patchY-cy)/r.lowerRightLocalAimRadius));lowerRightLocalTrim+=(y>72?r.upperRightLocalAimOffset:r.lowerRightLocalAimOffset)*t*t*(3-2*t);}finalX+=lowerRightLocalTrim;}
+    return {targetX:finalX,targetY:base.targetY,reason:base.reason+(trim===0?'':' + CORNER_X')+(upper===0?'':' + UPPER_RIGHT_X')+(wall===0?'':' + UPPER_WALL_LEFT_X')+(weight===0?'':' + UPPER_CORNER_TRIAL')+(lowerCornerWeight===0?'':' + LOWER_CORNER_TRIAL')+(lower===0?'':' + LOWER_WALL_RIGHT_X')+(fieldTrim===0?'':' + FIELD_AIM_TRIM')+(localTrim===0?'':' + LOWER_LOCAL_AIM')+(upperLocalTrim===0?'':' + UPPER_LOCAL_AIM')+(lowerRightLocalTrim===0?'':' + LOWER_RIGHT_LOCAL_AIM')+(upperCenterLocalTrim===0?'':' + UPPER_CENTER_LOCAL_AIM')};
   }
   function pictureTarget(x,y,preferredX,preferredY) {
     const r=data.goalVisualTrial;
@@ -84,7 +88,7 @@ function createShotMapModel(data) {
     shot.values[0]+=(distance>c.distanceBonusStart?c.distanceBonus:0)+(distance>c.additionalBonusStart?c.additionalBonus:0);
     return shot;
   }
-  function solution(x,y) {
+  function solution(x,y,elapsedSeconds=0) {
     const refY=y>c.FLOWER_CENTER_Y?c.RPM_REFERENCE_Y_ABOVE:c.RPM_REFERENCE_Y_BELOW;
     const distance=Math.hypot(c.FLOWER_CENTER_X-x,refY-y),shot=lookupDistance(distance,y),a=aim(x,y);
     const preferredY=y>c.SHOOT_TARGET_Y_SPLIT?c.SHOOT_TARGET_Y_ABOVE_SPLIT:c.SHOOT_TARGET_Y;
@@ -93,9 +97,22 @@ function createShotMapModel(data) {
     const rpmPoints=c.mapEnabled&&c.positionRpmTrimsEnabled?c.positionRpmTrims:[];
     for(const p of rpmPoints){const a=p.values,d=Math.hypot(x-a[0],y-a[1]);if(d>=a[3])continue;if(d===0){exactRPM=a[2];break;}nearestRPM=Math.min(nearestRPM,d);}
     if(exactRPM===null)for(const p of rpmPoints){const a=p.values,d=Math.hypot(x-a[0],y-a[1]),ratio=d/a[3];if(!Number.isFinite(ratio)||ratio>=1)continue;const radial=(1-ratio*ratio)**2,w=radial*(nearestRPM/d)**2*a[4];sum+=w;weighted+=w*a[2];coverage=Math.max(coverage,radial);}
-    const positionRpm=exactRPM!==null?exactRPM:sum===0?0:coverage*weighted/sum;
+    let positionRpm=exactRPM!==null?exactRPM:sum===0?0:coverage*weighted/sum;
+    if(c.mapEnabled&&c.positionRpmTrimsEnabled&&c.upperLocalRpmEnabled&&x>=0&&x<=144&&y>72&&y<=144){
+      const t=Math.max(0,Math.min(1,1-Math.hypot(x-c.upperLocalRpmX,y-c.upperLocalRpmY)/c.upperLocalRpmRadius));
+      positionRpm+=c.upperLocalRpmTrim*t*t*(3-2*t);
+    }
+    if(c.mapEnabled&&c.positionRpmTrimsEnabled&&c.upperLeftLocalRpmEnabled&&x>=0&&x<=144&&y>72&&y<=144){
+      const t=Math.max(0,Math.min(1,1-Math.hypot(x-c.upperLeftLocalRpmX,y-c.upperLeftLocalRpmY)/c.upperLeftLocalRpmRadius));
+      positionRpm+=c.upperLeftLocalRpmTrim*t*t*(3-2*t);
+    }
+    if(c.mapEnabled&&c.positionRpmTrimsEnabled&&c.lowerLocalRpmEnabled&&x>=0&&x<=144&&y>=0&&y<72){
+      for(const [cx,cy,amount] of [[c.lowerCenterRpmX,c.lowerCenterRpmY,c.lowerCenterRpmTrim],[c.lowerRightRpmX,c.lowerRightRpmY,c.lowerRightRpmTrim]]){
+        const t=Math.max(0,Math.min(1,1-Math.hypot(x-cx,y-cy)/c.lowerLocalRpmRadius));positionRpm+=amount*t*t*(3-2*t);
+      }
+    }
     return {x,y,distance,positionRpm,refX:c.FLOWER_CENTER_X,refY,rpm:shot.values[0]+positionRpm,intake:shot.values[1],transfer:shot.values[2],feeder:shot.values[3],
-      aimX:limited.targetX,aimY:limited.targetY,preferredAimX:a.target,preferredAimY:preferredY,visualGoalRule:limited.reason,
+      aimX:limited.targetX+(c.mapEnabled?c.teleopMapAimXOffset+(c.elapsedAimEnabled?c.elapsedAimOffset*Math.max(0,Math.min(1,elapsedSeconds/c.elapsedAimRampSeconds)):0):0),aimY:limited.targetY,preferredAimX:a.target,preferredAimY:preferredY,visualGoalRule:limited.reason,
       correction:a.target-a.base,aimInfo:a,lowerDistance:shot.lo,upperDistance:shot.hi,clamped:shot.clamped,
       inRange:(!c.MIN_SHOOT_DISTANCE_INCHES||distance>=c.MIN_SHOOT_DISTANCE_INCHES)&&(!c.MAX_SHOOT_DISTANCE_INCHES||distance<=c.MAX_SHOOT_DISTANCE_INCHES)};
   }
@@ -114,7 +131,7 @@ if (typeof module !== 'undefined') module.exports={createShotMapModel};
 
 if (typeof document !== 'undefined') (()=>{
   'use strict';
-  const root=document.getElementById('shot-map-explorer'),data=SHOT_MAP_DATA,model=createShotMapModel(data),c=data.config;
+  const root=document.getElementById('shot-map-explorer'),data=SHOT_MAP_DATA,baseModel=createShotMapModel(data),c=data.config;
   const el=id=>root.querySelector('#'+id),fmt=(x,n=1)=>Number.isFinite(x)?x.toFixed(n):'—';
   const escape=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const field=el('field'),ctx=field.getContext('2d'),background=document.createElement('canvas');background.width=860;background.height=860;
@@ -122,6 +139,7 @@ if (typeof document !== 'undefined') (()=>{
   const P=54,L=752,toX=x=>P+x/144*L,toY=y=>P+(144-y)/144*L;
   const fieldGeometry=data.fieldGeometry,fieldImage=new Image();
   const state={x:data.robotGeometry.autonStart[0],y:data.robotGeometry.autonStart[1],heading:data.robotGeometry.autonStart[2],point:null,tab:'positions',distanceRow:null,half:'both',color:'rpm'};
+  const model={...baseModel,solution:(x,y)=>baseModel.solution(x,y,Number(el('teleopElapsed').value)||0)};
   const points=[];
   data.anchors.forEach((p,i)=>[p.values[1],c.fieldYSum-p.values[1]].forEach((y,j)=>{
     if(j&&y===p.values[1])return;
@@ -218,6 +236,7 @@ if (typeof document !== 'undefined') (()=>{
   function nearest(x,y){let p=null,d=Infinity;for(const v of points){if(!visible(v.y))continue;const z=Math.hypot(x-v.x,y-v.y);if(z<d){d=z;p=v;}}return {p,d};}
   field.addEventListener('click',event=>{const r=field.getBoundingClientRect(),x=((event.clientX-r.left)*860/r.width-P)/L*144,y=144-((event.clientY-r.top)*860/r.height-P)/L*144;if(x<0||x>144||y<0||y>144)return;const n=nearest(x,y);if(el('showPoints').checked&&n.d<2.2)select(n.p.x,n.p.y,n.p);else select(x,y);});
   field.addEventListener('mousemove',event=>{const r=field.getBoundingClientRect(),x=((event.clientX-r.left)*860/r.width-P)/L*144,y=144-((event.clientY-r.top)*860/r.height-P)/L*144;if(x<0||x>144||y<0||y>144){field.title='';return;}const s=model.solution(x,y),n=nearest(x,y);field.title=`${n.d<2.2?n.p.id+' · ':''}X ${fmt(x,1)}, Y ${fmt(y,1)} · ${fmt(s.rpm,0)} RPM · Target (${fmt(s.aimX,2)}, ${fmt(s.aimY,0)})`;});
+  el('teleopElapsed').addEventListener('input',()=>{baseField();renderDetails();renderTable();});
   el('robotHeading').addEventListener('change',()=>{const heading=el('robotHeading').valueAsNumber;if(!Number.isFinite(heading)){el('positionError').textContent='Enter a finite robot heading.';return;}state.heading=heading;el('positionError').textContent='';renderDetails();});
   el('autonStart').addEventListener('click',()=>{state.heading=data.robotGeometry.autonStart[2];el('robotHeading').value=state.heading;select(data.robotGeometry.autonStart[0],data.robotGeometry.autonStart[1]);});
   el('robotFootprint').textContent=`Full footprint ${fmt(data.robotGeometry.length,2)} × ${fmt(data.robotGeometry.width,2)} in, including intake. White marker is robot center; green pivot is ${fmt(data.robotGeometry.pivotFromBack,2)} in from back (${fmt(data.robotGeometry.pivotForward,2)} in forward of center). Arrow points forward; dimensions are not wheelbase/pod offsets.`;

@@ -8,6 +8,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import java.util.List;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem2026;
 import org.firstinspires.ftc.teamcode.util.TurretController2026;
 
@@ -22,6 +23,8 @@ public final class TurretBenchTeleOp2026 extends OpMode {
     private Pose startPose;
     private DeviceStatus status;
     private double fieldHeading;
+    private double chassisYawDegreesPerSecond = Double.NaN;
+    private boolean stationaryFeedbackAllowed;
     private boolean manual = true;
     private int speedIndex = 2;
     private long lastLoopNanos;
@@ -49,10 +52,12 @@ public final class TurretBenchTeleOp2026 extends OpMode {
         pinpoint.update();
         status = pinpoint.getDeviceStatus();
         fieldHeading = Double.NaN;
+        chassisYawDegreesPerSecond = Double.NaN;
         // A missing pod affects translation. An IMU fault or a bad I2C sample can affect yaw.
         if (status == DeviceStatus.READY || status == DeviceStatus.FAULT_NO_PODS_DETECTED
                 || status == DeviceStatus.FAULT_X_POD_NOT_DETECTED || status == DeviceStatus.FAULT_Y_POD_NOT_DETECTED) {
             fieldHeading = AngleUnit.normalizeRadians(startPose.getHeading() + pinpoint.getHeading(AngleUnit.RADIANS));
+            chassisYawDegreesPerSecond = pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.DEGREES);
         }
     }
 
@@ -108,6 +113,8 @@ public final class TurretBenchTeleOp2026 extends OpMode {
         } else if (Double.isFinite(fieldHeading)) {
             turret.aimAt(shot.aimX, shot.aimY, startPose.getX(), startPose.getY(), fieldHeading);
         }
+        stationaryFeedbackAllowed = updateBenchFeedback(controller, manual, gamepad1.right_stick_x,
+                fieldHeading, chassisYawDegreesPerSecond);
         turret.periodic();
         if (gamepad1.startWasPressed()) {
             if (manual && Math.abs(gamepad1.right_stick_x) <= STICK_DEADBAND && turret.learnBenchServoZero()) {
@@ -138,10 +145,30 @@ public final class TurretBenchTeleOp2026 extends OpMode {
         turret.stepTarget(input * SWEEP_SPEEDS_DEG_PER_SECOND[speedIndex] * dt);
     }
 
+    /** Manual bench assumes a fixed chassis; yaw guards do not detect sideways hand movement. */
+    static boolean updateBenchFeedback(TurretController2026 controller, boolean manual, double stick,
+                                       double heading, double yawDegreesPerSecond) {
+        boolean allowed = manual && controller.isBenchEncoderTrimEnabled()
+                && Double.isFinite(stick) && Math.abs(stick) <= STICK_DEADBAND
+                && Double.isFinite(heading) && Double.isFinite(yawDegreesPerSecond)
+                && Math.abs(yawDegreesPerSecond) <= 3.0;
+        controller.setIntegralMotionAllowed(allowed);
+        controller.setAngleAssistAllowed(allowed);
+        return allowed;
+    }
+
     private void showTelemetry(Pickles2026Teleop.ShotSettings shot) {
         TurretController2026 controller = turret.getLoggingController();
         telemetry.addData("Bench control", manual ? "MANUAL" : "TRACKING");
         telemetry.addData("Bench encoder trim", controller.isBenchEncoderTrimEnabled() ? "ON" : "OFF / SERVO ONLY");
+        telemetry.addData("Stationary full feedback", stationaryFeedbackAllowed ? "ALLOWED / KEEP CHASSIS STILL" : "BLOCKED");
+        telemetry.addData("Feedback error / total trim", "%.2f / %.2f deg",
+                controller.getFeedbackErrorDegrees(), controller.getAppliedFeedbackTrimDegrees());
+        telemetry.addData("Integral trim / state", "%.2f deg / %s",
+                controller.getIntegralTrimDegrees(), controller.getIntegralState());
+        telemetry.addData("Settled assist / state", "%.2f deg / %s",
+                controller.getSettledAssistDegrees(), controller.getSettledAssistState());
+        telemetry.addData("Chassis yaw rate", "%.2f deg/s", chassisYawDegreesPerSecond);
         telemetry.addData("Turret status", controller.getStatus());
         telemetry.addData("Bench calibration", calibrationMessage);
         telemetry.addData("Analog phase / expected at zero", "%.2f / %.2f deg",

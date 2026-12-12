@@ -8,6 +8,7 @@ import org.firstinspires.ftc.teamcode.logging.*;
 import org.firstinspires.ftc.teamcode.subsystems.*;
 import org.firstinspires.ftc.teamcode.pedroPathing.Pickles2026Teleop;
 import org.firstinspires.ftc.teamcode.subsystems.shot.ShotCalibrationTable2026;
+import org.firstinspires.ftc.teamcode.subsystems.shot.ShotTable;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 
 /** Desktop checks against production logging code; no Android Init or robot hardware. */
@@ -151,6 +152,9 @@ public final class Logging2026Test {
         check("detail schema matches actual capture", values.length == RobotLogging2026.DETAIL_EXTRA_HEADER.length);
         Map<String,Object> row = new HashMap<>();
         for (int i=0;i<values.length;i++) row.put(RobotLogging2026.DETAIL_EXTRA_HEADER[i],values[i]);
+        check("pre-shot rundown diagnostic aligned", row.get("shooter_pre_shot_rundown_power")
+                .equals(ShooterSubsystem2026.INSTANCE.getPreShotRundownPower()));
+        check("turret damping column present without hardware",row.get("turret_feedback_damping_deg").equals(Double.NaN));
         check("PID field aligned", row.get("kP").equals(ShooterSubsystem2026.kP));
         check("voltage field aligned", row.get("voltage_comp_max_gain").equals(ShooterSubsystem2026.VOLTAGE_COMP_MAX_GAIN));
         check("boost config aligned", row.get("boost_enabled_for_sequence").equals(false));
@@ -482,12 +486,15 @@ public final class Logging2026Test {
             check("table interpolation settings retained",text.contains("ShotCalibrationTable2026.NEAREST_SAMPLE_COUNT="));
             check("table sample values retained",text.contains("SAMPLES[0]=10.0,20.0,3100.0,1.0,-2.0"));
             check("null table samples tolerated",text.contains("SAMPLES[1]=null"));
+            check("rundown opt-in settings in config snapshot",text.contains("ShooterSubsystem2026.ENABLE_PRE_SHOT_RUNDOWN=true"));
+            check("turret smoothing rollback in config snapshot",text.contains("TurretSubsystem2026.ENABLE_FEEDBACK_SMOOTHING=false"));
+            check("RPM hysteresis settings in config snapshot",text.contains("Pickles2026Teleop.ENABLE_SHOOT_RPM_HYSTERESIS=true"));
             check("startup defaults in config snapshot",text.contains("ShooterSubsystem2026.ENABLE_STARTUP_PROFILE=true"));
             check("boost defaults in config snapshot",text.contains("ShotSequenceController2026.ENABLE_RAMPED_BOOST=true"));
             check("independent side curves recorded",text.contains("ShotTable.UPPER_RPM_POINTS.length=47")
                     && text.contains("ShotTable.LOWER_RPM_POINTS.length=51")
                     && text.contains("ShotTable.LOWER_RPM_POINTS[0]="));
-            check("positionRPM corrections retained",text.contains("ShotTable.POSITION_RPM_TRIMS.length=29")&&text.contains(",33.0,2.0"));
+            check("positionRPM corrections retained",text.contains("ShotTable.POSITION_RPM_TRIMS.length="+ShotTable.POSITION_RPM_TRIMS.length)&&text.contains(",33.0,2.0"));
             check("physical field trims retained",text.contains("PositionAimTable2026.FIELD_AIM_TRIMS.length=33")&&text.contains(",-2.0,2.0"));
             check("middle-high rearm setting retained",text.contains("IntakeWithSensorsSubsystem2026.MIDDLE_HIGH_CLEAR_CONFIRM_SECONDS=0.1"));
             check("hive pipeline setting retained",text.contains("HiveVisionSubsystem2026.PIPELINE_INDEX=0"));

@@ -30,7 +30,7 @@ public final class TurretSubsystem2026 implements Subsystem {
     public static double QUAD_DIRECTION_SIGN = 1.0;
     public static double ABSOLUTE_DIRECTION_SIGN = 1.0;
     public static double ABSOLUTE_MAX_VOLTAGE = 3.255;
-    public static double ABSOLUTE_TURRET_OFFSET_DEGREES = -117.0;
+    public static double ABSOLUTE_TURRET_OFFSET_DEGREES = -117.0507;
     // Captured at Init. Runtime encoder faults fall back to positional servo aiming.
     public static boolean ENABLE_ENCODER_FALLBACK = true;
     public static double ENCODER_DISAGREEMENT_DEGREES = 8.0;
@@ -44,7 +44,7 @@ public final class TurretSubsystem2026 implements Subsystem {
     public static double MIN_SERVO_POSITION = 0.0;
     public static double MAX_SERVO_POSITION = 1.0;
     // Initial mechanical calibration, also used in FIXED mode. Tracking learns a correction at center.
-    public static double SERVO_ZERO_OFFSET_DEGREES = -3.737;
+    public static double SERVO_ZERO_OFFSET_DEGREES = -2.690;
     // TOTAL separation: 2 degrees means left +1 degree and right -1 degree.
     public static double SERVO_DIFFERENTIAL_DEGREES = 3.0;
     // Front-facing zero: 0. Rear-facing zero: 180, matching last year's convention.
@@ -78,11 +78,16 @@ public final class TurretSubsystem2026 implements Subsystem {
     public static double SETTLED_ASSIST_DEADBAND_DEGREES = 0.75;
     public static double SETTLED_ASSIST_MAX_ENCODER_DISAGREEMENT_DEGREES = 3.0;
     public static double SETTLED_ASSIST_DWELL_SECONDS = 0.10;
-    public static double OUTER_LOOP_KP = 0.32; // User-requested slight reduction from 0.33 for the aim trial.
+    public static double OUTER_LOOP_KP = 0.43; // User-selected tracking trial.
+    public static boolean ENABLE_FEEDBACK_SMOOTHING = false; // User rollback: direct P/I/assist feedback.
+    public static double OUTER_LOOP_KD = 0.015;
+    public static double FEEDBACK_DAMPING_MAX_DEGREES = 2.0;
+    public static double FEEDBACK_VELOCITY_FILTER_SECONDS = 0.06;
+    public static double FEEDBACK_TRIM_RATE_DEGREES_PER_SECOND = 40.0;
     public static double OUTER_LOOP_MAX_TRIM_DEGREES = 8.0;
     public static boolean ENABLE_INTEGRAL_TRIM = true;
     public static double OUTER_LOOP_KI = 0.15;
-    public static double INTEGRAL_MAX_TRIM_DEGREES = 4.0;
+    public static double INTEGRAL_MAX_TRIM_DEGREES = 7.0; // Repeatable stationary bench trial; previous cap 4.0.
     public static double INTEGRAL_RESET_TARGET_DELTA_DEGREES = 5.0;
     public static double INTEGRAL_PAUSE_SECONDS = 0.30;
     public static double INTEGRAL_MAX_ENCODER_DISAGREEMENT_DEGREES = 2.0;
@@ -238,6 +243,11 @@ public final class TurretSubsystem2026 implements Subsystem {
         config.negativeAngleAssistGain = NEGATIVE_ANGLE_ASSIST_GAIN;
         config.negativeAngleAssistMax = NEGATIVE_ANGLE_ASSIST_MAX_DEGREES;
         config.outerKp = OUTER_LOOP_KP;
+        config.feedbackSmoothingEnabled = ENABLE_FEEDBACK_SMOOTHING;
+        config.feedbackKd = OUTER_LOOP_KD;
+        config.feedbackDampingMax = FEEDBACK_DAMPING_MAX_DEGREES;
+        config.feedbackVelocityFilterSeconds = FEEDBACK_VELOCITY_FILTER_SECONDS;
+        config.feedbackTrimRate = FEEDBACK_TRIM_RATE_DEGREES_PER_SECOND;
         config.outerKi = ENABLE_INTEGRAL_TRIM ? OUTER_LOOP_KI : 0;
         config.maxIntegralTrim = INTEGRAL_MAX_TRIM_DEGREES;
         config.integralResetTargetDelta = INTEGRAL_RESET_TARGET_DELTA_DEGREES;
@@ -469,6 +479,11 @@ public final class TurretSubsystem2026 implements Subsystem {
         c.negativeAngleAssistGain = NEGATIVE_ANGLE_ASSIST_GAIN;
         c.negativeAngleAssistMax = NEGATIVE_ANGLE_ASSIST_MAX_DEGREES;
         c.outerKp = OUTER_LOOP_KP;
+        c.feedbackSmoothingEnabled = ENABLE_FEEDBACK_SMOOTHING;
+        c.feedbackKd = OUTER_LOOP_KD;
+        c.feedbackDampingMax = FEEDBACK_DAMPING_MAX_DEGREES;
+        c.feedbackVelocityFilterSeconds = FEEDBACK_VELOCITY_FILTER_SECONDS;
+        c.feedbackTrimRate = FEEDBACK_TRIM_RATE_DEGREES_PER_SECOND;
         c.outerKi = ENABLE_INTEGRAL_TRIM ? OUTER_LOOP_KI : 0;
         c.maxIntegralTrim = INTEGRAL_MAX_TRIM_DEGREES;
         c.integralResetTargetDelta = INTEGRAL_RESET_TARGET_DELTA_DEGREES;
@@ -478,6 +493,7 @@ public final class TurretSubsystem2026 implements Subsystem {
         c.fixedAngle = FIXED_ANGLE_DEGREES;
         c.autonomousAngle = AUTONOMOUS_HOLD_ANGLE_DEGREES;
         c.unreachableSwitchHysteresis = UNREACHABLE_SWITCH_HYSTERESIS_DEGREES;
+        c.validateFeedbackSmoothing();
         return c;
     }
 

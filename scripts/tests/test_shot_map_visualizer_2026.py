@@ -34,6 +34,8 @@ class ShotMapVisualizerTest(unittest.TestCase):
 
     def test_pedro_field_geometry(self):
         data = builder.load_data()
+        data['config']['teleopMapAimXOffset'] = 0
+        data['config']['elapsedAimEnabled'] = False
         field = data['fieldGeometry']
         self.assertEqual(field['fieldSizeInches'], 141.5)
         self.assertEqual(field['imageTileSpanInches'], 144)
@@ -80,10 +82,13 @@ let n=0;for(let x=0;x<=144;x+=2)for(let y=0;y<=144;y+=2){let s=m.solution(x,y),g
         if not classes.exists() or not java.exists() or not javac.exists() or not shutil.which('node'):
             self.skipTest('Compile TeamCode first; Java/Node required for cross-language parity')
         data = builder.load_data()
+        data['config']['teleopMapAimXOffset'] = 0
+        data['config']['elapsedAimEnabled'] = False
         cases = [(float(x),float(y),float(d)) for x in range(0,145,12) for y in (0,12,36,60,71.999999,72,72.000001,84,108,132,144) for d in (0,48.5,80)]
         cases += [(p['values'][0],y,math.hypot(data['config']['FLOWER_CENTER_X']-p['values'][0],(60 if y<=72 else 84)-y)) for p in data['anchors'] for y in (p['values'][1],144-p['values'][1])]
         cases += [(60.,12.,row['values'][0]) for row in data['shots']]
         cases += [(row['values'][0]+dx,row['values'][1]+dy,58.) for row in data['goalVisualTrial']['fieldTrims']+data['config']['positionRpmTrims'] for dx,dy in [(0,0),(.5,0),(0,.5)]]
+        cases += [(94.8,15.315,58.),(86.937,10.965,58.),(97.8,15.315,58.),(90.8685,13.14,58.),(94.8,128.685,58.),(86.937,133.035,58.),(97.8,128.685,58.),(61.8726,133.7787,58.),(64.8726,133.7787,58.),(62.665,8.035,52.033291746726924),(92.9981,14.6821,56.05877865258929),(95.9981,14.6821,57.87551523762013)]
         harness='''import java.util.*; import org.firstinspires.ftc.teamcode.subsystems.shot.*;
 public class VisualizerParity { public static void main(String[] args) { Scanner in=new Scanner(System.in);in.useLocale(Locale.US);
 while(in.hasNextDouble()){double x=in.nextDouble(),y=in.nextDouble(),d=in.nextDouble();ShotTable.Solution s=ShotTable.lookupDistance(d);
