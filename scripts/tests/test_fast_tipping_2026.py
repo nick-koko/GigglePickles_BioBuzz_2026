@@ -1,5 +1,6 @@
 from pathlib import Path
 import sys
+import re
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
@@ -10,7 +11,7 @@ class FastTippingExportTest(unittest.TestCase):
     def test_all_routes_shot_counts_and_joins(self):
         source=load_opmode(PEDRO_DIR/'FastTippingWithPartnerTryFor4.java',parse_constants(strip_comments(SHOT_CONTROLLER.read_text(encoding='utf-8'))))
         variants=expand(source.commands['autonomousSequence'][1],source)
-        self.assertEqual(len(variants),10)
+        self.assertEqual(len(variants),18)
         for v in variants:
             far=v.decisions['startOnFarSide']
             if far:
@@ -26,18 +27,36 @@ class FastTippingExportTest(unittest.TestCase):
                     expected+=['gardenBackupPath','gardenReturnPath']
                 expected+=['gardenToFarPath','nearFlowerPath','closeReturnPath']
                 if v.decisions['closeHiveReady']:
-                    expected+=['closeRandomPickupPath','closeRandomShotPath','closeParkingPath'];shots=4 if v.decisions['randomHiveReady'] else 3
-                else:
+                    expected+=['closeRandomPickupPath','closeRandomShotPath']
+                    if v.decisions['rescueSecondTip'] or v.decisions['randomHiveReady']:
+                        expected+=['closeParkingPath'];shots=4 if v.decisions['randomHiveReady'] else 3
+                    elif v.decisions['shouldRescueThirdTip']:
+                        expected+=['randomFarToCloseRescuePath','closeWaitParkingPath'];shots=4
+                    else:
+                        expected+=['closeParkingPath'];shots=3
+                elif v.decisions['rescueSecondTip']:
                     expected+=['closeFallbackPath','closeParkingPath'];shots=3
+                else:
+                    expected+=['closeWaitParkingPath'];shots=2
             self.assertEqual([e.value for e in v.events if e.kind=='path'],expected)
             self.assertEqual([e.value for e in v.events if e.kind=='shoot'],[.75]*shots)
             pp=build_pp(source,v,robot_settings(),source.constants['FEED_SECONDS'])
             self.assertEqual((pp['startPoint']['x'],pp['startPoint']['y'],pp['startPoint']['headingDeg']),
                              (62.5,132.,90.) if far else (54.178,8.75,270.))
-            self.assertEqual(pp['lines'][-1]['endPoint'],{'x':13.,'y':119. if far else 95.3931})
+            self.assertEqual(pp['lines'][-1]['endPoint'],{'x':13.,'y':119.})
             for prev,nxt in zip(pp['lines'],pp['lines'][1:]):
                 x,y,_=source.poses[source.paths[nxt['name']].points[0]]
                 self.assertEqual(prev['endPoint'],{'x':x,'y':y})
+
+    def test_help_cutoffs_use_play_clock(self):
+        for name in ('CloseShootingAloneWithTurret', 'CloseWithPartnerWithTurret',
+                     'CloseWithPartnerShootingOnlyOnceWithTurret', 'FarWithPartnerWithTurret',
+                     'FastTippingWithPartnerTryFor4'):
+            text=(PEDRO_DIR/(name+'.java')).read_text(encoding='utf-8')
+            guards=re.findall(r'\.(?:farHelpShot|nearHelpShot)\([^;]*?this::(\w+)', text)
+            self.assertTrue(guards, name)
+            self.assertEqual(set(guards), {'secondsSinceStart'}, name)
+            self.assertRegex(text, r'onStartButtonPressed\(\)\s*\{[^}]*startPressedNanos\s*=\s*System.nanoTime\(\)')
 
     def test_pasted_points_and_heading_schedules(self):
         source=load_opmode(PEDRO_DIR/'FastTippingWithPartnerTryFor4.java',{})

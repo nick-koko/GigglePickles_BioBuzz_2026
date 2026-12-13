@@ -47,6 +47,8 @@ DEFAULT_OPMODES = ["CloseShootingAloneWithTurret.java", "CloseWithPartnerWithTur
 
 # Readable names for branch conditions: key -> (name when true, name when false).
 BRANCH_LABELS = {
+    "shouldRescueThirdTip": ("RescueThirdTip", "ParkFromFar"),
+    "rescueSecondTip": ("WeRescueTip2", "PartnerRescuesTip2"),
     "startOnFarSide": ("FarStart", "CloseStart"),
     "openingHiveReady": ("OpeningUp", "OpeningTimeoutPark"),
     "threeTipAlone": ("ThreeTipAlone", "Standard"),
@@ -414,6 +416,13 @@ def expand(expr: str, src: OpModeSource, in_parallel: bool = False, depth: int =
         open_idx = following.end() - 1
         args = split_top_level(expr[open_idx + 1:matching_paren(expr, open_idx)])
         return [Variant([], [Event("path", args[0].strip())])]
+
+    # Static previews show a successful help shot; vision can skip feeding at runtime.
+    help_shot = re.match(r"autonomousShots\.(?:farHelpShot|nearHelpShot)\(", expr)
+    if help_shot:
+        open_idx = help_shot.end()-1
+        args = split_top_level(expr[open_idx+1:matching_paren(expr,open_idx)])
+        return expand(args[0], src, in_parallel, depth + 1)
 
     coordinated = re.match(r"autonomousShots\.shoot\(", expr)
     if coordinated:

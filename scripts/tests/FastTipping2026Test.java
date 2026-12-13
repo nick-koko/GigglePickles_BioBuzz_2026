@@ -20,6 +20,7 @@ import org.firstinspires.ftc.teamcode.GlobalRobotData;
 /** Production routes, per-shot RPMs, camera clocks, start selection, heading turns and cancellation. */
 public final class FastTipping2026Test {
     static int checks;
+    static boolean randomBalls;
     static FastTippingWithPartnerTryFor4 auto;
     static ShotSequenceController2026 shots;
     static AutonomousShotCoordinator2026 coordinator;
@@ -28,13 +29,14 @@ public final class FastTipping2026Test {
     static final List<Double> fired=new ArrayList<>();
     static List<String> expected;
     static final String[] RPM={"CLOSE_SHOT_1_PRELOAD_RPM","CLOSE_SHOT_2_FAR_RPM","CLOSE_SHOT_3_CLOSE_RPM",
-            "CLOSE_SHOT_3_FAR_FALLBACK_RPM","CLOSE_SHOT_4_RANDOM_FAR_RPM","FAR_SHOT_1_PRELOAD_RPM","FAR_SHOT_2_CLOSE_RPM","FAR_SHOT_3_RANDOM_FAR_RPM"};
+            "CLOSE_SHOT_3_FAR_FALLBACK_RPM","CLOSE_SHOT_4_RANDOM_FAR_RPM","FAR_SHOT_1_PRELOAD_RPM","FAR_SHOT_2_CLOSE_RPM","FAR_SHOT_3_RANDOM_FAR_RPM","CLOSE_SHOT_4_RESCUE_CLOSE_RPM"};
 
     public static void main(String[] args)throws Exception {
         geometry();
         Field ff=PedroComponent.class.getDeclaredField("_follower");ff.setAccessible(true);Object oldFollower=ff.get(null);
         Map<String,Object> original=new LinkedHashMap<>();
         boolean pulses=LEDControlSubsystem2026.STAGE_PULSES_ENABLED;
+        boolean thirdTipRescue=FastTippingWithPartnerTryFor4.ENABLE_THIRD_TIP_RESCUE;
         try {
             Class<?> u=Class.forName("sun.misc.Unsafe");Field uf=u.getDeclaredField("theUnsafe");uf.setAccessible(true);
             follower=(TestFollower)u.getMethod("allocateInstance",Class.class).invoke(uf.get(null),TestFollower.class);ff.set(null,follower);
@@ -46,10 +48,15 @@ public final class FastTipping2026Test {
             LEDControlSubsystem2026.STAGE_PULSES_ENABLED=false;
             for(String field:RPM){original.put(field,FastTippingWithPartnerTryFor4.class.getField(field).getDouble(null));
                 FastTippingWithPartnerTryFor4.class.getField(field).setDouble(null,2600+101*Arrays.asList(RPM).indexOf(field));}
-            controls();
+            controls();partnerRescueWait();
             for(boolean far:new boolean[]{false,true})for(boolean up:new boolean[]{false,true})routes(far,true,up);
             for(boolean far:new boolean[]{false,true})routes(far,true,true,false);
-            routes(true,false,false);cameraChecks();turnAndReanchor();deadline();
+            routes(true,false,false);routes(false,true,false,true,false);routes(false,true,true,true,false);
+            check("third-tip rescue defaults off",!FastTippingWithPartnerTryFor4.ENABLE_THIRD_TIP_RESCUE);
+            randomBalls=true;routes(false,true,true,false,false);
+            FastTippingWithPartnerTryFor4.ENABLE_THIRD_TIP_RESCUE=true;
+            routes(false,true,true,false,false);
+            randomBalls=false;routes(false,true,true,false,false);cameraChecks();turnAndReanchor();deadline();
         } finally {
             if(coordinator!=null)coordinator.cancel();
             for(String field:RPM)if(original.containsKey(field))FastTippingWithPartnerTryFor4.class.getField(field).set(null,original.get(field));
@@ -57,6 +64,7 @@ public final class FastTipping2026Test {
             set(TurretSubsystem2026.INSTANCE,"controller",original.get("turret"));
             for(String motor:new String[]{"intakeMotor","transferMotor","feederMotor"})set(IntakeWithSensorsSubsystem2026.INSTANCE,motor,original.get(motor));
             LEDControlSubsystem2026.STAGE_PULSES_ENABLED=pulses;
+            FastTippingWithPartnerTryFor4.ENABLE_THIRD_TIP_RESCUE=thirdTipRescue;
         }
         System.out.println("Passed "+checks+" fast-tipping production checks.");
     }
@@ -91,11 +99,33 @@ public final class FastTipping2026Test {
         m.invoke(auto,true,false);check("held Up does not reset repeatedly",follower.writes==writes+1);
         m.invoke(auto,false,true);same("Down resets Close starting pose",follower.pose,auto.gardenintakeFromClose().getPose(0));
     }
+    static void partnerRescueWait()throws Exception {
+        AloneTurretLastShot2026Test.fixture("DOWN");
+        auto=new FastTippingWithPartnerTryFor4();
+        check("partner rescue is default",!(boolean)get(auto,"rescueSecondTip"));
+        Method choose=auto.getClass().getDeclaredMethod("updateRescueSelection",boolean.class,boolean.class);choose.setAccessible(true);
+        choose.invoke(auto,true,false);check("Left enables our rescue",(boolean)get(auto,"rescueSecondTip"));
+        choose.invoke(auto,false,true);check("Right selects partner rescue",!(boolean)get(auto,"rescueSecondTip"));
+        set(auto,"startPressedNanos",System.nanoTime()-10_000_000_000L);
+        Command wait=(Command)invoke(auto,"waitForCloseUpSnapshot");wait.start();wait.update();
+        check("partner rescue waits beyond the four-second arrival check",((HiveUpWait2026)get(auto,"closeHiveWait")).isWaiting());
+        check("partner rescue uses Play parking deadline",((HiveUpWait2026)get(auto,"closeHiveWait")).describe().contains("timeout_s=27.0"));
+        wait.stop(true);
+        check("parking interruption cancels partner wait",((HiveUpWait2026)get(auto,"closeHiveWait")).getResult()==HiveUpWait2026.Result.CANCELLED);
+        auto=new FastTippingWithPartnerTryFor4();set(auto,"startPressedNanos",System.nanoTime()-28_000_000_000L);
+        wait=(Command)invoke(auto,"waitForCloseUpSnapshot");wait.start();
+        check("late partner rescue arrival times out for park",wait.isDone()&&!(boolean)invoke(auto,"closeHiveReady"));
+        wait.stop(false);
+    }
     static void routes(boolean far,boolean openingUp,boolean closeUp)throws Exception {
         routes(far,openingUp,closeUp,true);
     }
     static void routes(boolean far,boolean openingUp,boolean closeUp,boolean randomUp)throws Exception {
+        routes(far,openingUp,closeUp,randomUp,true);
+    }
+    static void routes(boolean far,boolean openingUp,boolean closeUp,boolean randomUp,boolean rescue)throws Exception {
         auto=new FastTippingWithPartnerTryFor4();invoke(auto,"buildPaths");set(auto,"startOnFarSide",far);
+        set(auto,"rescueSecondTip",rescue);
         follower.pose=far?auto.farRoleFlower().getPose(0):auto.gardenintakeFromClose().getPose(0);
         set(get(auto,"openingHiveWait"),"result",openingUp?HiveUpWait2026.Result.VISION_UP_SETTLED:HiveUpWait2026.Result.TIMED_OUT);
         set(get(auto,"closeHiveWait"),"result",closeUp?HiveUpWait2026.Result.VISION_UP_SETTLED:HiveUpWait2026.Result.TIMED_OUT);
@@ -104,7 +134,12 @@ public final class FastTipping2026Test {
         List<String> targets;
         if(!far){expected=new ArrayList<>(List.of("gardenPath","gardenBackupPath","gardenReturnPath","gardenToFarPath","nearFlowerPath","closeReturnPath"));
             expected.addAll(closeUp?List.of("closeRandomPickupPath","closeRandomShotPath","closeParkingPath"):List.of("closeFallbackPath","closeParkingPath"));
-            targets=closeUp?(randomUp?List.of(RPM[0],RPM[1],RPM[2],RPM[4]):List.of(RPM[0],RPM[1],RPM[2])):List.of(RPM[0],RPM[1],RPM[3]);
+            if(closeUp&&!randomUp&&!rescue&&FastTippingWithPartnerTryFor4.ENABLE_THIRD_TIP_RESCUE&&randomBalls){
+                expected=new ArrayList<>(expected.subList(0,expected.size()-1));
+                expected.addAll(List.of("randomFarToCloseRescuePath","closeWaitParkingPath"));
+            }
+            if(!closeUp&&!rescue){expected=new ArrayList<>(expected.subList(0,expected.size()-2));expected.add("closeWaitParkingPath");}
+            targets=closeUp?(randomUp?List.of(RPM[0],RPM[1],RPM[2],RPM[4]):(!rescue&&FastTippingWithPartnerTryFor4.ENABLE_THIRD_TIP_RESCUE&&randomBalls?List.of(RPM[0],RPM[1],RPM[2],RPM[8]):List.of(RPM[0],RPM[1],RPM[2]))):rescue?List.of(RPM[0],RPM[1],RPM[3]):List.of(RPM[0],RPM[1]);
         }else if(!openingUp){expected=List.of("farOpeningParkPath");targets=List.of();}
         else if(!closeUp){expected=List.of("farFlowerPath","farCloseShotPath","farTimeoutPath","farParkingPath");targets=List.of(RPM[5]);}
         else {expected=List.of("farFlowerPath","farCloseShotPath","farRandomPickupPath","farRandomShotPath","farParkingPath");targets=randomUp?List.of(RPM[5],RPM[6],RPM[7]):List.of(RPM[5],RPM[6]);}
@@ -118,7 +153,10 @@ public final class FastTipping2026Test {
     static void walk(Command c)throws Exception {
         if(c instanceof FollowPath){Object chain=get(c,"path");String name=null;for(Field f:auto.getClass().getDeclaredFields())if(f.getType()==PathChain.class){f.setAccessible(true);if(f.get(auto)==chain)name=f.getName();}
             check("expected nominal path",name!=null&&name.equals(expected.get(visited.size())));visited.add(name);follower.pose=((PathChain)chain).endPose();}
-        else if(c instanceof IfElseCommand){@SuppressWarnings("unchecked") Function0<Boolean> f=(Function0<Boolean>)get(c,"condition");walk((Command)get(c,f.invoke()?"trueCommand":"falseCommand"));}
+        else if(c instanceof IfElseCommand){
+            if(!visited.isEmpty()&&visited.get(visited.size()-1).equals("closeRandomShotPath"))
+                IntakeWithSensorsSubsystem2026.INSTANCE.setBallCount(randomBalls?1:0);
+            @SuppressWarnings("unchecked") Function0<Boolean> f=(Function0<Boolean>)get(c,"condition");walk((Command)get(c,f.invoke()?"trueCommand":"falseCommand"));}
         else if(c instanceof CommandGroup){for(Command child:((CommandGroup)c).getCommands())walk(child);}
         else if(c instanceof InstantCommand || c instanceof AutonomousShotCoordinator2026.ShotCommand){
             int before=shots.getSequenceCount();c.start();if(c instanceof AutonomousShotCoordinator2026.ShotCommand&&shots.getSequenceCount()==before){set(c,"ready",(BooleanSupplier)()->true);c.update();}
@@ -131,7 +169,7 @@ public final class FastTipping2026Test {
             }
             if(c.name().equals("Fast CLOSE hive check"))return;
             for(Field f:c.getClass().getDeclaredFields()){f.setAccessible(true);
-                if(Supplier.class.isAssignableFrom(f.getType())){PathChain actual=(PathChain)((Supplier<?>)f.get(c)).get();String next=expected.get(visited.size());
+                if(Supplier.class.isAssignableFrom(f.getType()) && f.getName().contains("actualPath")){PathChain actual=(PathChain)((Supplier<?>)f.get(c)).get();String next=expected.get(visited.size());
                     same("dynamic route keeps endpoint",actual.endPose(),((PathChain)get(auto,next)).endPose());
                     same("dynamic route starts at actual pose",actual.firstPath().getPose(0),follower.pose);visited.add(next);follower.pose=actual.endPose();return;}
                 if(Command.class.isAssignableFrom(f.getType())){Command child=(Command)f.get(c);if(child!=null)walk(child);}
@@ -144,7 +182,7 @@ public final class FastTipping2026Test {
         try{
             FastTippingWithPartnerTryFor4.CLOSE_HIVE_CHECK_SECONDS=0;FastTippingWithPartnerTryFor4.HIVE_UP_SETTLE_SECONDS=0;
             for(String kind:new String[]{"UP","DOWN","STALE","WRONG_FACE","MISSING"}){
-                AloneTurretLastShot2026Test.fixture(kind);auto=new FastTippingWithPartnerTryFor4();Command c=(Command)invoke(auto,"waitForCloseUpSnapshot");c.start();c.update();
+                AloneTurretLastShot2026Test.fixture(kind);auto=new FastTippingWithPartnerTryFor4();set(auto,"rescueSecondTip",true);Command c=(Command)invoke(auto,"waitForCloseUpSnapshot");c.start();c.update();
                 check("Close check only accepts fresh positive UP "+kind,(boolean)invoke(auto,"closeHiveReady")==kind.equals("UP"));c.stop(false);
             }
             AloneTurretLastShot2026Test.fixture("DOWN");auto=new FastTippingWithPartnerTryFor4();set(auto,"startPressedNanos",System.nanoTime()-22_100_000_000L);

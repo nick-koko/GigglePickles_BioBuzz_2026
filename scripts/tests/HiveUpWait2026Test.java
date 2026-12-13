@@ -230,6 +230,17 @@ public final class HiveUpWait2026Test {
             GlobalRobotData.allianceSide=GlobalRobotData.COLOR.RED;
             Fixture f=new Fixture();
             check("cached positive observation is confirmed",f.vision.getCurrentConfirmedState(Face.NEAR)==HiveState.UP);
+            check("third-tip help accepts current NEAR UP",f.vision.getNearHelpObservation()==HiveVisionSubsystem2026.FarHelpObservation.UP);
+            set(f.vision,"currentFace",Face.FAR);
+            check("NEAR rescue never reuses FAR evidence",f.vision.getNearHelpObservation()==HiveVisionSubsystem2026.FarHelpObservation.UNAVAILABLE);
+            check("help accepts confirmed FAR UP",f.vision.getFarHelpObservation()==HiveVisionSubsystem2026.FarHelpObservation.UP);
+            long helpNow=System.nanoTime();
+            f.tracker.update(helpNow,true,0,4,false,false);
+            set(f.vision,"lastAcceptedFrameNanos",helpNow);
+            check("healthy UNKNOWN/no tags cannot bypass help protection",f.vision.getFarHelpObservation()==HiveVisionSubsystem2026.FarHelpObservation.NOT_UP);
+            set(f.vision,"lastAcceptedFrameNanos",helpNow-1_000_000_000L);
+            check("stale help data uses unavailable fallback",f.vision.getFarHelpObservation()==HiveVisionSubsystem2026.FarHelpObservation.UNAVAILABLE);
+            f=new Fixture();
             List<String> log=new ArrayList<>();HiveUpWait2026 wait=new HiveUpWait2026();
             long origin=System.nanoTime()-2_000_000_000L;
             Command c=f.vision.waitForUpOrTimeout("close",wait,Face.NEAR,()->origin,()->10,()->.3,()->true,

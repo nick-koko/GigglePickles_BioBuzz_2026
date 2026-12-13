@@ -84,7 +84,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
     public static double GARDEN_RETURN_TIMEOUT_SECONDS = 1.5;
 
     public static double DEFAULT_PARTNER_DELAY_SECONDS = 17.0;
-    public static double PARTNER_DELAY_STEP_SECONDS = 1.0;
+    public static double PARTNER_DELAY_STEP_SECONDS = 2.0;
     public static double MAX_PARTNER_DELAY_SECONDS = 25.0;
     // Vision mode chooses CLOSE vs helping FAR during the run; manual mode uses the Init strategy.
     public static double PARTNER_HELP_DEADLINE_SECONDS = 23.0;
@@ -643,7 +643,7 @@ public class CloseWithPartnerWithTurret extends NextFTCOpMode {
                 new InstantCommand(() -> startShooter(HELP_SHOT_2_FAR_RPM)),
                 new FollowPath(closeToFarPath),
                 enterStage(AutonStage.SHOOT),
-                shoot(0.8),
+                autonomousShots.farHelpShot(shoot(0.8), this::secondsSinceStart),
                 parkFrom(parkingFromFarPath)
         );
     }

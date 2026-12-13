@@ -102,6 +102,7 @@ public final class AutonomousDeparture2026Test {
             try { coordinator.shoot(bad); } catch (IllegalArgumentException expected) { failed = true; }
             check("invalid departure rejected", failed);
         }
+        farHelpChecks();
         System.out.println("Passed " + checks + " autonomous departure/feed integration checks.");
     }
 
@@ -156,6 +157,66 @@ public final class AutonomousDeparture2026Test {
         check("cancelled readiness wait cannot fire later", !shots.isActive()
                 && !IntakeWithSensorsSubsystem2026.INSTANCE.isPreparingShotGate());
         coordinator.cancel(); shots.reset();
+    }
+
+    private static void farHelpChecks() throws Exception {
+        coordinator.cancel();
+        final HiveVisionSubsystem2026.FarHelpObservation[] observation = {
+                HiveVisionSubsystem2026.FarHelpObservation.NOT_UP};
+        final double[] elapsed = {20};
+        Command waiting = coordinator.farHelpShot(coordinator.shoot(.75), () -> elapsed[0]);
+        put(waiting, "observation", (java.util.function.Supplier<HiveVisionSubsystem2026.FarHelpObservation>)() -> observation[0]);
+        IntakeWithSensorsSubsystem2026.INSTANCE.setBallCount(4);
+        waiting.start();
+        check("healthy no-tag help cannot feed", !shots.isActive() && !waiting.isDone());
+        check("help wait preserves collected balls", IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount() == 4);
+        put(waiting, "startedNanos", System.nanoTime()-1_100_000_000L);
+        waiting.update();
+        check("DOWN/no-tag help times out without shooting", waiting.isDone() && !shots.isActive());
+        check("skipping help preserves inventory", IntakeWithSensorsSubsystem2026.INSTANCE.getBallCount() == 4);
+
+        boolean[] ready = {false};
+        waiting = coordinator.farHelpShot(coordinator.shoot(.75, () -> {}, () -> ready[0], () -> {}, () -> {}), () -> elapsed[0]);
+        put(waiting, "observation", (java.util.function.Supplier<HiveVisionSubsystem2026.FarHelpObservation>)() -> observation[0]);
+        observation[0] = HiveVisionSubsystem2026.FarHelpObservation.UP;
+        waiting.start();
+        check("help still requires turret readiness", !shots.isActive());
+        observation[0] = HiveVisionSubsystem2026.FarHelpObservation.NOT_UP;
+        ready[0] = true;
+        waiting.update();
+        check("lost UP while aiming cannot authorize a later shot", !shots.isActive());
+        observation[0] = HiveVisionSubsystem2026.FarHelpObservation.UP;
+        waiting.update();
+        check("UP can release help early", shots.isActive());
+        waiting.stop(true);
+        check("cancel help closes feed", !shots.isActive());
+
+        observation[0] = HiveVisionSubsystem2026.FarHelpObservation.UNAVAILABLE;
+        waiting = coordinator.farHelpShot(coordinator.shoot(.75), () -> elapsed[0]);
+        put(waiting, "observation", (java.util.function.Supplier<HiveVisionSubsystem2026.FarHelpObservation>)() -> observation[0]);
+        waiting.start();
+        check("broken-camera fallback requests help shot", shots.isActive());
+        waiting.stop(true);
+
+        elapsed[0] = AutonomousShotCoordinator2026.FAR_HELP_LATEST_SHOT_SECONDS;
+        waiting = coordinator.farHelpShot(coordinator.shoot(.75), () -> elapsed[0]);
+        put(waiting, "observation", (java.util.function.Supplier<HiveVisionSubsystem2026.FarHelpObservation>)() -> observation[0]);
+        waiting.start();
+        check("parking cutoff overrides unavailable-camera fallback", waiting.isDone() && !shots.isActive());
+        elapsed[0] = 20;
+        observation[0] = HiveVisionSubsystem2026.FarHelpObservation.NOT_UP;
+        waiting = coordinator.farHelpShot(coordinator.shoot(.75), () -> elapsed[0]);
+        put(waiting, "observation", (java.util.function.Supplier<HiveVisionSubsystem2026.FarHelpObservation>)() -> observation[0]);
+        waiting.start(); waiting.stop(true);
+        observation[0] = HiveVisionSubsystem2026.FarHelpObservation.UP;
+        waiting.update();
+        check("cancelled help cannot shoot later", !shots.isActive());
+    }
+
+    private static void put(Object target, String name, Object value) throws Exception {
+        Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(target, value);
     }
 
     private static void installIntakeHardware() throws Exception {

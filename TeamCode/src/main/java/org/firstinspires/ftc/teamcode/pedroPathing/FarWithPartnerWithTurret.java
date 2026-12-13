@@ -107,13 +107,13 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
     public static double GARDEN_BACKUP_TIMEOUT_SECONDS = 1.0;
     public static double GARDEN_RETURN_TIMEOUT_SECONDS = 1.5;
 
-    public static double DEFAULT_FIRST_SHOT_DELAY_SECONDS = 10.0;
+    public static double DEFAULT_FIRST_SHOT_DELAY_SECONDS = 16.0;
     public static double FIRST_SHOT_DELAY_STEP_SECONDS = 1.0;
     public static double MAX_FIRST_SHOT_DELAY_SECONDS = 25.0;
     // Opening FAR-face wait at the stationary Start pose; timer fallback is measured from Play.
     public static boolean USE_HIVE_VISION_WAIT = true;
     public static double HIVE_UP_SETTLE_SECONDS = 0.10;
-    public static double CLOSE_HIVE_MAX_WAIT_SECONDS = 0.5;
+    public static double CLOSE_HIVE_MAX_WAIT_SECONDS = 4.0;
     public static double CLOSE_HIVE_UP_SETTLE_SECONDS = 0.10;
 
     // After the final garden pickup, the last close shot is only attempted if
@@ -934,7 +934,7 @@ public class FarWithPartnerWithTurret extends NextFTCOpMode {
                 new InstantCommand(() -> startShooter(SHOT_3_FAR_FALLBACK_RPM)),
                 followFromCurrent(closeToFarPath, () -> new PathChain(
                         closeToFarPathsFrom(PedroComponent.follower().getPose(), flowerIsDown()))),
-                enterStage(AutonStage.SHOOT), shoot(0.75),
+                enterStage(AutonStage.SHOOT), autonomousShots.farHelpShot(shoot(0.75), this::secondsSinceStart),
                 parkFrom(farParkingAfterFallbackPath)
         );
     }

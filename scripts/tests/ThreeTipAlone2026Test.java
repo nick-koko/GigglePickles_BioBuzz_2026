@@ -139,7 +139,7 @@ public final class ThreeTipAlone2026Test {
             if(c.name().equals("Check CLOSE hive before final volley"))return;
             for(Field f:c.getClass().getDeclaredFields()){
                 f.setAccessible(true);
-                if(Supplier.class.isAssignableFrom(f.getType())){paths.add("partnerCloseReturnPath");return;}
+                if(Supplier.class.isAssignableFrom(f.getType()) && f.getName().contains("actualPath")){paths.add("partnerCloseReturnPath");return;}
                 if(Command.class.isAssignableFrom(f.getType())){Command child=(Command)f.get(c);if(child!=null)walk(child);}
             }
         }

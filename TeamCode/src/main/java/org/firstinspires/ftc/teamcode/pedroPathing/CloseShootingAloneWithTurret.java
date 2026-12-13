@@ -63,9 +63,9 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
     public static double GARDEN_RETURN_TIMEOUT_SECONDS = 1.5;
     public static boolean DEFAULT_USE_LIMELIGHT = true;
     // Check the NEAR face only after reaching the final CLOSE shooting spot.
-    public static double LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS = 0.5;
+    public static double LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS = 4.0;
     // Allow the hive to finish tipping while returning from the partner pickup.
-    public static double THREE_TIP_CLOSE_HIVE_MAX_WAIT_SECONDS = 1.0;
+    public static double THREE_TIP_CLOSE_HIVE_MAX_WAIT_SECONDS = 4.0;
     public static double LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS = 0.10;
 
     // False preserves the tested fixed targets. True follows TeleOp's live regression/targets.
@@ -275,6 +275,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
 
     private AutonStage autonStage = AutonStage.READY;
     private long stageStartNanos;
+    private long startPressedNanos;
     private final ShotSequenceController2026 shotSequence =
             new ShotSequenceController2026();
     private final AutonomousShooterRpm2026 shooterRpm = new AutonomousShooterRpm2026();
@@ -297,6 +298,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
 
     @Override
     public void onInit() {
+        startPressedNanos = 0L;
         autonHandoff.reset();
         HiveUpWait2026.validateSettings(LAST_SHOT_CLOSE_HIVE_MAX_WAIT_SECONDS,
                 LAST_SHOT_CLOSE_HIVE_UP_SETTLE_SECONDS);
@@ -562,7 +564,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 collectFlower(flowerNearPath, Double.POSITIVE_INFINITY),
                 finalShotApproach(),
                 enterStage(AutonStage.SHOOT),
-                shoot(0.75),
+                selectedFinalShot(),
 
                 enterStage(AutonStage.PARK),
                 new IfElseCommand(() -> shootLastBallsFromFar,
@@ -594,7 +596,7 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 threeTipFarFlowerAndShoot(),
                 threeTipCollectPartner(),
                 threeTipPartnerShotApproach(),
-                enterStage(AutonStage.SHOOT), shoot(0.75),
+                enterStage(AutonStage.SHOOT), selectedFinalShot(),
                 // Evaluate AFTER the hive decision. FAR fallback always parks, as in standard mode.
                 new IfElseCommand(() -> shootLastBallsFromFar,
                         new SequentialGroup(enterStage(AutonStage.PARK), new FollowPath(parkingFromFarPath)),
@@ -603,6 +605,11 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
                 new InstantCommand(() -> ShooterSubsystem2026.INSTANCE.stop()),
                 new InstantCommand(() -> IntakeWithSensorsSubsystem2026.INSTANCE.stopIntake()),
                 enterStage(AutonStage.DONE));
+    }
+
+    private Command selectedFinalShot() {
+        return new IfElseCommand(() -> shootLastBallsFromFar,
+                autonomousShots.farHelpShot(shoot(0.75), this::secondsSinceStart), shoot(0.75));
     }
 
     private Command threeTipFarFlowerAndShoot() {
@@ -983,8 +990,13 @@ public class CloseShootingAloneWithTurret extends NextFTCOpMode {
         telemetry.update();
     }
 
+    private double secondsSinceStart() {
+        return startPressedNanos == 0L ? 0.0 : (System.nanoTime() - startPressedNanos) / 1e9;
+    }
+
     @Override
     public void onStartButtonPressed() {
+        startPressedNanos = System.nanoTime();
         LEDControlSubsystem2026.INSTANCE.endAutonomousInit();
         logging.start(getClass().getSimpleName(), "AUTO", shotSequence, true);
         logging.event("AUTON_PLAN", "three_tip_alone=" + threeTipAlone + " limelight=" + useLimelight);

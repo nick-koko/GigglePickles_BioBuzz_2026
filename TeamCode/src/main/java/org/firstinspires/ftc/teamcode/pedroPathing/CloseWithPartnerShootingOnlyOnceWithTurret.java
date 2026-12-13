@@ -61,7 +61,7 @@ public class CloseWithPartnerShootingOnlyOnceWithTurret extends NextFTCOpMode {
     public static double GARDEN_BACKUP_TIMEOUT_SECONDS = 1.0;
     public static double GARDEN_RETURN_TIMEOUT_SECONDS = 1.5;
     // Check the NEAR face before the first third-tip CLOSE volley (volley 3 overall).
-    public static double CLOSE_HIVE_MAX_WAIT_SECONDS = 0.5;
+    public static double CLOSE_HIVE_MAX_WAIT_SECONDS = 4.0;
     public static double CLOSE_HIVE_UP_SETTLE_SECONDS = 0.10;
     // D-pad Up: we are the FAR partner who shoots preloads once, then parks.
     public static double FAR_PARTNER_PRELOAD_RPM = 2945.0;
@@ -609,7 +609,7 @@ public class CloseWithPartnerShootingOnlyOnceWithTurret extends NextFTCOpMode {
                 new InstantCommand(() -> startShooter(SHOT_3_FAR_FALLBACK_RPM)),
                 new FollowPath(closeToFarPath),
                 enterStage(AutonStage.SHOOT),
-                shoot(0.75),
+                autonomousShots.farHelpShot(shoot(0.75), this::secondsSinceStart),
                 parkFrom(parkingFromFarPath)
         );
     }

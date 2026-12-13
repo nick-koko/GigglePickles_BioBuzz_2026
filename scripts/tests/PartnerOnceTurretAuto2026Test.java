@@ -29,7 +29,7 @@ public final class PartnerOnceTurretAuto2026Test {
 
     public static void main(String[] args) throws Exception {
         close("Close UP confirmation defaults to 100ms",CloseWithPartnerShootingOnlyOnceWithTurret.CLOSE_HIVE_UP_SETTLE_SECONDS,.1);
-        close("Close search window remains 500ms",CloseWithPartnerShootingOnlyOnceWithTurret.CLOSE_HIVE_MAX_WAIT_SECONDS,.5);
+        close("Close search allows four seconds",CloseWithPartnerShootingOnlyOnceWithTurret.CLOSE_HIVE_MAX_WAIT_SECONDS,4.0);
         geometry();
         Field followerField=PedroComponent.class.getDeclaredField("_follower");followerField.setAccessible(true);
         Object previousFollower=followerField.get(null), oldServo=get(FlowerIntakeSubsystem2026.INSTANCE,"flowerIntake");

@@ -13,3 +13,15 @@ The three turret autos explicitly opt into early gate preparation. During Init t
 Logging: `AUTON_GATE_PREOPEN` events (open/close reason), inactive phase `AUTON_GATE_PREOPEN`, existing gate-open and feed-start timestamps. Init timestamps can be negative relative to Play. Coordinator configuration is registered by the three turret autos. Boost parameters, feed powers/duration, normal held-trigger behavior and turret tolerances are outside this change.
 
 Validation: `AutonomousDeparture2026Test` covers single-update readiness/shot start, timestamp reuse, motion/invalid-velocity rejection, cancellation, asynchronous completion and unchanged departure timing. `ShotPassLimit2026Test` exercises actual fake motor/gate outputs for preopen and normal trigger behavior. `PerShotRpm2026Test` walks the new command without changing per-volley selection. The path exporter retains `settleBeforeShot` pauses in static review timing.
+
+## FAR help shots after a CLOSE timeout
+
+`farHelpShot` wraps an existing coordinator ShotCommand, keeping its readiness callbacks, RPM hold, feed timing and departure delay. It samples `HiveVisionSubsystem2026.getFarHelpObservation()` until the shot request. Fresh confirmed FAR tags permit the request. Fresh no-tag/pending-tag frames wait up to `FAR_HELP_MAX_WAIT_SECONDS=1.0`, then park without feeding. Unavailable/stale/frozen/wrong-pipeline or wrong-face data retains the requested shoot-anyway fallback. `FAR_HELP_LATEST_SHOT_SECONDS=27.0` is an absolute request cutoff since Play and overrides even UP/unavailable permission. Global parking wrappers remain authoritative. Fields are validated at Init and included in config logs.
+
+At entry, collection stops and gate preopening is disarmed while inventory is retained. Permission can disappear while turret readiness is pending. Once the actual shot request is issued, ordinary shot completion/departure proceeds. Cancellation closes/disarms the shot. `FAR_HELP_SHOT_DECISION` logs each changed decision and observation. This wrapper is used for timeout-help branches across all five competition autos, plus Close Alone's manual FAR final-shot choice. Ordinary opening and planned FAR volleys use their existing policies.
+
+Tests in AutonomousDeparture2026Test cover retained inventory, no-tag timeout, UP release, loss of UP during aiming, unavailable fallback, cutoff and interruption. HiveUpWait2026Test covers the adapter's fresh no-tag versus stale distinction.
+
+`nearHelpShot` applies the same policy and configured limits to Fast Tipping's random-load third-tip rescue on the NEAR side. `getNearHelpObservation()` and `getFarHelpObservation()` share fresh-frame validation but require their respective current viewing faces.
+
+Help-shot callers pass their monotonic `secondsSinceStart()` clock, anchored in `onStartButtonPressed()`. Do not use FTC `getRuntime()` for the 27-second cutoff: it includes time spent in Init.

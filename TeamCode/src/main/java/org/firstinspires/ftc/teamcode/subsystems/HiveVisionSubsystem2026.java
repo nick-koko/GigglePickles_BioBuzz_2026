@@ -322,6 +322,22 @@ public final class HiveVisionSubsystem2026 implements Subsystem {
         return state == HiveState.DOWN && isClearHiveView() ? Observation.DOWN : Observation.UNKNOWN;
     }
 
+    public enum FarHelpObservation { UP, NOT_UP, UNAVAILABLE }
+
+    /** At the known FAR shooting pose, fresh no-tag frames mean wait, even without clear-view DOWN. */
+    public FarHelpObservation getFarHelpObservation() {
+        return getHelpObservation(Face.FAR);
+    }
+
+    public FarHelpObservation getNearHelpObservation() {
+        return getHelpObservation(Face.NEAR);
+    }
+
+    private FarHelpObservation getHelpObservation(Face face) {
+        if (!hasFreshFrameForFace(face)) return FarHelpObservation.UNAVAILABLE;
+        return tracker.isTagConfirmed() ? FarHelpObservation.UP : FarHelpObservation.NOT_UP;
+    }
+
     public long getConfirmedUpSinceNanos(Face expectedFace) {
         return getCurrentConfirmedState(expectedFace) == HiveState.UP ? confirmedUpSinceNanos : 0L;
     }

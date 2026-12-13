@@ -4,6 +4,9 @@ import com.bylazar.configurables.annotations.Configurable;
 import org.firstinspires.ftc.teamcode.logging.RobotLogging2026;
 import dev.nextftc.core.commands.Command;
 import java.util.function.BooleanSupplier;
+import java.util.function.DoubleSupplier;
+import java.util.function.Supplier;
+import org.firstinspires.ftc.teamcode.subsystems.HiveVisionSubsystem2026.FarHelpObservation;
 
 /** Releases path sequencing independently of feed duration; owns autonomous gate preparation. */
 @Configurable
@@ -12,6 +15,9 @@ public final class AutonomousShotCoordinator2026 {
     public static boolean PREOPEN_GATE_WHEN_STOPPED = true;
     public static double GATE_PREOPEN_MAX_TRANSLATION_IPS = 2.0;
     public static double GATE_PREOPEN_MAX_ROTATION_DEG_S = 10.0;
+
+    public static double FAR_HELP_MAX_WAIT_SECONDS = 1.0;
+    public static double FAR_HELP_LATEST_SHOT_SECONDS = 27.0;
 
     private final ShotSequenceController2026 shots;
     private final AutonomousShooterRpm2026 rpm;
@@ -58,6 +64,9 @@ public final class AutonomousShotCoordinator2026 {
     }
 
     public static void validateConfiguration() {
+        if (!Double.isFinite(FAR_HELP_MAX_WAIT_SECONDS) || FAR_HELP_MAX_WAIT_SECONDS < 0
+                || !Double.isFinite(FAR_HELP_LATEST_SHOT_SECONDS) || FAR_HELP_LATEST_SHOT_SECONDS <= 0)
+            throw new IllegalArgumentException("Invalid FAR help wait/cutoff seconds");
         if (!Double.isFinite(GATE_PREOPEN_MAX_TRANSLATION_IPS) || GATE_PREOPEN_MAX_TRANSLATION_IPS < 0
                 || !Double.isFinite(GATE_PREOPEN_MAX_ROTATION_DEG_S) || GATE_PREOPEN_MAX_ROTATION_DEG_S < 0)
             throw new IllegalArgumentException("Autonomous gate preopen speed limits must be finite and nonnegative");
@@ -77,6 +86,88 @@ public final class AutonomousShotCoordinator2026 {
         if (!Double.isFinite(departureDelayFromFeedStartSeconds) || departureDelayFromFeedStartSeconds < 0)
             throw new IllegalArgumentException("Shot departure delay must be finite and nonnegative");
         return new ShotCommand(departureDelayFromFeedStartSeconds, afterFeed, ready, beginWaiting, readinessAccepted);
+    }
+
+    /**
+     * Gate only the help volley after a CLOSE timeout. Recheck vision until the shot request,
+     * preserving normal feed-relative departure once that request has started.
+     */
+    public Command farHelpShot(Command shot, DoubleSupplier elapsedSincePlay) {
+        if (!(shot instanceof ShotCommand))
+            throw new IllegalArgumentException("FAR help requires a coordinator shot command");
+        return new FarHelpShotCommand((ShotCommand)shot, elapsedSincePlay,
+                HiveVisionSubsystem2026.INSTANCE::getFarHelpObservation);
+    }
+
+    /** Same bounded help policy for a third-tip rescue on the NEAR side. */
+    public Command nearHelpShot(Command shot, DoubleSupplier elapsedSincePlay) {
+        if (!(shot instanceof ShotCommand))
+            throw new IllegalArgumentException("NEAR help requires a coordinator shot command");
+        return new FarHelpShotCommand((ShotCommand)shot, elapsedSincePlay,
+                HiveVisionSubsystem2026.INSTANCE::getNearHelpObservation);
+    }
+
+    enum FarHelpDecision { WAIT, SHOOT_UP, SHOOT_UNAVAILABLE, PARK }
+
+    static FarHelpDecision decideFarHelp(FarHelpObservation observation, double waited, double elapsed) {
+        if (elapsed >= FAR_HELP_LATEST_SHOT_SECONDS) return FarHelpDecision.PARK;
+        if (observation == FarHelpObservation.UP) return FarHelpDecision.SHOOT_UP;
+        if (observation == FarHelpObservation.UNAVAILABLE) return FarHelpDecision.SHOOT_UNAVAILABLE;
+        return waited >= FAR_HELP_MAX_WAIT_SECONDS ? FarHelpDecision.PARK : FarHelpDecision.WAIT;
+    }
+
+    final class FarHelpShotCommand extends Command {
+        private final DoubleSupplier elapsedSincePlay;
+        private final ShotCommand guarded;
+        private Supplier<FarHelpObservation> observation;
+        private long startedNanos;
+        private boolean done, permitted;
+        private FarHelpDecision decision;
+        FarHelpShotCommand(ShotCommand original, DoubleSupplier elapsedSincePlay,
+                           Supplier<FarHelpObservation> observation) {
+            this.elapsedSincePlay = elapsedSincePlay;
+            this.observation = observation;
+            guarded = new ShotCommand(original.departureDelay, original.afterFeed,
+                    () -> permitted && original.ready.getAsBoolean(),
+                    original.beginWaiting, original.readinessAccepted);
+        }
+        @Override public void start() {
+            done = permitted = false;
+            decision = null;
+            startedNanos = System.nanoTime();
+            setGatePreparationAllowed(false);
+            IntakeWithSensorsSubsystem2026.INSTANCE.stopIntake();
+            // Start the ordinary turret readiness clock, with feeding still disallowed.
+            guarded.start();
+            update();
+        }
+        @Override public void update() {
+            if (done) return;
+            if (!guarded.requested) {
+                FarHelpObservation observed = observation.get();
+                FarHelpDecision next = decideFarHelp(observed, (System.nanoTime()-startedNanos)/1e9,
+                        elapsedSincePlay.getAsDouble());
+                if (next != decision) {
+                    decision = next;
+                    logging.event("FAR_HELP_SHOT_DECISION", "decision=" + next + " observation=" + observed
+                            + " waited_s=" + (System.nanoTime()-startedNanos)/1e9
+                            + " elapsed_s=" + elapsedSincePlay.getAsDouble());
+                }
+                if (decision == FarHelpDecision.PARK) {
+                    guarded.stop(true);
+                    done = true;
+                    return;
+                }
+                permitted = decision != FarHelpDecision.WAIT;
+            }
+            guarded.update();
+            done = guarded.isDone();
+        }
+        @Override public boolean isDone() { return done; }
+        @Override public void stop(boolean interrupted) {
+            if (interrupted) guarded.stop(true);
+            done = true;
+        }
     }
 
     public final class ShotCommand extends Command {
